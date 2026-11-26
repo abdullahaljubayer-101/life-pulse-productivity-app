@@ -7,7 +7,7 @@
 
 **Life Pulse** is a productivity and lifestyle mobile app. The idea is to keep your to-dos, expenses and projects in one place, and to see at a glance how you're doing. 📱✨
 
-This repo is the **mobile app**. The API lives here 👉 [life-pulse-server](https://github.com/abdullahaljubayer-101/life-pulse-server)
+This repo is the **mobile app**. The API lives here 👉 [life-pulse-api](https://github.com/abdullahaljubayer-101/life-pulse-api)
 
 ---
 
@@ -41,13 +41,13 @@ This repo is the **mobile app**. The API lives here 👉 [life-pulse-server](htt
 | Routing | Expo Router, React Navigation Drawer |
 | UI | React Native Paper, NativeWind (Tailwind CSS), Vector Icons |
 | Forms | React Hook Form |
-| Backend | [life-pulse-server](https://github.com/abdullahaljubayer-101/life-pulse-server) (Express + MySQL) |
+| Backend | [life-pulse-api](https://github.com/abdullahaljubayer-101/life-pulse-api) (Express + MySQL) |
 
 ## 🚀 Getting started
 
 ```bash
-git clone https://github.com/abdullahaljubayer-101/life-pulse.git
-cd life-pulse
+git clone https://github.com/abdullahaljubayer-101/life-pulse-productivity-app.git
+cd life-pulse-productivity-app
 npm install
 ```
 
@@ -86,6 +86,12 @@ app/
 - [ ] Expense tracking
 - [ ] Project tracking
 - [ ] Connect the dashboard to real data
+
+---
+
+## 🔗 Related repo
+
+- ⚙️ Backend API: [life-pulse-api](https://github.com/abdullahaljubayer-101/life-pulse-api)
 
 ---
 
