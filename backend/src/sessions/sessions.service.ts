@@ -57,8 +57,11 @@ export class SessionsService {
     return expiresAt;
   }
 
-  end({ tokenHash }: Session): Promise<void> {
-    return this.database.repositories.sessions.remove(tokenHash);
+  /** Signs out on this device. A demo visit ends with it, so its place is free for the next visitor at once. */
+  async leave({ session, user }: CurrentSession): Promise<void> {
+    const { sessions, visits } = this.database.repositories;
+    if (user.visitId) await visits.remove(user.visitId);
+    else await sessions.remove(session.tokenHash);
   }
 
   /** Ends the sessions of a person on all devices, or on all except this one. */

@@ -7,7 +7,8 @@ The rebuild of Life Pulse, in short. The details are in these files:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | folders, NestJS modules, interfaces, sign-in, live chat, calls, offline |
 | [DATABASE.md](DATABASE.md) | the tables |
 | [API.md](API.md) | the routes, and who may do what |
-| [DEMO.md](DEMO.md) | the demo and all limits |
+| [DEMO.md](DEMO.md) | the demo and its limits |
+| [SECURITY.md](SECURITY.md) | how accounts are protected |
 | [NESTJS.md](NESTJS.md) | the parts of NestJS, explained with files from this repo |
 | [PHONES.md](PHONES.md) | the app in Expo Go, on Android and on an iPhone |
 | [SERVICES.md](SERVICES.md) | free services with their limits, accounts and keys |

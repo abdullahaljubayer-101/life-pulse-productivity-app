@@ -1,5 +1,6 @@
 import { Module, type MiddlewareConsumer, type NestModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
+import { AuthModule } from "./auth/auth.module.ts";
 import { ErrorFilter } from "./common/errors/error.filter.ts";
 import { AppVersionGuard } from "./common/guards/app-version.guard.ts";
 import { RequestIdMiddleware } from "./common/request/request-id.middleware.ts";
@@ -14,7 +15,7 @@ import { SessionGuard } from "./sessions/session.guard.ts";
 import { SessionsModule } from "./sessions/sessions.module.ts";
 
 @Module({
-  imports: [ConfigModule, InfrastructureModule, LimitsModule, SessionsModule, HealthModule],
+  imports: [ConfigModule, InfrastructureModule, LimitsModule, SessionsModule, HealthModule, AuthModule],
   // With these names, NestJS uses them for every route of every module. Guards run in this order.
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },

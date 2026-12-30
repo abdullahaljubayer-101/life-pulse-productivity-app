@@ -21,7 +21,8 @@ describe("the reference of the API", () => {
   it("describes every route, its answer and its errors", async () => {
     const answer = await request(app.getHttpServer()).get("/api/docs-json").expect(200);
     const { paths } = answer.body as { paths: Record<string, unknown> };
-    expect(Object.keys(paths)).toEqual(["/api/health"]);
+    expect(Object.keys(paths).filter((path) => !path.startsWith("/api/auth/"))).toEqual(["/api/health"]);
+    expect(JSON.stringify(paths["/api/auth/sign-in"])).toContain("deviceToken");
     expect(JSON.stringify(paths["/api/health"])).toContain("uptimeSeconds");
     expect(JSON.stringify(paths["/api/health"])).toContain("requestId");
   });

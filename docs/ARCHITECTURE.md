@@ -63,7 +63,7 @@ Lint rules keep the borders: a service never imports from `adapters/`, `shared/`
 
 Each module has a thin controller, a service with the rules, and gets everything else injected. What every request goes through, in this order:
 
-1. **Guards:** `AppVersionGuard` and `RateLimitGuard` exist. `SessionGuard` (who is it) and `CsrfGuard` (web only) come in phase 3, and `GroupRoleGuard` (member or owner) in phase 7.
+1. **Guards:** `AppVersionGuard`, `RateLimitGuard`, `OwnSiteGuard` (web only, against other sites) and `SessionGuard` (who is it). `GroupRoleGuard` (member or owner) comes in phase 7.
 2. **Pipe:** NestJS 12 has a `StandardSchemaValidationPipe` that takes Zod schemas directly. So one schema in `shared/` checks the input, types both apps and writes the Swagger page. No extra package is needed.
 3. **Service**, which checks again that the row belongs to this person.
 4. **Exception filter:** one format for all errors, never with a stack trace or a database message.
@@ -78,18 +78,19 @@ A private thing of somebody else gives 404 and not 403, so nobody can find out w
 
 ## Interfaces
 
-Shown short. The full ones are in [backend/src/ports](../backend/src/ports). Each one has a token for injection, an in-memory adapter and a contract test. The adapter of the company comes with the phase that needs it, and has to pass the same contract test. Today that is Postgres.
+Shown short. The full ones are in [backend/src/ports](../backend/src/ports). Each one has a token for injection, an in-memory adapter and a contract test. The adapter of the company comes with the phase that needs it, and has to pass the same contract test. Today these are Postgres, Supabase Auth, Supabase Storage and Gmail.
 
 ```ts
 interface Database            { kind; repositories; transaction(work); check(); close() }
-interface AuthProvider        { findLogin(email); createLogin(email, password); checkPassword(email, password); setPassword(subject, password) }
-interface FileStorage         { put(key, bytes, type); temporaryLink(key, seconds); remove(keys) }
-interface EmailSender         { send({ to, subject, html, text }) }
+interface AuthProvider        { check(); findLogin(email); createLogin(email, password); checkPassword(email, password); setPassword(subject, password) }
+interface FileStorage         { put(key, bytes, type); read(key); temporaryLink(key, seconds); remove(keys) }
+interface EmailSender         { check(); send({ to, subject, html, text }) }
 interface RealtimeBroadcaster { createPass(channels, seconds); send(channel, event, data) }
 interface CallProvider        { openRoom(name, maxPeople); createPass(room, person, rights, seconds); closeRoom(name); readWebhook(body, signature) }
 interface PaymentGateway      { start(order); check(reference): { status, amount, currency, orderId } }
 interface PushSender          { send(targets, message): which targets are gone }
 interface Timer               { runAt(time, task) }
+interface BackgroundTasks     { run(name, work); finish() }
 ```
 
 `Timer` is new. Ending a call after 15 minutes and web reminders both need something that happens later, and a serverless API cannot wait. See "Things that happen later".
@@ -129,9 +130,11 @@ A browser has room for one guest. The same link opens the same guest again, and 
 
 **Sign-up**
 
-1. Email and name. The answer is always "We sent you a code", also when the address is known. Nothing is created yet.
-2. The API makes a 6-digit code, keeps only its hash, and sends its own email. 10 minutes, 5 tries, one use.
+1. Email and name. The answer is always the same, also when the address is known. Nothing is created yet.
+2. The API makes a 6-digit code, keeps only its hash, and sends its own email. 10 minutes, 5 tries, one use. The code works only together with an id that the device got, so nobody else can try to guess it.
 3. After the right code: a new person chooses a password, and only now the login is created, already confirmed. A person who has a login from another app of mine is signed in, gets a Life Pulse profile, and the password stays as it is.
+
+The limits, and how a stranger is kept from locking somebody out, are in [SECURITY.md](SECURITY.md).
 
 **Forgot password** uses the same codes. A new password counts for all my apps, because the login is shared, and the page says so. **Delete my account** removes everything in Life Pulse and keeps the shared login, and the page says that too.
 

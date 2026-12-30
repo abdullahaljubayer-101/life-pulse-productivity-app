@@ -22,7 +22,7 @@ const noMoreEmails = "Our free email service has reached its limit for today.";
 export const limits = {
   /** A device that this person has used before. */
   signInFromKnownDevice: { name: "sign-in:known-device", max: 10, seconds: minutes(15), reason: "Too many tries." },
-  /** One email from one network. It stops somebody who guesses, long before the next limit. */
+  /** One email from one network. In an hour it is less than the next limit, so one stranger cannot use that one up. */
   signInFromNetwork: { name: "sign-in:email-and-network", max: 10, seconds: minutes(15), reason: "Too many tries." },
   /** One email from all devices that are new to it, for somebody who guesses from many networks. */
   signInFromNewDevices: { name: "sign-in:new-devices", max: 50, seconds: hours(1), reason: "Too many tries." },
@@ -30,12 +30,16 @@ export const limits = {
   signInAnyEmail: { name: "sign-in:network", max: 300, seconds: minutes(15), reason: "Too many tries from your network." },
 
   codesFromKnownDevice: { name: "codes:known-device", max: 5, seconds: hours(1), reason: "You asked for many codes." },
-  codesFromNetwork: { name: "codes:email-and-network", max: 4, seconds: hours(1), reason: "You asked for many codes." },
+  /** Much less than the next limit, so one stranger cannot use up the codes of somebody else. */
+  codesFromNetwork: { name: "codes:email-and-network", max: 8, seconds: day, reason: "You asked for many codes today." },
   /** Nobody can fill the mailbox of somebody else. */
-  codesFromNewDevices: { name: "codes:new-devices", max: 12, seconds: day, reason: "This email got many codes today." },
+  codesFromNewDevices: { name: "codes:new-devices", max: 20, seconds: day, reason: "This email got many codes today." },
   /** One network cannot use up the codes of everybody. */
   codesAnyEmail: { name: "codes:network", max: 50, seconds: day, reason: "Your network asked for many codes today." },
   codeTries: { name: "code-tries:network", max: 300, seconds: hours(1), reason: "Too many tries from your network." },
+
+  /** For somebody who is signed in and has to show the password again. */
+  passwordChecks: { name: "password-checks:person", max: 10, seconds: minutes(15), reason: "Too many tries." },
 
   /** Gmail allows 500 emails a day, and my other app uses it too. Life Pulse gets 150. The last 20 are for notices. */
   codesOfEverybody: { name: "codes:everybody", max: 130, seconds: day, reason: noMoreEmails },

@@ -7,7 +7,7 @@ import { InfrastructureModule } from "../../src/infrastructure/infrastructure.mo
 import type { Database } from "../../src/ports/database.ts";
 import * as tokens from "../../src/ports/tokens.ts";
 
-const { DATABASE, ...companies } = tokens;
+const { DATABASE, BACKGROUND_TASKS: _noCompany, ...companies } = tokens;
 
 const start = (change: Partial<Settings> = {}) =>
   Test.createTestingModule({ imports: [ConfigModule, InfrastructureModule] })

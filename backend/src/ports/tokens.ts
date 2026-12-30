@@ -10,3 +10,4 @@ export const CALL_PROVIDER = Symbol("CallProvider");
 export const PAYMENT_GATEWAY = Symbol("PaymentGateway");
 export const PUSH_SENDER = Symbol("PushSender");
 export const TIMER = Symbol("Timer");
+export const BACKGROUND_TASKS = Symbol("BackgroundTasks");

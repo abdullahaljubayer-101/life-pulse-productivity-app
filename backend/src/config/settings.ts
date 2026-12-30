@@ -82,6 +82,8 @@ export interface Settings {
   cronSecret: string | undefined;
   /** Older phone apps are asked to update. */
   oldestAppVersion: string;
+  /** Every refused sign-in takes at least this long. See docs/SECURITY.md. */
+  refusedSignInMilliseconds: number;
 }
 
 /** Only raise it when an older app would really break, because everybody below has to install the app again. */
@@ -120,6 +122,7 @@ export function readSettings(variables: NodeJS.ProcessEnv): Settings {
         : undefined,
     cronSecret: values.CRON_SECRET,
     oldestAppVersion,
+    refusedSignInMilliseconds: values.VERCEL ? 700 : 0,
   };
 }
 

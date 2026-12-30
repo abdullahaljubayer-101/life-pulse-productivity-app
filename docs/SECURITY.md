@@ -1,0 +1,40 @@
+# Security
+
+How accounts are protected, in short. The code is in [backend/src/auth](../backend/src/auth) and [backend/src/sessions](../backend/src/sessions).
+
+## Limits that do not hit the wrong person
+
+Many phones in one mobile network can share one address, so a limit for a network alone would stop people who did nothing. And a limit for an email alone would let a stranger lock somebody out. That is why there are several counters, and all are in one file, [limits.ts](../backend/src/limits/limits.ts).
+
+| Counted | Log in | Codes by email |
+|---|---|---|
+| this email on a device where it was used before | 10 in 15 minutes | 5 an hour |
+| this email from one network, on a new device | 10 in 15 minutes | 8 a day |
+| this email from all new devices together | 50 an hour | 20 a day |
+| one network with all emails, on new devices | 300 in 15 minutes | 50 a day |
+| everybody together | - | 130 a day, at most 90 for new accounts |
+
+- **A known device has its own counter.** After each log-in, the device gets a signed token that says "this email was used here before". It opens nothing. It only means that a stranger cannot use up the tries of this device ([the idea is from OWASP](https://owasp.org/www-community/Slow_Down_Online_Guessing_Attacks_with_Device_Cookies)).
+- **One stranger cannot use up the counter for all new devices**, because the counter for one network stops them first. Somebody with many networks could. Then the person can still log in on every device that they have used before, and on a new one after an hour.
+- A code has 5 tries, and only the device that asked for it can use them.
+- The counters are in the database, and the names of them are hashes. Nobody can read an email or an address there.
+
+## Nobody can find out who has an account
+
+- Sign-up and "Forgot your password?" always give the same answer, also at a limit. Only the email itself says if there is a login already.
+- The email is sent after the answer. So the time does not depend on what was found.
+- A wrong password and an unknown email give the same answer, after at least 0.7 seconds.
+
+## The login is shared with my other apps
+
+- A sign-up changes no password. Somebody with a login from another app is in after the code, and their password stays.
+- A login whose email was never confirmed opens nothing. Whoever proves the email gets it, with a new password.
+- A new password counts for all apps. The pages and the emails say so.
+- "Log out on all devices" and "Delete my account" only touch Life Pulse.
+
+## Sessions
+
+- The database has only the hash of a token. A session ends after 30 quiet days, and each person has 20 at most.
+- The web app keeps the token in a cookie that JavaScript cannot read. The phone app keeps it in the secure store. One kind does not work the other way.
+- Everything that changes something needs a header that another site cannot send, and the browser has to say that the request comes from this site.
+- Every route is closed until it is marked as public. So a forgotten line closes a door and does not open one.

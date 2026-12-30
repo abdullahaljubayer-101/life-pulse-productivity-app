@@ -1,5 +1,6 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown, type OnModuleInit } from "@nestjs/common";
-import { attachDatabasePool } from "@vercel/functions";
+import { attachDatabasePool, waitUntil } from "@vercel/functions";
+import { BackgroundRunner } from "../adapters/background-runner.ts";
 import { FolderEmailSender } from "../adapters/local/folder-email-sender.ts";
 import { MemoryAuthProvider } from "../adapters/memory/auth-provider.ts";
 import { MemoryCallProvider } from "../adapters/memory/call-provider.ts";
@@ -19,6 +20,7 @@ import { describeError } from "../common/errors/describe-error.ts";
 import { SETTINGS } from "../config/config.module.ts";
 import { describeMissingParts, type Settings } from "../config/settings.ts";
 import type { AuthProvider } from "../ports/auth-provider.ts";
+import type { BackgroundTasks } from "../ports/background-tasks.ts";
 import type { CallProvider } from "../ports/call-provider.ts";
 import type { Database } from "../ports/database.ts";
 import type { EmailSender } from "../ports/email-sender.ts";
@@ -29,6 +31,7 @@ import type { RealtimeBroadcaster } from "../ports/realtime-broadcaster.ts";
 import type { Timer } from "../ports/timer.ts";
 import {
   AUTH_PROVIDER,
+  BACKGROUND_TASKS,
   CALL_PROVIDER,
   DATABASE,
   EMAIL_SENDER,
@@ -94,6 +97,8 @@ const adapters = [
   choose<PushSender>(PUSH_SENDER, ({ isOnVercel }) =>
     isOnVercel ? notSetUp<PushSender>("push messages", { send: true }) : new MemoryPushSender(),
   ),
+  // Vercel stops a copy of the API after its answer. This keeps it alive until the rest is done.
+  choose<BackgroundTasks>(BACKGROUND_TASKS, ({ isOnVercel }) => new BackgroundRunner(isOnVercel ? waitUntil : undefined)),
   choose<Timer>(TIMER, ({ isOnVercel }) =>
     isOnVercel ? notSetUp<Timer>("timed tasks", { runAt: true }) : new MemoryTimer(),
   ),
@@ -107,6 +112,7 @@ export class InfrastructureModule implements OnModuleInit, OnApplicationShutdown
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     @Inject(SETTINGS) private readonly settings: Settings,
+    @Inject(BACKGROUND_TASKS) private readonly background: BackgroundTasks,
   ) {}
 
   onModuleInit(): void {
@@ -114,8 +120,9 @@ export class InfrastructureModule implements OnModuleInit, OnApplicationShutdown
     if (missing.length > 0) this.logger.warn({ message: "These parts are not set up yet", missing });
   }
 
-  onApplicationShutdown(): Promise<void> {
-    return this.database.close();
+  async onApplicationShutdown(): Promise<void> {
+    await this.background.finish();
+    await this.database.close();
   }
 }
 
