@@ -2,9 +2,10 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { PGliteDialect } from "kysely";
+import { PGliteDialect, type Kysely } from "kysely";
 import pg from "pg";
 import { createKysely } from "../../src/adapters/postgres/connection.ts";
+import type { Tables } from "../../src/adapters/postgres/schema.ts";
 
 /** A real Postgres inside this process. It needs no server and no internet, and starts empty. */
 export function createPgliteKysely() {
@@ -51,4 +52,20 @@ function addressWith(url: string, change: { database: string; user?: string; pas
   if (change.user) address.username = change.user;
   if (change.password) address.password = change.password;
   return address.toString();
+}
+
+/** Every table, in an order that no foreign key stops. The type makes sure that a new one is not forgotten. */
+const allTables = Object.keys({
+  file_removals: true,
+  files: true,
+  sessions: true,
+  users: true,
+  visits: true,
+  email_codes: true,
+  rate_limits: true,
+  task_runs: true,
+} satisfies Record<keyof Tables, true>) as (keyof Tables)[];
+
+export async function emptyAllTables(db: Kysely<Tables>): Promise<void> {
+  for (const table of allTables) await db.deleteFrom(table).execute();
 }

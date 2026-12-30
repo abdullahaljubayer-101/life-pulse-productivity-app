@@ -1,8 +1,20 @@
+import type { EmailCodeRepository } from "./email-code-repository.ts";
+import type { FileRepository } from "./file-repository.ts";
 import type { RateLimitRepository } from "./rate-limit-repository.ts";
+import type { SessionRepository } from "./session-repository.ts";
+import type { TaskRunRepository } from "./task-run-repository.ts";
+import type { UserRepository } from "./user-repository.ts";
+import type { VisitRepository } from "./visit-repository.ts";
 
 /** All repositories, grouped so that a service gets them together and a transaction can hand out its own set. */
 export interface Repositories {
+  users: UserRepository;
+  sessions: SessionRepository;
+  emailCodes: EmailCodeRepository;
+  visits: VisitRepository;
+  files: FileRepository;
   rateLimits: RateLimitRepository;
+  taskRuns: TaskRunRepository;
 }
 
 export interface Database {

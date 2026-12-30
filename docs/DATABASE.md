@@ -14,15 +14,15 @@ The role and the schema are made once by hand with [setup.sql](../backend/databa
 
 ## Tables
 
-This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. Today only `rate_limits` exists. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
+This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. These exist today: `users`, `sessions`, `email_codes`, `visits`, `files`, `file_removals`, `rate_limits` and `task_runs`. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
 
 | Table | Main columns |
 |---|---|
 | **People** | |
-| `users` | id, kind (`real`, `demo`, `guest`, `sample`), auth_subject, visit_id, email, name, photo_file_id, time_zone, currency, theme, created_at |
-| `sessions` | token_hash, user_id, client (`web`, `phone`), device_label, created_at, last_used_at, expires_at |
-| `email_codes` | id, email, purpose, code_hash, tries, expires_at, used_at |
-| `visits` | id, visitor_hash, created_at, last_seen_at |
+| `users` | id, kind (`real`, `demo`, and from phase 7 `guest`, `sample`), auth_subject, visit_id, email, name, photo_file_id, time_zone, currency, theme, created_at |
+| `sessions` | token_hash, user_id, client (`web`, `phone`), created_at, last_used_at, expires_at |
+| `email_codes` | id, purpose (`sign-up`, `reset`), email, name, code_hash, tries, expires_at, used_at |
+| `visits` | id, created_at, ends_at |
 | **Daily life** | |
 | `categories` | id, user_id, kind (`todo`, `income`, `spending`), name, icon |
 | `projects` | id, owner_id, group_id, name, deadline, finished_at |
@@ -41,7 +41,8 @@ This is the plan. Each table is made by a migration in the phase that needs it, 
 | `calls` | id, group_id, started_by, room, started_at, ends_at, ended_at |
 | `call_people` | call_id, user_id, joined_at, left_at, reserved_minutes |
 | **Files, notifications, payments** | |
-| `files` | id, owner_id, group_id, storage_key, type, size, width, height, created_at |
+| `files` | id, owner_id, group_id (from phase 7), storage_key, type, size, width, height, created_at |
+| `file_removals` | storage_key, remove_after |
 | `notifications` | id, user_id, kind, data, created_at, read_at |
 | `push_targets` | id, user_id, kind (`expo`, `web`), address, keys, last_used_at |
 | `notification_choices` | user_id, messages, calls, assignments, reminders |
@@ -61,7 +62,7 @@ This is the plan. Each table is made by a migration in the phase that needs it, 
 
 ## Deleting
 
-A deleted account takes everything with it. In groups with other people, its messages stay as "Deleted message" without a name, and the oldest member becomes the owner. Photos are removed from the storage, and the nightly job tries again when that fails. Sync rows with `deleted_at` are removed after 60 days.
+A deleted account takes everything with it. In groups with other people, its messages stay as "Deleted message" without a name, and the oldest member becomes the owner. The keys of its photos go on the list `file_removals` in the same statement, and are then removed from the storage. What fails is tried again by the nightly job. A new photo is on this list too until its row is saved, so an upload that stops in the middle leaves nothing behind. Sync rows with `deleted_at` are removed after 60 days.
 
 ## How much fits
 

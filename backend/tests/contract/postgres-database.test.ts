@@ -5,12 +5,12 @@ import { createPostgresDatabase } from "../../src/adapters/postgres/database.ts"
 import { migrateToLatest } from "../../src/adapters/postgres/migrator.ts";
 import type { Tables } from "../../src/adapters/postgres/schema.ts";
 import type { Database } from "../../src/ports/database.ts";
-import { createPgliteKysely, createPreparedDatabase, testServerUrl } from "../helpers/databases.ts";
+import { createPgliteKysely, createPreparedDatabase, emptyAllTables, testServerUrl } from "../helpers/databases.ts";
 import { describeDatabase } from "./database.contract.ts";
 
 /** Starting a database takes a second, so all tests share one and only empty it. */
 async function emptied(db: Kysely<Tables>): Promise<Database> {
-  await db.deleteFrom("rate_limits").execute();
+  await emptyAllTables(db);
   return { ...createPostgresDatabase(db), close: () => Promise.resolve() };
 }
 

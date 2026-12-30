@@ -1,0 +1,27 @@
+import type { UserRepository } from "../../../ports/user-repository.ts";
+import { removeUser, type RunStep } from "../store.ts";
+
+export function createMemoryUserRepository(run: RunStep): UserRepository {
+  return {
+    create: (user) =>
+      run(({ users }) => {
+        const isKnown = [...users.values()].some(({ authSubject }) => authSubject !== null && authSubject === user.authSubject);
+        if (isKnown) return false;
+        users.set(user.id, { ...user });
+        return true;
+      }),
+
+    find: (id) => run(({ users }) => structuredClone(users.get(id) ?? null)),
+
+    findBySubject: (authSubject) =>
+      run(({ users }) => structuredClone([...users.values()].find((user) => user.authSubject === authSubject) ?? null)),
+
+    update: (id, change) =>
+      run(({ users }) => {
+        const user = users.get(id);
+        if (user) users.set(id, { ...user, ...change });
+      }),
+
+    remove: (id) => run((store) => removeUser(store, id)),
+  };
+}

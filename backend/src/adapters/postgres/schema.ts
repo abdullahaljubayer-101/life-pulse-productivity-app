@@ -1,8 +1,74 @@
+import type { Currency, Theme } from "@life-pulse/shared";
+
 /** The Postgres schema that holds every table of this app. My other apps have their own, and nothing here touches them. */
 export const schemaName = "life_pulse";
 
 export interface Tables {
+  visits: VisitTable;
+  users: UserTable;
+  sessions: SessionTable;
+  email_codes: EmailCodeTable;
+  files: FileTable;
+  file_removals: FileRemovalTable;
   rate_limits: RateLimitTable;
+  task_runs: TaskRunTable;
+}
+
+interface VisitTable {
+  id: string;
+  created_at: Date;
+  ends_at: Date;
+}
+
+export interface UserTable {
+  id: string;
+  kind: "real" | "demo";
+  auth_subject: string | null;
+  visit_id: string | null;
+  email: string;
+  name: string;
+  photo_file_id: string | null;
+  time_zone: string;
+  currency: Currency;
+  theme: Theme;
+  created_at: Date;
+}
+
+export interface SessionTable {
+  token_hash: string;
+  user_id: string;
+  client: "web" | "phone";
+  created_at: Date;
+  last_used_at: Date;
+  expires_at: Date;
+}
+
+export interface EmailCodeTable {
+  id: string;
+  purpose: "sign-up" | "reset";
+  email: string;
+  name: string | null;
+  code_hash: string;
+  tries: number;
+  expires_at: Date;
+  used_at: Date | null;
+}
+
+export interface FileTable {
+  id: string;
+  owner_id: string;
+  storage_key: string;
+  type: string;
+  size: number;
+  width: number;
+  height: number;
+  created_at: Date;
+}
+
+/** Files that have to go from the storage. */
+interface FileRemovalTable {
+  storage_key: string;
+  remove_after: Date;
 }
 
 interface RateLimitTable {
@@ -10,4 +76,11 @@ interface RateLimitTable {
   window_start: Date;
   hits: number;
   expires_at: Date;
+}
+
+interface TaskRunTable {
+  task: string;
+  run_key: string;
+  started_at: Date;
+  finished_at: Date | null;
 }

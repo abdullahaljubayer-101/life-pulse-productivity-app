@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../../src/ports/database.ts";
+import { describeEmailCodes } from "./repositories/email-codes.contract.ts";
+import { describeFiles } from "./repositories/files.contract.ts";
+import { describePeople } from "./repositories/people.contract.ts";
+import { describeSessions } from "./repositories/sessions.contract.ts";
+import { describeTaskRuns } from "./repositories/task-runs.contract.ts";
+import { describeVisits } from "./repositories/visits.contract.ts";
 
 const noon = new Date("2027-01-10T12:00:00.000Z");
 const later = new Date("2027-01-10T12:01:00.000Z");
@@ -63,5 +69,13 @@ export function describeDatabase(name: string, open: () => Promise<Database>) {
         expect(await rateLimits.hit({ ...window, bucket: "b" })).toBe(2);
       });
     });
+
+    const current = () => database;
+    describePeople(current);
+    describeSessions(current);
+    describeEmailCodes(current);
+    describeVisits(current);
+    describeFiles(current);
+    describeTaskRuns(current);
   });
 }
