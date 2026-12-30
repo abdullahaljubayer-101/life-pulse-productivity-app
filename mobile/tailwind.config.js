@@ -5,5 +5,16 @@ module.exports = {
   content: ["./src/**/*.tsx"],
   presets: [require("nativewind/preset")],
   plugins: [blocksTheme],
-  theme: { extend: { fontFamily: { sans: ["Outfit"] } } },
+  // React Native needs an own font family for each weight. So "font-bold" picks the family here, and not a weight.
+  corePlugins: { fontWeight: false },
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ["Outfit-Regular"],
+        medium: ["Outfit-Medium"],
+        semibold: ["Outfit-SemiBold"],
+        bold: ["Outfit-Bold"],
+      },
+    },
+  },
 };

@@ -26,10 +26,21 @@ export default defineConfig(
   {
     files: ["mobile/src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat["recommended-latest"]],
+    rules: {
+      // Expo Go does not have the native part of LiveKit, and already importing it there stops the app.
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: ["@livekit/*", "livekit-client"], message: "Use features/calls/calls.ts, it checks for Expo Go first." }] },
+      ],
+    },
   },
   {
-    // Babel, Metro and Tailwind load their settings the old way.
-    files: ["mobile/*.config.js"],
-    languageOptions: { sourceType: "commonjs", globals: globals.node },
+    files: ["mobile/src/features/calls/livekit.ts"],
+    rules: { "no-restricted-imports": "off" },
+  },
+  {
+    // Babel, Metro, Tailwind and Jest load their settings the old way.
+    files: ["mobile/*.config.js", "mobile/tests/unit/*.js"],
+    languageOptions: { sourceType: "commonjs", globals: { ...globals.node, ...globals.jest } },
   },
 );
