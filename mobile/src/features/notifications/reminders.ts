@@ -1,11 +1,18 @@
+import { isRunningInExpoGo } from "expo";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 const channelId = "reminders";
 
+/**
+ * Expo Go on Android cannot make a channel for us: it says there was an error (seen with SDK 58). Without an own channel,
+ * the package uses a general one, and the reminder still comes.
+ */
+const hasOwnChannel = () => Platform.OS === "android" && !isRunningInExpoGo();
+
 /** Android shows a notification only in a channel, and the person can switch each channel off in the phone settings. */
 export async function prepareReminders(): Promise<void> {
-  if (Platform.OS !== "android") return;
+  if (!hasOwnChannel()) return;
   await Notifications.setNotificationChannelAsync(channelId, {
     name: "Reminders",
     importance: Notifications.AndroidImportance.HIGH,
@@ -23,7 +30,11 @@ export async function sendTestReminder(): Promise<"planned" | "not-allowed"> {
 
   await Notifications.scheduleNotificationAsync({
     content: { title: "Life Pulse", body: "This is your test reminder." },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, channelId },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 5,
+      ...(hasOwnChannel() && { channelId }),
+    },
   });
   return "planned";
 }

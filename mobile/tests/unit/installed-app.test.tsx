@@ -1,7 +1,7 @@
 import { registerGlobals } from "@livekit/react-native";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
-import { permissions, pushTokens, reminders } from "./native-parts.ts";
+import { channels, permissions, pushTokens, reminders } from "./native-parts.ts";
 import { openApp } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
@@ -28,8 +28,21 @@ describe(`in the installed app on ${Platform.OS}`, () => {
     expect(await screen.findByText("Not set up in this version of the app.")).toBeTruthy();
   });
 
+  it("puts reminders into their own channel on Android", async () => {
+    await openApp("/phone");
+    await fireEvent.press(screen.getByText("Send a test reminder"));
+    expect(await screen.findByText(/It comes in a few seconds/)).toBeTruthy();
+
+    const isAndroid = Platform.OS === "android";
+    const [[, content, trigger]] = reminders.scheduleNotificationAsync.mock.calls as [[string, object, object]];
+    expect(content).toMatchObject({ body: "This is your test reminder." });
+    expect("channelId" in trigger).toBe(isAndroid);
+    if (isAndroid) expect(channels.setNotificationChannelAsync).toHaveBeenCalledWith("reminders", expect.anything());
+  });
+
   it("explains it when notifications are not allowed, and makes no reminder", async () => {
     permissions.requestPermissionsAsync.mockResolvedValueOnce({ granted: false });
+    reminders.scheduleNotificationAsync.mockClear();
     await openApp("/phone");
 
     await fireEvent.press(screen.getByText("Send a test reminder"));

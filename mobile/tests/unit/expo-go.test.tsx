@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 import { prepareCalls } from "../../src/features/calls/calls.ts";
 import { askForPushToken, listenForPushToken } from "../../src/features/notifications/push.ts";
 import { sendTestReminder } from "../../src/features/notifications/reminders.ts";
-import { pushTokens, reminders } from "./native-parts.ts";
+import { channels, pushTokens, reminders } from "./native-parts.ts";
 import { openApp } from "./open-app.ts";
 
 // Expo Go says so itself, through one native part that only it has. Everything that asks for it must see the same.
@@ -36,9 +36,12 @@ describe(`in Expo Go on ${Platform.OS}`, () => {
     expect(pushTokens.addListener).not.toHaveBeenCalled();
   });
 
-  it("still lets the phone make reminders", async () => {
+  it("still lets the phone make reminders, without a channel of our own", async () => {
+    // This is what Expo Go really does on Android.
+    channels.setNotificationChannelAsync.mockRejectedValue(new Error("NullPointerException"));
     await expect(sendTestReminder()).resolves.toBe("planned");
     expect(reminders.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(reminders.scheduleNotificationAsync.mock.calls)).not.toContain("channelId");
   });
 
   it("opens, and says in simple words what needs the installed app", async () => {
