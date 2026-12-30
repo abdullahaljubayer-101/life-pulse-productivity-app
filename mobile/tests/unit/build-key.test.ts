@@ -20,7 +20,7 @@ describe("the key of a finished app", () => {
     "mobile/tailwind.config.js",
     "mobile/package.json",
     "mobile/scripts/build-key.mjs",
-    "mobile/tests/welcome.yaml",
+    "mobile/tests/main.yaml",
     "mobile/tests/unit/some.test.ts",
     "shared/src/tokens.ts",
     "shared/tests/tokens.test.ts",
@@ -84,7 +84,7 @@ describe("the key of a finished app", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it.each(["mobile/tests/welcome.yaml", "mobile/tests/unit/some.test.ts", "shared/tests/tokens.test.ts", "backend/src/main.ts", "web/src/app.tsx", "docs/PLAN.md", ".github/workflows/ios.yml"])(
+  it.each(["mobile/tests/main.yaml", "mobile/tests/unit/some.test.ts", "shared/tests/tokens.test.ts", "backend/src/main.ts", "web/src/app.tsx", "docs/PLAN.md", ".github/workflows/ios.yml"])(
     "stays the same when only %s changes, because it is not in the Android app",
     (file) => {
       const before = key("android");

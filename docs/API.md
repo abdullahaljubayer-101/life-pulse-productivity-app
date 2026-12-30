@@ -53,7 +53,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Payments | `POST /payments`, `GET /payments`, `GET /payments/:id`, `GET /payments/:id/receipt`, `POST /webhooks/sslcommerz`, `GET /pro`, `GET /reports/:month` |
 | System | `GET /health`, `GET /version`, `POST /tasks/nightly`, `POST /tasks/health` |
 
-Today only `GET /hello` and `GET /health` exist.
+Today only `GET /health` exists.
 
 - Webhooks and tasks have no session. They are checked by their signature or secret, and a payment is always checked again at the gateway.
 - `POST /files` takes the photo itself. A Vercel function accepts 4.5 MB, so the apps make photos smaller first, and the API takes at most 3 MB.

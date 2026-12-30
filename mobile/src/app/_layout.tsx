@@ -1,3 +1,4 @@
+import { isWorthAnotherTry } from "@life-pulse/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isRunningInExpoGo } from "expo";
 import { SplashScreen, Stack } from "expo-router";
@@ -15,7 +16,7 @@ void SplashScreen.preventAutoHideAsync();
 if (isRunningInExpoGo()) LogBox.ignoreLogs([/expo-notifications/]);
 
 export default function RootLayout() {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: isWorthAnotherTry, staleTime: 30_000 } } }));
   const fontsAreReady = useAppFonts();
 
   useEffect(() => {

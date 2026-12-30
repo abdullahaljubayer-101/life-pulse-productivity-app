@@ -1,11 +1,14 @@
-# Opens the page "What works on this phone" from the start of the app. Needs: APP_ID.
+# Opens the page "What works on this phone" from the start of the app, as somebody who was never asked for permission.
+# Needs: APP_ID.
 appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
+    permissions: { all: unset }
 - extendedWaitUntil:
-    visible: "Say hello to the API"
+    visible: "Look around"
     timeout: 120000
+- tapOn: "Look around"
 - scrollUntilVisible:
     element: "What works on this phone"
 - tapOn: "What works on this phone"

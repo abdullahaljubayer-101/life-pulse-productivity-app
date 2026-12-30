@@ -1,0 +1,73 @@
+# The main test, the same for Android and iPhone: opens the app and walks through every page, with a picture of each.
+# Needs: APP_ID, THEME (light or dark) and BUILD_KEY.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Look around"
+    timeout: 120000
+- assertVisible: "Life Pulse logo"
+- takeScreenshot: ${THEME}-01-welcome
+- tapOn: "Look around"
+# The API of this commit answers, on the same machine.
+- extendedWaitUntil:
+    visible: "The server is ready.*"
+    timeout: 30000
+- takeScreenshot: ${THEME}-02-home
+
+- tapOn: { id: "place-To-dos" }
+- assertVisible: "Here you will plan your day.*"
+- takeScreenshot: ${THEME}-03-todos
+- tapOn: { id: "view-Calendar" }
+- assertVisible: "Here you will see everything that has a date.*"
+- takeScreenshot: ${THEME}-04-calendar
+- tapOn: { id: "view-Projects" }
+- assertVisible: "Here you will split bigger plans.*"
+- takeScreenshot: ${THEME}-05-projects
+- tapOn: { id: "view-Habits" }
+- assertVisible: "Here you will tick off each day.*"
+- takeScreenshot: ${THEME}-06-habits
+- tapOn: { id: "place-add" }
+- assertVisible: "You cannot add anything yet.*"
+- takeScreenshot: ${THEME}-07-add
+- tapOn: { id: "place-Money" }
+- assertVisible: "Here you will write down what comes in.*"
+- takeScreenshot: ${THEME}-08-money
+- tapOn: { id: "place-Groups" }
+- assertVisible: "Here you will plan with friends.*"
+- takeScreenshot: ${THEME}-09-groups
+
+- tapOn: "Calls on this phone"
+- extendedWaitUntil:
+    visible: "Sound and video are ready"
+    timeout: 20000
+- takeScreenshot: ${THEME}-10-calls
+- tapOn: "Back"
+
+- tapOn: { id: "place-Home" }
+- scrollUntilVisible:
+    element: "Look at the building blocks"
+- tapOn: "Look at the building blocks"
+- assertVisible: "Building blocks"
+- takeScreenshot: ${THEME}-11-design
+- scrollUntilVisible:
+    element: "Tapped 0 times"
+- tapOn: "Primary"
+- assertVisible: "Tapped once"
+- takeScreenshot: ${THEME}-12-design-buttons
+- scrollUntilVisible:
+    element: "Please enter a whole email address."
+- takeScreenshot: ${THEME}-13-design-inputs
+- scrollUntilVisible:
+    element: "Without internet, the page says so."
+- takeScreenshot: ${THEME}-14-design-states
+- tapOn: "Back"
+
+- scrollUntilVisible:
+    element: "What works on this phone"
+- tapOn: "What works on this phone"
+# The key of this exact code. With another one, this is an old app and the test has to fail.
+- scrollUntilVisible:
+    element: "Version .*, build ${BUILD_KEY}"
+- takeScreenshot: ${THEME}-15-phone

@@ -12,9 +12,7 @@ for _ in $(seq 180); do
   sleep 1
 done
 
-run --env APP_ID="$go" --env THEME=light mobile/tests/expo-go.yaml
-# Expo Go keeps the permission for all projects, and asks the first time.
-adb shell input keyevent KEYCODE_BACK
+run --env APP_ID="$go" mobile/tests/expo-go.yaml
 run --env APP_ID="$go" mobile/tests/reminder.yaml
 wait_for_reminder
 cat results/expo.txt

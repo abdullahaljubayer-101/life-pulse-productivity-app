@@ -1,11 +1,11 @@
 import * as Notifications from "expo-notifications";
-import { userEvent } from "@testing-library/react-native";
-import { renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import { prepareCalls } from "../../src/features/calls/calls.ts";
 import { askForPushToken, listenForPushToken } from "../../src/features/notifications/push.ts";
 import { sendTestReminder } from "../../src/features/notifications/reminders.ts";
 import { pushTokens, reminders } from "./native-parts.ts";
+import { openApp } from "./open-app.ts";
 
 // Expo Go says so itself, through one native part that only it has. Everything that asks for it must see the same.
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => true, getExpoGoProjectConfig: () => null }));
@@ -42,9 +42,9 @@ describe(`in Expo Go on ${Platform.OS}`, () => {
   });
 
   it("opens, and says in simple words what needs the installed app", async () => {
-    await renderRouter("./src/app", { initialUrl: "/phone" });
+    await openApp("/phone");
     expect(await screen.findByText("Need the installed app. Expo Go cannot get them.")).toBeTruthy();
-    await userEvent.press(screen.getByText("Open calls"));
-    expect(await screen.findByText(/Calls need the installed app/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Open calls"));
+    expect(await screen.findByText("Calls need the installed app")).toBeTruthy();
   });
 });

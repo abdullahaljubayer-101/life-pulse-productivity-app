@@ -1,15 +1,15 @@
-import Constants from "expo-constants";
-import { Link } from "expo-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Linking, View } from "react-native";
+import { AppText } from "../components/app-text.tsx";
+import { Button } from "../components/button.tsx";
+import { PageHeader } from "../components/page-header.tsx";
+import { Page } from "../components/page.tsx";
+import { TextLink } from "../components/text-link.tsx";
 import { callsWorkHere } from "../features/calls/calls.ts";
 import { sendTestReminder } from "../features/notifications/reminders.ts";
 import { usePushState, type PushState } from "../features/notifications/use-push-state.ts";
-
-// GitHub Actions gives each build a key, and its tests look for it here.
-const buildKey = process.env.EXPO_PUBLIC_BUILD_KEY;
-const version = `Version ${Constants.expoConfig?.version ?? "unknown"}${buildKey ? `, build ${buildKey}` : ""}`;
+import { appVersion, buildKey } from "../version.ts";
 
 /** Shows what this phone can do, because Expo Go and the installed app are not the same. */
 export default function PhoneScreen() {
@@ -21,43 +21,34 @@ export default function PhoneScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <ScrollView contentContainerClassName="grow gap-6 p-6">
-        <Text accessibilityRole="header" className="font-bold text-3xl text-text">
-          What works on this phone
-        </Text>
-        <Part title="Reminders" text={reminderMessages[reminder]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={reminder === "not-allowed" ? () => void Linking.openSettings() : testReminder}
-            className="min-h-touch items-center justify-center self-start rounded-full bg-text px-6 active:opacity-80"
-          >
-            <Text className="font-semibold text-base text-background">
-              {reminder === "not-allowed" ? "Open the phone settings" : "Send a test reminder"}
-            </Text>
-          </Pressable>
-        </Part>
-        <Part title="Push messages" text={pushMessages[push]} />
-        <Part title="Calls" text={callsWorkHere() ? "Can run in this app." : "Need the installed app."}>
-          <Link href="/calls" className="py-2 font-semibold text-base text-text underline">
-            Open calls
-          </Link>
-        </Part>
-        <Text className="font-sans text-base text-quiet-text">{version}</Text>
-      </ScrollView>
-    </SafeAreaView>
+    <Page header={<PageHeader title="What works on this phone" color="habits" withBack />}>
+      <Part title="Reminders" text={reminderMessages[reminder]}>
+        {reminder === "not-allowed" ? (
+          <Button title="Open the phone settings" onPress={() => void Linking.openSettings()} className="self-start" />
+        ) : (
+          <Button title="Send a test reminder" onPress={testReminder} className="self-start" />
+        )}
+      </Part>
+      <Part title="Push messages" text={pushMessages[push]} />
+      <Part title="Calls" text={callsWorkHere() ? "Can run in this app." : "Need the installed app."}>
+        <TextLink href="/calls" title="Open calls" />
+      </Part>
+      <AppText color="quiet" className="px-1 pt-2 text-sm">
+        {`Version ${appVersion}${buildKey ? `, build ${buildKey}` : ""}`}
+      </AppText>
+    </Page>
   );
 }
 
-function Part({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+function Part({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
-    <View className="gap-2 border-b border-line pb-6">
-      <Text accessibilityRole="header" className="font-semibold text-xl text-text">
+    <View className="gap-2 border-b border-line px-1 pt-2 pb-4">
+      <AppText accessibilityRole="header" weight="semibold" className="text-xl">
         {title}
-      </Text>
-      <Text accessibilityLiveRegion="polite" className="font-sans text-base text-quiet-text">
+      </AppText>
+      <AppText accessibilityLiveRegion="polite" color="quiet">
         {text}
-      </Text>
+      </AppText>
       {children}
     </View>
   );

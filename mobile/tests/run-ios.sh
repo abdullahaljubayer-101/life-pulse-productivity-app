@@ -8,7 +8,7 @@ app=com.abdullahaljubayer.lifepulse
 xcrun simctl install booted LifePulse.app
 for theme in light dark; do
   set_theme "$theme"
-  run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$EXPO_PUBLIC_BUILD_KEY" mobile/tests/welcome.yaml
+  run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$EXPO_PUBLIC_BUILD_KEY" mobile/tests/main.yaml
 done
 set_theme light
 

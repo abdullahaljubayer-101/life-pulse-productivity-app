@@ -1,4 +1,5 @@
 import type { ExpoConfig } from "expo/config";
+import { version } from "./package.json";
 
 const name = "Life Pulse";
 const appId = "com.abdullahaljubayer.lifepulse";
@@ -11,7 +12,7 @@ const config: ExpoConfig = {
   name,
   slug: "life-pulse",
   scheme: "life-pulse",
-  version: "0.1.0",
+  version,
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",

@@ -11,7 +11,7 @@ adb install apks/life-pulse-test-emulator.apk
 adb logcat --clear
 for theme in light dark; do
   set_theme "$theme"
-  run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$(key x86_64 http://10.0.2.2:3001)" mobile/tests/welcome.yaml
+  run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$(key x86_64 http://10.0.2.2:3001)" mobile/tests/main.yaml
 done
 set_theme light
 

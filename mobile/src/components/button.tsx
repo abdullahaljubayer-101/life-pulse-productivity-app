@@ -1,0 +1,45 @@
+import type { LucideIcon } from "lucide-react-native";
+import { Pressable } from "react-native";
+import { AppText, type TextColor } from "./app-text.tsx";
+import { Icon } from "./icon.tsx";
+import type { IconColor } from "./use-colors.ts";
+
+const looks = {
+  /** The most important thing on a page. */
+  primary: { box: "bg-text", text: "inverse", icon: "background" },
+  /** Next to a primary button. */
+  outline: { box: "border-2 border-text", text: "text", icon: "text" },
+  quiet: { box: "bg-quiet-surface", text: "text", icon: "text" },
+  /** The same two on a coloured block, where text is dark in both themes. */
+  "block-primary": { box: "bg-on-block", text: "white", icon: "white" },
+  "block-outline": { box: "border-2 border-on-block", text: "block", icon: "onBlock" },
+} satisfies Record<string, { box: string; text: TextColor; icon: IconColor }>;
+
+interface ButtonProps {
+  title: string;
+  onPress: () => void;
+  look?: keyof typeof looks;
+  icon?: LucideIcon;
+  disabled?: boolean;
+  /** `link` when it opens another page, so a screen reader says so. */
+  role?: "button" | "link";
+  className?: string;
+}
+
+export function Button({ title, onPress, look = "primary", icon, disabled = false, role = "button", className = "" }: ButtonProps) {
+  const { box, text, icon: iconColor } = looks[look];
+  return (
+    <Pressable
+      accessibilityRole={role}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      className={`min-h-touch flex-row items-center justify-center gap-2 rounded-full px-6 py-2.5 active:opacity-80 ${disabled ? "opacity-50" : ""} ${box} ${className}`}
+    >
+      {icon && <Icon icon={icon} size={20} color={iconColor} />}
+      <AppText weight="semibold" color={text} className="text-center text-base">
+        {title}
+      </AppText>
+    </Pressable>
+  );
+}

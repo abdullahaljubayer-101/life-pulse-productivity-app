@@ -1,10 +1,10 @@
-# The app in Expo Go. Needs: APP_ID, the id of Expo Go on this system, and THEME.
+# The app in Expo Go. Needs: APP_ID, the id of Expo Go on this system.
 # Starts when Expo Go has the project open.
 appId: ${APP_ID}
 ---
 # The first bundle takes a while on a machine of GitHub. Expo Go shows its own menu once, on top of the app.
 - extendedWaitUntil:
-    visible: "Say hello to the API|Continue"
+    visible: "Look around|Continue"
     timeout: 300000
 - runFlow:
     when:
@@ -19,22 +19,22 @@ appId: ${APP_ID}
       - takeScreenshot: expo-go-menu
       - tapOn: "Close|Go back|Dismiss"
 - extendedWaitUntil:
-    visible: "Say hello to the API"
+    visible: "Look around"
     timeout: 60000
-- takeScreenshot: expo-go-welcome-${THEME}
-- tapOn: "Say hello to the API"
+- takeScreenshot: expo-go-1-welcome
+- tapOn: "Look around"
 - extendedWaitUntil:
-    visible: "Hello from the Life Pulse API"
-    timeout: 20000
+    visible: "The server is ready.*"
+    timeout: 30000
+- takeScreenshot: expo-go-2-home
+- tapOn: { id: "place-Groups" }
+- tapOn: "Calls on this phone"
+- assertVisible: "Calls need the installed app"
+- takeScreenshot: expo-go-3-calls
+- tapOn: "Back"
+- tapOn: { id: "place-Home" }
 - scrollUntilVisible:
     element: "What works on this phone"
 - tapOn: "What works on this phone"
-- extendedWaitUntil:
-    visible: "Need the installed app. Expo Go cannot get them."
-    timeout: 20000
-- takeScreenshot: expo-go-phone-${THEME}
-- tapOn: "Open calls"
-- extendedWaitUntil:
-    visible: "Calls need the installed app.*"
-    timeout: 20000
-- takeScreenshot: expo-go-calls-${THEME}
+- assertVisible: "Need the installed app. Expo Go cannot get them."
+- takeScreenshot: expo-go-4-phone

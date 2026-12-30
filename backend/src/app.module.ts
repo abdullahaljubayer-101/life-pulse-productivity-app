@@ -7,11 +7,10 @@ import { RequestIdMiddleware } from "./common/request/request-id.middleware.ts";
 import { ValidationPipe } from "./common/validation.pipe.ts";
 import { ConfigModule } from "./config/config.module.ts";
 import { HealthModule } from "./health/health.module.ts";
-import { HelloModule } from "./hello/hello.module.ts";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.ts";
 
 @Module({
-  imports: [ConfigModule, InfrastructureModule, HelloModule, HealthModule],
+  imports: [ConfigModule, InfrastructureModule, HealthModule],
   // With these names, NestJS uses them for every route of every module. Guards run in this order.
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },

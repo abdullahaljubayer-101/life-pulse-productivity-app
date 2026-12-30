@@ -1,15 +1,16 @@
-# Opens the exact file that people install. It asks the live site, so both answers are fine here.
+# Opens the exact file that people install. It asks the live site, so "ready" and an error are both fine here.
 # Needs: APP_ID and BUILD_KEY.
 appId: ${APP_ID}
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Say hello to the API"
+    visible: "Look around"
     timeout: 120000
-- tapOn: "Say hello to the API"
+- tapOn: "Look around"
 - extendedWaitUntil:
-    visible: "Hello from the Life Pulse API|The API did not answer. Please try again."
-    timeout: 30000
+    visible: "The server is ready.*|Try again"
+    timeout: 60000
+- takeScreenshot: phones-file-home
 - scrollUntilVisible:
     element: "What works on this phone"
 - tapOn: "What works on this phone"

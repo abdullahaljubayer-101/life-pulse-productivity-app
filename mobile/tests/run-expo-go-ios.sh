@@ -12,5 +12,5 @@ for _ in $(seq 240); do
   sleep 1
 done
 
-run --env APP_ID="$go" --env THEME=light mobile/tests/expo-go.yaml
+run --env APP_ID="$go" mobile/tests/expo-go.yaml
 cat results/expo.txt
