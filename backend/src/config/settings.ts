@@ -53,7 +53,12 @@ export interface Settings {
   database: DatabaseSettings | undefined;
   /** Turns addresses and codes into something that nobody can turn back. */
   secretKey: string;
+  /** Older phone apps are asked to update. */
+  oldestAppVersion: string;
 }
+
+/** Only raise it when an older app would really break, because everybody below has to install the app again. */
+const oldestAppVersion = "0.1.0";
 
 /** Reads the settings once at the start, so a wrong value stops the API at once and not in the middle of a request. */
 export function readSettings(variables: NodeJS.ProcessEnv): Settings {
@@ -69,6 +74,7 @@ export function readSettings(variables: NodeJS.ProcessEnv): Settings {
         }
       : undefined,
     secretKey: values.SECRET_KEY ?? randomBytes(32).toString("hex"),
+    oldestAppVersion,
   };
 }
 

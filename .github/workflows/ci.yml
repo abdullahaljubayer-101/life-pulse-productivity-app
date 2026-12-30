@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     # Without a limit, a job that hangs would run for 6 hours.
     timeout-minutes: 10
-    # A real database next to the machine, only for the tests. The same main version as on Supabase.
+    # A real database next to the machine, only for the tests.
     services:
       postgres:
         image: postgres:17
