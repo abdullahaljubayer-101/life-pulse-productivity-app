@@ -20,10 +20,10 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "It comes in a few seconds.*"
     timeout: 15000
-# It comes after 5 seconds and stays for about as long, on top of the app. So pictures of the next seconds show it.
-- evalScript: ${output.number = 0}
-- repeat:
-    times: 12
-    commands:
-      - evalScript: ${output.number = output.number + 1}
-      - takeScreenshot: ${REMINDER_PICTURE}-after-${output.number}
+# It comes after 5 seconds and stays for about as long, on top of the app. If Maestro cannot see it there, it waits until
+# the middle of that time. The scripts check if it came, and the picture shows how it looks.
+- extendedWaitUntil:
+    visible: ".*This is your test reminder.*"
+    timeout: 6500
+    optional: true
+- takeScreenshot: ${REMINDER_PICTURE}-then-reminder
