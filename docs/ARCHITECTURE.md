@@ -133,7 +133,7 @@ Supabase checks a pass only when somebody joins, so an open connection would go 
 
 **Two facts I checked**
 
-- The project setting "Allow public access" stays as it is. Private and public channels with the same name are separate, and private ones are always checked ([concepts](https://supabase.com/docs/guides/realtime/concepts), [settings](https://supabase.com/docs/guides/realtime/settings)).
+- The project setting "Allow public access" can stay as it is. Private and public channels with the same name are separate ([concepts](https://supabase.com/docs/guides/realtime/concepts)), and the [code of Realtime](https://github.com/supabase/realtime/blob/main/lib/realtime_web/channels/realtime_channel.ex) checks every private channel with either setting. One [guide](https://supabase.com/docs/guides/realtime/authorization) says that the setting has to be off, so a test with a real Realtime server proves it in phase 7.
 - The pass has the role `anon` and an extra list of channels. So whoever copies it can do no more in the shared project than with the public key.
 
 **One thing is open:** Supabase accepts a pass from my API only when it knows the signing key ([docs](https://supabase.com/docs/guides/auth/signing-keys)). See the risks in [PLAN.md](PLAN.md).
