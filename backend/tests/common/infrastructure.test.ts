@@ -7,7 +7,9 @@ import { InfrastructureModule } from "../../src/infrastructure/infrastructure.mo
 import type { Database } from "../../src/ports/database.ts";
 import * as tokens from "../../src/ports/tokens.ts";
 
-const { DATABASE, BACKGROUND_TASKS: _noCompany, ...companies } = tokens;
+const { DATABASE } = tokens;
+const withoutCompany: symbol[] = [DATABASE, tokens.BACKGROUND_TASKS];
+const companies = Object.values(tokens).filter((token) => !withoutCompany.includes(token));
 
 const start = (change: Partial<Settings> = {}) =>
   Test.createTestingModule({ imports: [ConfigModule, InfrastructureModule] })
@@ -19,7 +21,7 @@ describe("the choice of adapters", () => {
   it("is all in memory on a computer without settings", async () => {
     const module = await start();
     expect(module.get<Database>(DATABASE).kind).toBe("memory");
-    for (const token of Object.values(companies)) {
+    for (const token of companies) {
       // Emails go into a folder, where a person can read the code.
       const kind = token === tokens.EMAIL_SENDER ? "Folder" : "Memory";
       expect(module.get<object>(token).constructor.name).toBe(`${kind}${token.description}`);
@@ -57,7 +59,7 @@ describe("the choice of adapters", () => {
   // Otherwise the live site would take accounts and payments that are gone after a few minutes.
   it("is never a pretended company on the live site", async () => {
     const module = await start({ isOnVercel: true });
-    for (const token of Object.values(companies)) {
+    for (const token of companies) {
       const service = module.get<Record<string, () => Promise<unknown>>>(token);
       expect(Object.keys(service).length).toBeGreaterThan(0);
       for (const call of Object.values(service)) await expect(call()).rejects.toMatchObject({ code: "unavailable" });
