@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Uses the installed app on the emulator that is open now. GitHub Actions calls it, see .github/workflows/android.yml.
+set -euo pipefail
+source mobile/tests/android.sh
+
+app=com.abdullahaljubayer.lifepulse
+key() { node mobile/scripts/build-key.mjs android "$@"; }
+
+echo "App for the emulator, with the API on this machine"
+adb install apks/life-pulse-test-emulator.apk
+adb logcat --clear
+for theme in light dark; do
+  set_theme "$theme"
+  run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$(key x86_64 http://10.0.2.2:3001)" mobile/tests/welcome.yaml
+done
+set_theme light
+
+echo "LiveKit writes to the log when its native part starts"
+adb logcat -d | grep --ignore-case --max-count 5 webrtc
+
+echo "A reminder that the phone makes itself"
+run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
+run --env APP_ID="$app" mobile/tests/reminder.yaml
+wait_for_reminder
+
+echo "App for phones, the file that people install"
+# This emulator can also run the code for ARM phones.
+adb uninstall "$app"
+adb install apks/life-pulse-test-phones.apk
+run --env APP_ID="$app" --env BUILD_KEY="$(key arm64-v8a,armeabi-v7a '')" mobile/tests/phones-file.yaml

@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
@@ -5,6 +6,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { callsWorkHere } from "../features/calls/calls.ts";
 import { sendTestReminder } from "../features/notifications/reminders.ts";
 import { usePushState, type PushState } from "../features/notifications/use-push-state.ts";
+
+// GitHub Actions gives each build a key, and its tests look for it here.
+const buildKey = process.env.EXPO_PUBLIC_BUILD_KEY;
+const version = `Version ${Constants.expoConfig?.version ?? "unknown"}${buildKey ? `, build ${buildKey}` : ""}`;
 
 /** Shows what this phone can do, because Expo Go and the installed app are not the same. */
 export default function PhoneScreen() {
@@ -38,6 +43,7 @@ export default function PhoneScreen() {
             Open calls
           </Link>
         </Part>
+        <Text className="font-sans text-base text-quiet-text">{version}</Text>
       </ScrollView>
     </SafeAreaView>
   );

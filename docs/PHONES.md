@@ -54,7 +54,7 @@ EXPO_PUBLIC_API_URL=http://192.168.0.10:3001 npm start --workspace mobile
 
 A free Apple ID can install up to 3 own apps on a phone, and each install works for 7 days ([Apple](https://developer.apple.com/help/account/basics/about-your-developer-account)). It cannot sign an app that may get push messages. So `app.config.ts` leaves that permission out, and a test checks it.
 
-You need a Mac with Xcode 26.4 or newer, a cable, and about 15 GB of free space. An iPhone with a newer iOS can need a newer Xcode.
+You need a Mac with Xcode 26.4 or newer, and a cable. An iPhone with a newer iOS can need a newer Xcode.
 
 **Once:**
 

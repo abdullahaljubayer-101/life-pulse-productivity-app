@@ -1,5 +1,6 @@
 # Opens the exact file that people install. It asks the live site, so both answers are fine here.
-appId: com.abdullahaljubayer.lifepulse
+# Needs: APP_ID and BUILD_KEY.
+appId: ${APP_ID}
 ---
 - launchApp
 - extendedWaitUntil:
@@ -9,4 +10,9 @@ appId: com.abdullahaljubayer.lifepulse
 - extendedWaitUntil:
     visible: "Hello from the Life Pulse API|The API did not answer. Please try again."
     timeout: 30000
-- takeScreenshot: phone-file
+- scrollUntilVisible:
+    element: "What works on this phone"
+- tapOn: "What works on this phone"
+- scrollUntilVisible:
+    element: "Version .*, build ${BUILD_KEY}"
+- takeScreenshot: phones-file

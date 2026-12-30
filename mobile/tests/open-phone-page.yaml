@@ -1,0 +1,11 @@
+# Opens the page "What works on this phone" from the start of the app. Needs: APP_ID.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Say hello to the API"
+    timeout: 120000
+- scrollUntilVisible:
+    element: "What works on this phone"
+- tapOn: "What works on this phone"

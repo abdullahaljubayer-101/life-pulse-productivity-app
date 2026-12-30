@@ -1,0 +1,16 @@
+# Sends a test reminder. The phone makes it itself, without a server.
+# Needs: APP_ID. Starts on the page "What works on this phone".
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element: "Send a test reminder"
+    direction: UP
+- tapOn: "Send a test reminder"
+# The phone asks for permission. On Android 15 and on iPhone the button has the same name.
+- extendedWaitUntil:
+    visible: "Allow"
+    timeout: 15000
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "It comes in a few seconds.*"
+    timeout: 15000

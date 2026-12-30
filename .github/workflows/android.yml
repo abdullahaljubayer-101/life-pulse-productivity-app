@@ -1,17 +1,14 @@
-# Builds the Android app, opens it on an Android emulator and uses it there.
+# Builds the Android app and uses it on an Android emulator, both the installed app and the app in Expo Go.
 # Everything is free: GitHub does not charge for its standard machines in a public repository.
 name: Android
 
 on:
-  # Only when something changes that ends up in the app.
-  push:
-    paths:
-      - mobile/**
-      - shared/**
-      - package-lock.json
-      - .github/workflows/android.yml
-  # Adds a "Run workflow" button. GitHub shows it once this file is on the main branch.
+  # Started by hand, for example at the end of a bigger piece of work: gh workflow run android.yml --ref rebuild
+  # The "Run workflow" button on GitHub only shows up once this file is on the main branch.
   workflow_dispatch:
+  # Also when this file itself changes, because then the build has to be tried.
+  push:
+    paths: [.github/workflows/android.yml]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -39,6 +36,7 @@ jobs:
             processors: x86_64
             api: http://10.0.2.2:3001
     env:
+      FILE: life-pulse-test-${{ matrix.target }}.apk
       # Empty for phones, so the app uses the address of the live site.
       EXPO_PUBLIC_API_URL: ${{ matrix.api }}
     steps:
@@ -49,7 +47,20 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      # The key is made from everything that goes into the app. The app shows it, and the test compares it,
+      # so a test can never pass on an app from before.
+      - name: Work out the key of this app
+        run: echo "EXPO_PUBLIC_BUILD_KEY=$(node mobile/scripts/build-key.mjs android '${{ matrix.processors }}' '${{ matrix.api }}')" >> "$GITHUB_ENV"
+      - name: Look for the finished app from before
+        id: finished
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FILE }}
+          key: android-${{ matrix.target }}-${{ env.EXPO_PUBLIC_BUILD_KEY }}
+
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        if: ${{ !steps.finished.outputs.cache-hit }}
         with:
           distribution: temurin
           java-version: 17
@@ -57,51 +68,60 @@ jobs:
           cache: gradle
           cache-dependency-path: package-lock.json
       - run: npm ci
+        if: ${{ !steps.finished.outputs.cache-hit }}
 
       # Makes the "android" folder from app.config.ts. It is not in the repo, because it can always be made again.
       - name: Make the Android project
+        if: ${{ !steps.finished.outputs.cache-hit }}
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install
 
       - name: Build the app
+        if: ${{ !steps.finished.outputs.cache-hit }}
         working-directory: mobile/android
         run: |
-          start=$SECONDS
           ./gradlew assembleRelease --no-daemon \
             -PreactNativeArchitectures=${{ matrix.processors }} \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
-          echo "BUILD_SECONDS=$((SECONDS - start))" >> "$GITHUB_ENV"
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/$FILE"
 
-      - name: Name the file and write down its size
-        env:
-          FILE: life-pulse-test-${{ matrix.target }}.apk
+      - name: Keep the finished app for the next run
+        if: ${{ !steps.finished.outputs.cache-hit }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FILE }}
+          key: android-${{ matrix.target }}-${{ env.EXPO_PUBLIC_BUILD_KEY }}
+
+      - name: Write down what it is
         run: |
-          mv mobile/android/app/build/outputs/apk/release/app-release.apk "$FILE"
           {
             echo "### $FILE"
-            echo "- Size: $(du -m --apparent-size "$FILE" | cut -f1) MB"
-            echo "- Gradle build time: $((BUILD_SECONDS / 60)) min $((BUILD_SECONDS % 60)) s"
+            echo "- ${{ steps.finished.outputs.cache-hit && 'Taken from an earlier run, because nothing in the app has changed' || 'Built in this run' }}"
+            echo "- Build $EXPO_PUBLIC_BUILD_KEY, $(du -m --apparent-size "$FILE" | cut -f1) MB"
             echo "- Signed with a temporary test key, so it is only for testing. A release will have its own key."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: life-pulse-test-${{ matrix.target }}.apk
+          path: ${{ env.FILE }}
           # Uploads the APK as it is, so a phone can open the download without unpacking a zip file.
           archive: false
           if-no-files-found: error
           retention-days: 30
 
   test:
-    name: Use the app on an emulator
+    name: Use ${{ matrix.app }} on an emulator
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      MAESTRO_VERSION: 2.13.0
-      MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
-      MAESTRO_CLI_NO_ANALYTICS: 1
-      MAESTRO_DISABLE_UPDATE_CHECK: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: the installed app
+            script: run-android.sh
+          - app: the app in Expo Go
+            script: run-expo-go-android.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,23 +138,11 @@ jobs:
         with:
           path: apks
           merge-multiple: true
-
+      - run: npm ci
       - name: Start the API
-        run: |
-          npm ci
-          npm run build --workspace backend
-          npm run start --workspace backend &
-          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused http://localhost:3001/api/health
-
-      # Maestro reads the files in mobile/tests and uses the app like a person: look, tap, wait, take a picture.
+        run: bash mobile/tests/start-api.sh
       - name: Install Maestro
-        run: |
-          curl --silent --show-error --fail --location --output maestro.zip \
-            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
-          # Stops here when the file is not the one that was tested before.
-          echo "$MAESTRO_SHA256  maestro.zip" | sha256sum --check
-          unzip -q maestro.zip -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+        run: bash mobile/tests/install-maestro.sh
 
       # Without this, the emulator may not use the processor directly and would be far too slow.
       - name: Let the emulator use the processor
@@ -152,22 +160,15 @@ jobs:
           profile: pixel_7
           cores: 4
           ram-size: 4096M
-          script: bash mobile/tests/run.sh
+          script: bash mobile/tests/${{ matrix.script }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         # Pictures and the log of the phone. They help most when something went wrong.
         if: ${{ !cancelled() }}
         with:
-          name: emulator-results
+          name: results of ${{ matrix.app }}
           path: results
           retention-days: 30
-
-      # The log can be read without downloading anything. To see a picture, decode its block with "base64 --decode".
       - name: The pictures as text
         if: ${{ !cancelled() }}
-        run: |
-          find results -name '*.png' -print0 | sort -z | while IFS= read -r -d '' picture; do
-            echo "::group::$(basename "$picture")"
-            base64 --wrap 200 "$picture"
-            echo "::endgroup::"
-          done
+        run: bash mobile/tests/print-pictures.sh

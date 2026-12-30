@@ -1,0 +1,40 @@
+# The app in Expo Go. Needs: APP_ID, the id of Expo Go on this system, and THEME.
+# Starts when Expo Go has the project open.
+appId: ${APP_ID}
+---
+# The first bundle takes a while on a machine of GitHub. Expo Go shows its own menu once, on top of the app.
+- extendedWaitUntil:
+    visible: "Say hello to the API|Continue"
+    timeout: 300000
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - takeScreenshot: expo-go-first-menu
+      - tapOn: "Continue"
+- runFlow:
+    when:
+      visible: "Reload"
+    commands:
+      - takeScreenshot: expo-go-menu
+      - tapOn: "Close|Go back|Dismiss"
+- extendedWaitUntil:
+    visible: "Say hello to the API"
+    timeout: 60000
+- takeScreenshot: expo-go-welcome-${THEME}
+- tapOn: "Say hello to the API"
+- extendedWaitUntil:
+    visible: "Hello from the Life Pulse API"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "What works on this phone"
+- tapOn: "What works on this phone"
+- extendedWaitUntil:
+    visible: "Need the installed app. Expo Go cannot get them."
+    timeout: 20000
+- takeScreenshot: expo-go-phone-${THEME}
+- tapOn: "Open calls"
+- extendedWaitUntil:
+    visible: "Calls need the installed app.*"
+    timeout: 20000
+- takeScreenshot: expo-go-calls-${THEME}

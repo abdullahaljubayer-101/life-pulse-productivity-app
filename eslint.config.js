@@ -39,6 +39,10 @@ export default defineConfig(
     rules: { "no-restricted-imports": "off" },
   },
   {
+    files: ["mobile/scripts/*.mjs"],
+    languageOptions: { globals: globals.node },
+  },
+  {
     // Babel, Metro, Tailwind and Jest load their settings the old way.
     files: ["mobile/*.config.js", "mobile/tests/unit/*.js"],
     languageOptions: { sourceType: "commonjs", globals: { ...globals.node, ...globals.jest } },
