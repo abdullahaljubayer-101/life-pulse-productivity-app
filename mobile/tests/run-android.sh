@@ -15,6 +15,11 @@ for theme in light dark; do
 done
 set_theme light
 
+echo "Very big letters, for people with weak eyes"
+adb shell settings put system font_scale 2.0
+run --env APP_ID="$app" mobile/tests/big-text.yaml
+adb shell settings put system font_scale 1.0
+
 echo "LiveKit writes to the log when its native part starts"
 adb logcat -d | grep --ignore-case --max-count 5 webrtc
 

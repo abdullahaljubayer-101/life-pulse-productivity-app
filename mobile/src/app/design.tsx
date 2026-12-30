@@ -11,9 +11,13 @@ import { PageHeader } from "../components/page-header.tsx";
 import { Page } from "../components/page.tsx";
 import { ProgressBar } from "../components/progress-bar.tsx";
 import { RoundCheck } from "../components/round-check.tsx";
+import { SideBySide } from "../components/side-by-side.tsx";
 import { StateMessage } from "../components/state-message.tsx";
 import { Tag } from "../components/tag.tsx";
 import { TextField } from "../components/text-field.tsx";
+
+const all = Object.values(sections);
+const pairsOfSections = [all.slice(0, 2), all.slice(2, 4), all.slice(4)];
 
 /** All building blocks on one page, to look at them in both themes. */
 export default function DesignScreen() {
@@ -30,18 +34,20 @@ export default function DesignScreen() {
   return (
     <Page header={header}>
       <Part title="Blocks">
-        <View className="flex-row flex-wrap gap-2.5">
-          {Object.values(sections).map(({ name, color }) => (
-            <Block key={name} color={color} className="min-h-28 min-w-36 flex-1 justify-between">
-              <AppText weight="medium" color={textOn(color)}>
-                {name}
-              </AppText>
-              <AppText weight="semibold" color={textOn(color)} className="text-4xl">
-                {color === "money" ? "৳199" : "3/5"}
-              </AppText>
-            </Block>
-          ))}
-        </View>
+        {pairsOfSections.map((pair) => (
+          <SideBySide key={pair[0]?.name}>
+            {pair.map(({ name, color }) => (
+              <Block key={name} color={color} className="min-h-28 justify-between">
+                <AppText weight="medium" color={textOn(color)}>
+                  {name}
+                </AppText>
+                <AppText weight="semibold" color={textOn(color)} className="text-4xl">
+                  {color === "money" ? "৳199" : "3/5"}
+                </AppText>
+              </Block>
+            ))}
+          </SideBySide>
+        ))}
       </Part>
 
       <Part title="Buttons">
@@ -62,7 +68,7 @@ export default function DesignScreen() {
 
       <Part title="To-do">
         <RoundCheck label="Buy groceries" detail="4:00 pm, Home" checked={isDone} onChange={setIsDone} />
-        <View className="flex-row gap-2">
+        <View className="flex-row flex-wrap gap-2">
           <Tag color="habits" title="High" />
           <Tag color="quietSurface" title="Low" />
         </View>

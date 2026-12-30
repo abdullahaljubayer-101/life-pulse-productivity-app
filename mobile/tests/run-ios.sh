@@ -12,6 +12,11 @@ for theme in light dark; do
 done
 set_theme light
 
+echo "Very big letters, for people with weak eyes"
+xcrun simctl ui booted content_size accessibility-extra-large
+run --env APP_ID="$app" mobile/tests/big-text.yaml
+xcrun simctl ui booted content_size large
+
 echo "A reminder that the phone makes itself"
 run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
 run --env APP_ID="$app" --env REMINDER_PICTURE=reminder-1-permission mobile/tests/reminder.yaml

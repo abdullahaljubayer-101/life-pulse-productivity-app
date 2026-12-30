@@ -6,6 +6,7 @@ import { AppText } from "../../components/app-text.tsx";
 import { blockColors, iconOn, textOn } from "../../components/block-colors.ts";
 import { Icon } from "../../components/icon.tsx";
 import { sectionIcons } from "../../components/section-icons.ts";
+import { SideBySide } from "../../components/side-by-side.tsx";
 import { TextLink } from "../../components/text-link.tsx";
 import { ServerBlock } from "../../features/server/server-block.tsx";
 
@@ -22,10 +23,10 @@ export default function HomeScreen() {
         </View>
         <ServerBlock />
         <Tile section="todos" className="min-h-44" />
-        <View className="flex-row gap-2.5">
-          <Tile section="habits" className="min-h-36 flex-1" />
-          <Tile section="money" className="min-h-36 flex-1" />
-        </View>
+        <SideBySide>
+          <Tile section="habits" className="min-h-36" />
+          <Tile section="money" className="min-h-36" />
+        </SideBySide>
         <Tile section="groups" className="min-h-24" />
         <Tile section="projects" className="min-h-24" />
         <View className="px-1.5 pt-2">

@@ -1,0 +1,28 @@
+# Opens a few pages while the phone shows very big letters, with a picture of each.
+# Needs: APP_ID.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Life Pulse logo"
+    timeout: 120000
+- takeScreenshot: big-text-1-welcome
+- scrollUntilVisible:
+    element: "Look around"
+- tapOn: "Look around"
+- extendedWaitUntil:
+    visible: "The server is ready.*"
+    timeout: 30000
+- takeScreenshot: big-text-2-home
+- scrollUntilVisible:
+    element: "Money"
+    centerElement: true
+- takeScreenshot: big-text-3-home-below
+- tapOn: { id: "place-To-dos" }
+- takeScreenshot: big-text-4-todos
+- tapOn: { id: "place-Home" }
+- scrollUntilVisible:
+    element: "Look at the building blocks"
+- tapOn: "Look at the building blocks"
+- takeScreenshot: big-text-5-design
