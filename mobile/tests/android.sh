@@ -25,3 +25,5 @@ wait_for_reminder() {
 
 # On a busy machine, Android's own apps can be slow and show "isn't responding" on top of the app.
 adb shell settings put global hide_error_dialogs 1
+# This closes such a message that came before.
+adb shell am force-stop com.google.android.apps.nexuslauncher
