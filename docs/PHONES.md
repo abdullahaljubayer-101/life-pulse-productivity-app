@@ -7,7 +7,7 @@ There are three ways to open the phone app. Only the installed app can do everyt
 | For | trying changes at once, on both systems | the version that people install | the real app on my own iPhone |
 | Cost | free | free | free Apple ID |
 | Reminders made on the phone | yes | yes | yes |
-| Calls | no | yes | yes |
+| Calls | no | from phase 8 | from phase 8 |
 | Push messages | no | from phase 9 | no, they need a paid Apple account |
 | Lasts | while the computer runs | until it is removed | 7 days, then install it again |
 
