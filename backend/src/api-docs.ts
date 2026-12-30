@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { dirname } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { errorSchema } from "@life-pulse/shared";
 
 const require = createRequire(import.meta.url);
 
@@ -19,7 +20,11 @@ const pageFiles = [
 
 /** Puts the reference of the API at `/api/docs`, made from the routes that really exist. */
 export function setUpApiDocs(app: INestApplication): void {
-  const description = new DocumentBuilder().setTitle("Life Pulse API").setVersion("0.1.0").build();
+  const description = new DocumentBuilder()
+    .setTitle("Life Pulse API")
+    .setVersion("0.1.0")
+    .addGlobalResponse({ status: "default", description: "Any error", standardSchema: errorSchema })
+    .build();
 
   SwaggerModule.setup("api/docs", app, () => SwaggerModule.createDocument(app, description), {
     customSiteTitle: "Life Pulse API",

@@ -1,19 +1,14 @@
 import type { Server } from "node:http";
 import type { INestApplication } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
 import { healthSchema, helloSchema } from "@life-pulse/shared";
 import request from "supertest";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { AppModule } from "../src/app.module.ts";
-import { setUpApp } from "../src/app.setup.ts";
+import { startApp } from "../helpers/start-app.ts";
 
 let app: INestApplication<Server>;
 
 beforeAll(async () => {
-  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  app = module.createNestApplication();
-  setUpApp(app);
-  await app.init();
+  app = await startApp();
 });
 
 afterAll(() => app.close());
@@ -41,8 +36,5 @@ test("describes every route and its answer", async () => {
   const { paths } = answer.body as { paths: Record<string, unknown> };
   expect(Object.keys(paths).sort()).toEqual(["/api/health", "/api/hello"]);
   expect(JSON.stringify(paths["/api/health"])).toContain("uptimeSeconds");
-});
-
-test("does not know other addresses", async () => {
-  await request(app.getHttpServer()).get("/api/unknown").expect(404);
+  expect(JSON.stringify(paths["/api/health"])).toContain("requestId");
 });

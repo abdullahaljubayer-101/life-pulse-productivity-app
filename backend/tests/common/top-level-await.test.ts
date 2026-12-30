@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // Vercel first loads the whole program and then waits for the server. When a file waits at its top level for
 // something that only comes later, the live API never starts, while everything still works on a computer.
 describe("start of the API", () => {
-  const folder = join(import.meta.dirname, "../src");
+  const folder = join(import.meta.dirname, "../../src");
 
   it.each(globSync("**/*.ts", { cwd: folder }))("%s does not wait at its top level", (file) => {
     expect(linesWithTopLevelAwait(readFileSync(join(folder, file), "utf8"))).toEqual([]);
