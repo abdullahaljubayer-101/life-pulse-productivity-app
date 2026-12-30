@@ -58,6 +58,7 @@ What I decided and why, by topic.
 | Permissions for drawing over other apps and for old storage are removed | Packages ask for them, but the app does not need them |
 | LiveKit is loaded only outside Expo Go, by one file. A lint rule stops other files from importing it | Expo Go does not have its native part, and already loading it stops the app |
 | In Expo Go, the app does not ask for a push token and does not listen for one | On Android, both throw an error there. Reminders that the phone makes itself still work |
+| In Expo Go on Android, reminders use the general channel and not our own | Expo Go fails when an app makes a channel. I saw it on the emulator with SDK 58. The installed app has its own channel |
 | `enableRemoteNotifications: false` for iPhone | A free Apple ID cannot sign an app that may get push messages. Reminders do not need this right |
 | The font files are part of the app, and the app loads them when it starts, not a config plugin | Expo Go ignores plugins. This way the text looks the same there and in the installed app |
 | Tests on the emulator and the simulator use Maestro | Its files read like a list of steps, and it runs for free on the machines of GitHub |

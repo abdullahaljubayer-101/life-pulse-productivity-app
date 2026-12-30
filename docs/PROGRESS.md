@@ -20,9 +20,9 @@
 
 **The phone app on both systems**
 
-- It opens in Expo Go. Calls and push messages are switched off there, and the app says so.
+- It opens in Expo Go. Calls and push messages are switched off there, and the app says so. Reminders work there too.
 - Android and iPhone run the same main test, light and dark, with a picture of every screen. A second test uses the app in Expo Go, and a third one uses very big letters.
-- A finished app is used again when nothing in it has changed.
+- A finished app is used again when nothing in it has changed. The Android run then takes 8 minutes and not 21.
 
 **The web app**
 
