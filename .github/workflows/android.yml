@@ -99,6 +99,7 @@ jobs:
     timeout-minutes: 25
     env:
       MAESTRO_VERSION: 2.13.0
+      MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
       MAESTRO_CLI_NO_ANALYTICS: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,6 +116,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: apks
+          merge-multiple: true
 
       - name: Start the API
         run: |
@@ -128,7 +130,8 @@ jobs:
         run: |
           curl --silent --show-error --fail --location --output maestro.zip \
             "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
-          sha256sum maestro.zip
+          # Stops here when the file is not the one that was tested before.
+          echo "$MAESTRO_SHA256  maestro.zip" | sha256sum --check
           unzip -q maestro.zip -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
 

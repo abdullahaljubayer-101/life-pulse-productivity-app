@@ -3,11 +3,10 @@
 set -euo pipefail
 
 app=com.abdullahaljubayer.lifepulse
-apks=$(find apks -name '*.apk')
 mkdir -p screenshots
 
 echo "::group::App for the emulator, with the API on this machine"
-adb install "$(grep emulator <<< "$apks")"
+adb install apks/life-pulse-test-emulator.apk
 adb logcat --clear
 maestro test --env THEME=light mobile/tests/welcome.yaml
 adb logcat -d > screenshots/log.txt
@@ -27,6 +26,6 @@ echo "::endgroup::"
 echo "::group::App for phones, the file that people install"
 adb shell getprop ro.product.cpu.abilist
 adb uninstall "$app"
-adb install "$(grep phones <<< "$apks")"
+adb install apks/life-pulse-test-phones.apk
 maestro test mobile/tests/phone-file.yaml
 echo "::endgroup::"
