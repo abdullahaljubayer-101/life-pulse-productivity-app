@@ -25,7 +25,7 @@ export function WelcomePage() {
         <ButtonLink to="/home" className="mt-2 min-h-14 text-lg">
           Look around
         </ButtonLink>
-        <p className="text-center text-sm text-quiet-text">
+        <p className="text-balance text-center text-sm text-quiet-text">
           The new version is being built. Accounts and the demo are not ready yet.
         </p>
       </div>

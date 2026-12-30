@@ -2,7 +2,6 @@ import { sections } from "@life-pulse/shared";
 import { House, Plus, type LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
-import { ButtonLink } from "../components/button.tsx";
 import { Logo } from "../components/logo.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
 
@@ -49,8 +48,8 @@ export function AppFrame() {
 function SideMenu() {
   const places = [home, place("todos"), place("calendar"), place("projects"), place("habits"), place("groups"), place("money")];
   return (
-    <header className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex">
-      <Link to="/" className="flex min-h-touch items-center gap-3 px-2 text-2xl font-semibold">
+    <header className="sticky top-0 hidden h-dvh w-54 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex">
+      <Link to="/" className="flex min-h-touch items-center gap-3 px-1 text-2xl font-semibold">
         <Logo height={32} />
         Life Pulse
       </Link>
@@ -69,10 +68,6 @@ function SideMenu() {
           ))}
         </ul>
       </nav>
-      <ButtonLink to="/add">
-        <Plus aria-hidden size={20} />
-        Add new
-      </ButtonLink>
     </header>
   );
 }

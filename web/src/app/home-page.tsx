@@ -1,6 +1,7 @@
 import { greetingAt, longDate, sections, type SectionKey } from "@life-pulse/shared";
 import { Link } from "react-router";
 import { blockColors } from "../components/block-colors.ts";
+import { ButtonLink } from "../components/button.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
 import { ServerBlock } from "../features/server/server-block.tsx";
 import { usePageTitle } from "./use-page-title.ts";
@@ -9,8 +10,8 @@ const tiles: { key: SectionKey; place: string }[] = [
   { key: "todos", place: "col-span-full min-h-44 lg:col-span-2" },
   { key: "habits", place: "min-h-36" },
   { key: "money", place: "min-h-36" },
-  { key: "groups", place: "col-span-full min-h-24 lg:col-span-1 lg:min-h-36" },
-  { key: "projects", place: "col-span-full min-h-24 lg:col-span-1 lg:min-h-36" },
+  { key: "groups", place: "col-span-full min-h-24 lg:col-span-2 lg:min-h-36" },
+  { key: "projects", place: "col-span-full min-h-24 lg:col-span-2 lg:min-h-36" },
 ];
 
 export function HomePage() {
@@ -19,9 +20,15 @@ export function HomePage() {
 
   return (
     <>
-      <header className="px-1 pt-4 md:pt-0">
-        <h1 className="text-3xl font-semibold md:text-4xl">{greetingAt(now.getHours())}</h1>
-        <p className="text-quiet-text">{longDate(now)}</p>
+      <header className="flex items-start justify-between gap-4 px-1 pt-4 md:pt-0">
+        <div>
+          <h1 className="text-3xl font-semibold md:text-4xl">{greetingAt(now.getHours())}</h1>
+          <p className="text-quiet-text">{longDate(now)}</p>
+        </div>
+        {/* On a phone, the round button in the bottom bar does the same. */}
+        <div className="hidden shrink-0 md:block">
+          <ButtonLink to="/add">Add new</ButtonLink>
+        </div>
       </header>
       <ServerBlock />
       <ul className="grid grid-pair gap-2.5 lg:grid-cols-4">

@@ -93,7 +93,7 @@ export function DesignPage() {
         <Block color="quietSurface">
           <Loading text="Loading" />
         </Block>
-        <div className="grid lg:grid-cols-3">
+        <div className="grid lg:grid-cols-2">
           <StateMessage icon={Inbox} title="Nothing here" text="An empty list says what will be here.">
             <Button look="quiet" onClick={count}>
               <Pencil aria-hidden size={18} />

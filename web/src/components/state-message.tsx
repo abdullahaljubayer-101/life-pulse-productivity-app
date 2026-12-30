@@ -18,7 +18,7 @@ export function StateMessage({ icon: Icon, title, text, isNews = false, children
         <Icon aria-hidden size={28} />
       </span>
       <h2 className="text-xl font-semibold">{title}</h2>
-      <p className="max-w-sm text-quiet-text">{text}</p>
+      <p className="max-w-sm text-balance text-quiet-text">{text}</p>
       {children}
     </div>
   );

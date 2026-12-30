@@ -24,6 +24,8 @@ for (const width of [768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/home");
     const menu = page.getByRole("navigation", { name: "Main" });
+    await page.getByRole("main").getByRole("link", { name: "Add new" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Add" })).toBeVisible();
     await expect(menu.getByRole("link")).toHaveText(["Home", "To-dos", "Calendar", "Projects", "Habits", "Groups", "Money"]);
     await menu.getByRole("link", { name: "Calendar" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
