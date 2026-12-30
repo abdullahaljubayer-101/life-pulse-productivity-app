@@ -7,6 +7,7 @@ jest.mock("@livekit/react-native", () => ({ registerGlobals: jest.fn() }));
 
 const json = (body: object, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response);
+const clockOnIphone = () => JSON.stringify(screen.toJSON()).match(/"statusBarStyle":"(\w+)"/)?.[1];
 const healthy = () => json({ status: "ok", database: "postgres", uptimeSeconds: 1 });
 
 describe(`the app on ${Platform.OS}`, () => {
@@ -41,6 +42,18 @@ describe(`the app on ${Platform.OS}`, () => {
     expect(todos).toBeSelected();
     expect(screen.getByRole("tab", { name: "Habits" })).toBeSelected();
   });
+
+  // On Android another part does this. The pictures from the emulator show it.
+  if (Platform.OS === "ios") {
+    it("has a clock that can be read on a coloured block, also in the dark theme", async () => {
+      await openApp("/calendar", healthy);
+      expect(clockOnIphone()).toBe("auto");
+      await fireEvent.press(screen.getByRole("tab", { name: "Projects" }));
+      expect(clockOnIphone()).toBe("dark");
+      await fireEvent.press(screen.getByRole("tab", { name: "Calendar" }));
+      expect(clockOnIphone()).toBe("auto");
+    });
+  }
 
   it.each([
     ["/", "Life Pulse"],

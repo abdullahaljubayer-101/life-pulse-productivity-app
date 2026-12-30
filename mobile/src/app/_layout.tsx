@@ -4,7 +4,8 @@ import { isRunningInExpoGo } from "expo";
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { LogBox } from "react-native";
+import { LogBox, Platform } from "react-native";
+import { DarkClocks } from "../components/dark-clock.ts";
 import { prepareReminders } from "../features/notifications/reminders.ts";
 import { useAppFonts } from "../fonts.ts";
 import "../global.css";
@@ -17,6 +18,8 @@ if (isRunningInExpoGo()) LogBox.ignoreLogs([/expo-notifications/]);
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: isWorthAnotherTry, staleTime: 30_000 } } }));
+  const [darkClocks, setDarkClocks] = useState(0);
+  const clock = darkClocks > 0 ? "dark" : "auto";
   const fontsAreReady = useAppFonts();
 
   useEffect(() => {
@@ -30,8 +33,11 @@ export default function RootLayout() {
   if (!fontsAreReady) return null;
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <DarkClocks value={setDarkClocks}>
+        <StatusBar style={clock} />
+        {/* On an iPhone, the pages of this stack decide about the clock, and the line above changes nothing. */}
+        <Stack screenOptions={{ headerShown: false, ...(Platform.OS === "ios" && { statusBarStyle: clock }) }} />
+      </DarkClocks>
     </QueryClientProvider>
   );
 }
