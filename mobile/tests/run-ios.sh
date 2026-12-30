@@ -20,4 +20,4 @@ xcrun simctl ui booted content_size large
 echo "A reminder that the phone makes itself"
 run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
 run --env APP_ID="$app" --env REMINDER_PICTURE=reminder-1-permission mobile/tests/reminder.yaml
-picture_the_reminder reminder-2-shown
+wait_for_reminder "$app"

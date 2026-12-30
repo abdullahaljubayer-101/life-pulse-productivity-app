@@ -25,4 +25,5 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Look at the building blocks"
 - tapOn: "Look at the building blocks"
+- assertVisible: "Building blocks"
 - takeScreenshot: big-text-5-design
