@@ -2,32 +2,47 @@
 
 ## Done
 
-- The history of the old API is in this repo, in one merge commit.
-- A small NestJS API with `/api/hello`, `/api/health` and the Swagger page at `/api/docs`.
-- A web page that asks the API.
-- `vercel.json` for both parts in one project.
-- A small Expo app with NativeWind, LiveKit and Expo Notifications.
-- `ci.yml` checks every push.
-- `android.yml` builds the APK and uses the app on an Android 15 emulator, with pictures. The [run of 30 December](https://github.com/abdullahaljubayer-101/life-pulse-productivity-app/actions/runs/52738577287) shows:
-  - the app opens in light and dark, asks an API on the same machine and shows its greeting
-  - Expo Notifications makes its channel, and the native part of LiveKit starts
-  - the file for phones opens too, and says kindly that the live API does not answer yet
-  - the file for phones has 35 MB. Building it takes 9 to 13 minutes, and the whole run about 16
-- The plan.
+**The base of the API**
+
+- One format for all errors, checks for every input, and a number for each request that is also in the log.
+- Postgres with migrations. Without a database, the API keeps everything in memory.
+- `/api/health` asks the database a real question. Vercel calls it four times a day, so the free database stays awake.
+- Limits for each network, counted in the database, and an answer for phone apps that are too old.
+- An interface for each outside service with an in-memory version and a contract test. Postgres passes the same contract as the memory, also with a real server on GitHub.
+- The API refuses to start with a wrong setting, and names it. A test fails if `main.ts` waits at the top level again, because that broke the first live version.
+
+**The Blocks design on phone and web**
+
+- Colours, sizes, names and the font with the Taka sign are in `shared/`, so both apps look the same.
+- The basic components: blocks, buttons, inputs, check, progress, tags, loading, empty and error states. The page "Building blocks" shows all of them.
+- The navigation: a bottom bar on phones, a side menu on tablets and computers. Every part has its page, and the page says that it is not built yet.
+- Both apps show their page at once and say that the server is waking up.
+
+**The phone app on both systems**
+
+- It opens in Expo Go. Calls and push messages are switched off there, and the app says so.
+- Android and iPhone run the same main test, light and dark, with a picture of every screen. A second test uses the app in Expo Go, and a third one uses very big letters.
+- A finished app is used again when nothing in it has changed.
+
+**The web app**
+
+- Tests in Chrome and Safari open every page at 320, 375, 390, 768 and 1280 pixels, in light and dark. They check sideways scrolling, the size of buttons, contrast and names for screen readers, and letters that are twice as big.
+
+The code of the first version is removed.
 
 ## Not done
 
-- The live test on Vercel with the times of the first and the later answers. The steps are in [HANDOVER.md](HANDOVER.md).
-- The app was not opened on a real phone yet, and never on an iPhone.
-- No real call and no real push message was tried. This phase only proves that the packages build and start.
-- `docs/NESTJS.md` comes in phase 2, because most of what it explains (guards, pipe, filter) does not exist yet.
+- The live site still has the version before this one. The steps are in [HANDOVER.md](HANDOVER.md).
+- Nobody has opened this version on a real phone yet. The tests used an Android 15 emulator and an iPhone 17 simulator.
+- The steps for a Mac with Xcode were not tried.
+- No real call and no real push message. Only the native part of LiveKit starts.
+- The adapters for Supabase, Gmail, LiveKit, SSLCommerz and push come with their phases.
 
 ## Known problems
 
-- Every change of the phone tests builds both APKs again, so a run takes 16 minutes. Phase 2 can keep the APKs when only the tests change.
-- The "Run workflow" button for Android shows up on GitHub only when the file is on `main`.
-- The Taka sign is not in the font Outfit. Phase 2 adds a second font for it.
+- An iPhone opens the app in Expo Go only when the computer and Expo Go are signed in to the same free Expo account. This is a rule of Expo.
+- The "Run workflow" button for the phone tests shows up on GitHub only when the files are on `main`. Until then they are started with a command, see [HANDOVER.md](HANDOVER.md).
 
 ## Next
 
-Phase 2: folders, database and migrations, error format, interfaces with in-memory adapters, the Blocks components on phone and web, old code removed.
+Phase 3: accounts, emails with codes, profile, settings, and "Try the demo" with a private copy.
