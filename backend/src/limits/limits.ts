@@ -1,0 +1,48 @@
+export interface Limit {
+  name: string;
+  max: number;
+  seconds: number;
+  /** What was used up. Without it, the message says that this was a bit fast. */
+  reason?: string;
+}
+
+const minutes = (count: number) => count * 60;
+const hours = (count: number) => count * minutes(60);
+const day = hours(24);
+
+const noMoreEmails = "Our free email service has reached its limit for today.";
+
+/**
+ * How often something may happen.
+ *
+ * Many phones can share one address of a mobile network, so a limit for a network is high and never the only one.
+ * And a stranger who tries the email of somebody else may not lock that person out. So the tries of a device that has
+ * signed in with this email before are counted on their own, and no stranger can use them up. See docs/SECURITY.md.
+ */
+export const limits = {
+  /** A device that this person has used before. */
+  signInFromKnownDevice: { name: "sign-in:known-device", max: 10, seconds: minutes(15), reason: "Too many tries." },
+  /** One email from one network. It stops somebody who guesses, long before the next limit. */
+  signInFromNetwork: { name: "sign-in:email-and-network", max: 10, seconds: minutes(15), reason: "Too many tries." },
+  /** One email from all devices that are new to it, for somebody who guesses from many networks. */
+  signInFromNewDevices: { name: "sign-in:new-devices", max: 50, seconds: hours(1), reason: "Too many tries." },
+  /** One network with all emails, for somebody who tries one password with many emails. */
+  signInAnyEmail: { name: "sign-in:network", max: 300, seconds: minutes(15), reason: "Too many tries from your network." },
+
+  codesFromKnownDevice: { name: "codes:known-device", max: 5, seconds: hours(1), reason: "You asked for many codes." },
+  codesFromNetwork: { name: "codes:email-and-network", max: 4, seconds: hours(1), reason: "You asked for many codes." },
+  /** Nobody can fill the mailbox of somebody else. */
+  codesFromNewDevices: { name: "codes:new-devices", max: 12, seconds: day, reason: "This email got many codes today." },
+  /** One network cannot use up the codes of everybody. */
+  codesAnyEmail: { name: "codes:network", max: 50, seconds: day, reason: "Your network asked for many codes today." },
+  codeTries: { name: "code-tries:network", max: 300, seconds: hours(1), reason: "Too many tries from your network." },
+
+  /** Gmail allows 500 emails a day, and my other app uses it too. Life Pulse gets 150. The last 20 are for notices. */
+  codesOfEverybody: { name: "codes:everybody", max: 130, seconds: day, reason: noMoreEmails },
+  /** So new accounts cannot use up the codes for people who have forgotten their password. */
+  signUpCodesOfEverybody: { name: "codes:sign-ups", max: 90, seconds: day, reason: noMoreEmails },
+  emailsOfEverybody: { name: "emails:everybody", max: 150, seconds: day, reason: noMoreEmails },
+} as const satisfies Record<string, Limit>;
+
+/** A code of 6 digits has a million possibilities, and this many tries. */
+export const triesPerCode = 5;

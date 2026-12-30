@@ -1,10 +1,11 @@
 import type { Server } from "node:http";
 import { Body, Controller, Get, Logger, Post, type INestApplication } from "@nestjs/common";
-import { errorSchema } from "@life-pulse/shared";
+import { errorSchema, ownSiteHeader } from "@life-pulse/shared";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { AppError } from "../../src/common/errors/app-error.ts";
+import { Public } from "../../src/sessions/session.guard.ts";
 import { startApp } from "../helpers/start-app.ts";
 
 const personSchema = z.object({
@@ -14,6 +15,7 @@ const personSchema = z.object({
 
 /** Routes that fail in every way that a real one could. */
 @Controller("test")
+@Public()
 class TestController {
   @Post("people")
   create(@Body({ schema: personSchema }) person: z.infer<typeof personSchema>) {
@@ -43,7 +45,7 @@ describe("errors", () => {
   afterAll(() => app.close());
 
   const post = (body: object | string) =>
-    request(app.getHttpServer()).post("/api/test/people").set("Content-Type", "application/json").send(body);
+    request(app.getHttpServer()).post("/api/test/people").set({ "Content-Type": "application/json", [ownSiteHeader]: "1" }).send(body);
   const get = (path: string) => request(app.getHttpServer()).get(path);
 
   it("name each wrong input", async () => {

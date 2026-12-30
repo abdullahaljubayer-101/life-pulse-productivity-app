@@ -4,13 +4,15 @@ import { errorSchema } from "@life-pulse/shared";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
-import { RateLimit } from "../../src/common/guards/rate-limit.guard.ts";
+import { RateLimit } from "../../src/limits/rate-limit.guard.ts";
+import { Public } from "../../src/sessions/session.guard.ts";
 import { startApp } from "../helpers/start-app.ts";
 
 @Controller("test")
+@Public()
 class TestController {
   @Get("two")
-  @RateLimit({ name: "two", limit: 2, seconds: 60 })
+  @RateLimit({ name: "two", max: 2, seconds: 60 })
   two() {
     return {};
   }
@@ -42,6 +44,7 @@ describe("rate limits", () => {
     const refused = await get("/api/test/two").expect(429);
     expect(errorSchema.parse(refused.body).error.code).toBe("too_many_requests");
     expect(refused.headers["retry-after"]).toBe("40");
+    expect(errorSchema.parse(refused.body).error.message).toBe("That was a bit fast. Please try again in 1 minute.");
 
     vi.setSystemTime(new Date("2027-01-10T12:01:00Z"));
     await get("/api/test/two").expect(200);

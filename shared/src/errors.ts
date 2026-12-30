@@ -3,6 +3,15 @@ import { z } from "zod";
 /** Every reason for a refused request. The apps decide by the code what to do, and show the message as it is. */
 export type ErrorCode =
   | "invalid_input"
+  /** The email or the password is wrong, without saying which one. */
+  | "wrong_credentials"
+  | "wrong_code"
+  /** Nobody is signed in, or the session is over. */
+  | "not_signed_in"
+  | "not_allowed"
+  /** A demo visitor cannot do this. The message says why. */
+  | "demo_limited"
+  | "demo_full"
   | "not_found"
   | "too_large"
   | "too_many_requests"
