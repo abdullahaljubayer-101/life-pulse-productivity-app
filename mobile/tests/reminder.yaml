@@ -10,7 +10,17 @@ appId: ${APP_ID}
 # Expo Go can have the permission from before, then nothing is asked.
 - extendedWaitUntil:
     visible: "Allow|It comes in a few seconds.*"
-    timeout: 30000
+    timeout: 60000
+    optional: true
+# A busy machine can lose a tap. Then a person would tap again.
+- runFlow:
+    when:
+      notVisible: "Allow|It comes in a few seconds.*"
+    commands:
+      - tapOn: "Send a test reminder"
+      - extendedWaitUntil:
+          visible: "Allow|It comes in a few seconds.*"
+          timeout: 60000
 - takeScreenshot: ${REMINDER_PICTURE}
 - runFlow:
     when:

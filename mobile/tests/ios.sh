@@ -5,6 +5,10 @@ save_log() {
   xcrun simctl io booted screenshot results/last-moment.png || true
   xcrun simctl spawn booted log show --last 10m --style compact --predicate 'process == "LifePulse" OR process == "Expo Go"' > results/phone-log.txt || true
   grep --ignore-case --max-count 40 -E "fatal|exception|error:" results/phone-log.txt || true
+  echo "What iOS did with notifications:"
+  xcrun simctl spawn booted log show --last 10m --style compact \
+    --predicate 'subsystem == "com.apple.UserNotifications" AND (eventMessage CONTAINS "lifepulse" OR eventMessage CONTAINS "Exponent")' > results/notification-log.txt || true
+  cut -c1-250 results/notification-log.txt | tail -n 60
 }
 trap save_log EXIT
 
