@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Uses the installed app on an iPhone simulator. GitHub Actions calls it, see .github/workflows/ios.yml.
+set -euo pipefail
+source mobile/tests/ios.sh
+
+app=com.abdullahaljubayer.lifepulse
+
+xcrun simctl install booted LifePulse.app
+for theme in light dark; do
+  set_theme "$theme"
+  run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$EXPO_PUBLIC_BUILD_KEY" mobile/tests/welcome.yaml
+done
+set_theme light
+
+echo "A reminder that the phone makes itself"
+run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
+run --env APP_ID="$app" mobile/tests/reminder.yaml
+sleep 6
+# The simulator cannot list its notifications, so a picture shows the reminder.
+xcrun simctl io booted screenshot results/reminder.png
