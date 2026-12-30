@@ -30,9 +30,12 @@ backend/     the API (NestJS)
 web/         the web app (React, Vite)
 mobile/      the phone app (Expo)
 shared/      colours, sizes and data shapes that all parts use
+docs/        the plan, and why I build it this way
 legacy/app   the first phone app (Expo, JavaScript)
 legacy/api   its API (Express, MySQL), with the history of the old repo life-pulse-api
 ```
+
+Start with [the plan](docs/PLAN.md).
 
 ---
 

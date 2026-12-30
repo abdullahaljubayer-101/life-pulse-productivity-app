@@ -1,0 +1,63 @@
+# Database
+
+All tables are in the Postgres schema `life_pulse` and belong to the role `life_pulse_app`. Nothing touches another schema. The one exception is a policy on `realtime.messages`, in its own SQL file.
+
+## Rules for every table
+
+- Ids are UUIDs made by the app or the API, so the phone can make a row without internet.
+- Times are `timestamptz` in UTC. A day, like the day of a habit, is a `date` in the time zone of the person. The default is Asia/Dhaka.
+- Money is a `bigint` in the smallest unit (poisha), next to its currency. Never a float.
+- Each row belongs to a person or a group. Every query takes the signed-in person, and a contract test tries each method with a stranger.
+- Rows that sync have `field_times` (when each field was changed), `version` and `deleted_at`.
+
+## Tables
+
+| Table | Main columns |
+|---|---|
+| **People** | |
+| `users` | id, kind (`real`, `demo`, `guest`, `sample`), auth_subject, visit_id, email, name, photo_file_id, time_zone, currency, theme, created_at |
+| `sessions` | token_hash, user_id, client (`web`, `phone`), device_label, created_at, last_used_at, expires_at |
+| `email_codes` | id, email, purpose, code_hash, tries, expires_at, used_at |
+| `visits` | id, visitor_hash, created_at, last_seen_at |
+| **Daily life** | |
+| `categories` | id, user_id, kind (`todo`, `income`, `spending`), name, icon |
+| `projects` | id, owner_id, group_id, name, deadline, finished_at |
+| `todos` | id, owner_id, group_id, project_id, assignee_id, title, notes, due_day, due_time, priority, category_id, repeat_rule, reminder_minutes, completed_at, completed_by |
+| `todo_steps` | id, todo_id, title, position, done |
+| `habits` | id, owner_id, name, target, unit, position, reminder_time, archived_at |
+| `habit_days` | habit_id, day, count |
+| `money_entries` | id, owner_id, kind, amount, currency, category_id, note, day, time |
+| `budgets` | owner_id, month, amount, currency |
+| **Groups** | |
+| `groups` | id, name, owner_id, visit_id, channel_key, last_message_number |
+| `group_members` | group_id, user_id, role (`owner`, `member`), joined_at, last_read_number, is_muted |
+| `group_invites` | id, group_id, code, created_by, expires_at, uses_left |
+| `messages` | id, group_id, number, author_id, kind (`text`, `photo`, `todo`, `notice`), text, file_id, todo_id, reply_to_id, created_at, edited_at, deleted_at |
+| `reactions` | message_id, user_id, emoji |
+| `calls` | id, group_id, started_by, room, started_at, ends_at, ended_at |
+| `call_people` | call_id, user_id, joined_at, left_at, reserved_minutes |
+| **Files, notifications, payments** | |
+| `files` | id, owner_id, group_id, storage_key, type, size, width, height, created_at |
+| `notifications` | id, user_id, kind, data, created_at, read_at |
+| `push_targets` | id, user_id, kind (`expo`, `web`), address, keys, last_used_at |
+| `notification_choices` | user_id, messages, calls, assignments, reminders |
+| `payments` | id, user_id, gateway, gateway_reference, amount, currency, status, created_at, checked_at |
+| `passes` | id, user_id, payment_id, starts_at, ends_at |
+| **Behind the scenes** | |
+| `sync_changes` | change_id, user_id, applied_at |
+| `sync_counters` | owner, version |
+| `rate_limits`, `usage_counters` | bucket, window or day, count |
+| `task_runs` | task, run_key, started_at, finished_at |
+
+- `todos.completed_at` is the only sign that a to-do is done. Progress, streaks, "money left" and all numbers on Home are worked out from the rows and never stored, so none can be wrong.
+- Unique keys do the work where two requests can arrive together: `(habit_id, day)`, `(group_id, number)`, `(gateway, gateway_reference)`, `payment_id` in `passes`, and `change_id`.
+- `sync_counters` goes up inside the transaction that changes a row. So the phone never misses a change that was saved late.
+- A project is private, or it belongs to a group. Then the members of the group are the members of the project.
+
+## Deleting
+
+A deleted account takes everything with it. In groups with other people, its messages stay as "Deleted message" without a name, and the oldest member becomes the owner. Photos are removed from the storage, and the nightly job tries again when that fails. Sync rows with `deleted_at` are removed after 60 days.
+
+## How much fits
+
+The free database has 500 MB for all my apps together. Life Pulse may use about 150 MB: 100 demo visits with 200 KB each are 20 MB, and the rest is for real accounts.

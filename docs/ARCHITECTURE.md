@@ -1,0 +1,181 @@
+# Architecture
+
+One repository, one Vercel project, and one phone app. The web app and the phone app talk only to my API. The API is the only part that knows a secret, a database or another company.
+
+```
+Web app (React)          Phone app (Expo)
+      |  same address          |
+      +-----------+------------+
+                  v
+          API (NestJS, /api)
+                  |
+   Postgres | Login | Files | Email | Realtime | Calls | Payments | Push
+```
+
+There are two exceptions, because sound, video and live messages cannot go through a serverless API. Both apps connect directly to Supabase Realtime and to LiveKit, but only with a short-lived pass that the API made for one group.
+
+## Folders
+
+```
+vercel.json          the two services and who gets which address
+package.json         npm workspaces, and the scripts that run everything
+shared/              Zod schemas, types, colours, sizes and pure rules (repeating, streaks, money, conflicts)
+backend/src/
+  main.ts            starts the app
+  app.module.ts      puts the modules together
+  common/            guards, the validation pipe, the exception filter, rate limits
+  config/            reads and checks the settings
+  <feature>/         one folder for each module, see below
+  ports/             the interfaces to the outside
+  adapters/          one folder for each company, and memory/ for tests
+backend/tests/       contract, service and API tests
+web/src/             app/ (pages), features/, components/, api/
+mobile/src/          app/ (screens), features/, components/, api/, storage/ (offline)
+mobile/tests/        Maestro tests for the emulator
+e2e/                 browser tests
+docs/
+```
+
+Lint rules keep the borders: a service never imports from `adapters/`, `shared/` imports only Zod, and neither app may import a server package.
+
+## NestJS modules
+
+| Module | What it does |
+|---|---|
+| `AuthModule` | sign-up, codes, sign-in, passwords, sessions |
+| `ProfileModule` | profile, photo, settings, export, delete account |
+| `DemoModule` | visits, sample data, ready-made answers, nightly cleanup |
+| `TodosModule`, `ProjectsModule`, `HabitsModule`, `MoneyModule` | one module for each part of life |
+| `OverviewModule` | home numbers, calendar, search. It only reads |
+| `SyncModule` | takes changes from the phone and gives back what is new |
+| `GroupsModule`, `ChatModule`, `CallsModule` | groups and invites, messages and passes for the channel, calls and their limits |
+| `FilesModule` | checks and stores photos, makes short-lived links |
+| `NotificationsModule` | the bell, push targets, reminders for the web |
+| `PaymentsModule`, `ProModule` | checkout and proof of payment, the pass, PDF reports, themes |
+| `HealthModule` | `/api/health` |
+| `InfrastructureModule` | picks one adapter for each interface. The only place that knows company names |
+
+Each module has a thin controller, a service with the rules, and gets everything else injected. What every request goes through, in this order:
+
+1. **Guards:** `AppVersionGuard`, `SessionGuard` (who is it), `CsrfGuard` (web only), `RateLimitGuard`, `GroupRoleGuard` (member or owner).
+2. **Pipe:** NestJS 12 has a `StandardSchemaValidationPipe` that takes Zod schemas directly. So one schema in `shared/` checks the input, types both apps and writes the Swagger page. No extra package is needed.
+3. **Service**, which checks again that the row belongs to this person.
+4. **Exception filter:** one format for all errors, never with a stack trace or a database message.
+
+```json
+{ "error": { "code": "not_found", "message": "This to-do does not exist.", "fields": {}, "requestId": "..." } }
+```
+
+A private thing of somebody else gives 404 and not 403, so nobody can find out which ids exist.
+
+## Interfaces
+
+Shown short. Each one has a token for injection, an adapter for the company, an in-memory adapter, and one contract test that runs against both.
+
+```ts
+interface Database            { repositories; transaction(work); check() }
+interface AuthProvider        { findLogin(email); createLogin(email, password); checkPassword(email, password); setPassword(subject, password) }
+interface FileStorage         { put(key, bytes, type); temporaryLink(key, seconds); remove(keys) }
+interface EmailSender         { send({ to, subject, html, text }) }
+interface RealtimeBroadcaster { createPass(channels, seconds); send(channel, event, data) }
+interface CallProvider        { openRoom(name, maxPeople); createPass(room, person, rights, seconds); closeRoom(name); readWebhook(body, signature) }
+interface PaymentGateway      { start(order); check(reference): { status, amount, currency, orderId } }
+interface PushSender          { send(targets, message): which targets are gone }
+interface Timer               { runAt(time, task) }
+```
+
+`Timer` is new. Ending a call after 15 minutes and web reminders both need something that happens later, and a serverless API cannot wait. See "Things that happen later".
+
+## Sign-in on the phone and on the web
+
+Supabase Auth only proves who somebody is. My API makes its own session, as in my project CompileX. The login list is shared with my other apps, so "sign out everywhere" at Supabase would sign people out there too, and demo visitors have no login at all.
+
+| | Web | Phone |
+|---|---|---|
+| What is kept | one random token | one random token |
+| Where | cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, name starts with `__Host-` | Expo SecureStore |
+| How it is sent | by the browser | `Authorization: Bearer` |
+| Protection against other sites | check of `Origin`, and a header that a form cannot send | not needed, there is no cookie |
+
+- The database has only the hash of the token. A session ends after 30 quiet days.
+- "Sign out of all devices" deletes the rows, and works at once.
+- A cookie is never accepted from the phone, and a bearer token never from a browser. So a stolen token of one kind does not open the other door.
+
+**Sign-up**
+
+1. Email and name. The answer is always "We sent you a code", also when the address is known. Nothing is created yet.
+2. The API makes a 6-digit code, keeps only its hash, and sends its own email. 10 minutes, 5 tries, one use.
+3. After the right code: a new person chooses a password, and only now the login is created, already confirmed. A person who has a login from another app of mine is signed in, gets a Life Pulse profile, and the password stays as it is.
+
+**Forgot password** uses the same codes. A new password counts for all my apps, because the login is shared, and the page says so. **Delete my account** removes everything in Life Pulse and keeps the shared login, and the page says that too.
+
+## Live chat: how a client gets into one channel only
+
+A message always goes to the API first. It checks, saves and only then broadcasts.
+
+1. The app asks `POST /api/groups/:id/channel`. `GroupRoleGuard` checks that the person is a member now.
+2. The API answers with the name of the channel, `life-pulse:<group>:<key>`, and a pass for 10 minutes. The pass is a signed token that lists exactly the channels of this group.
+3. The app joins the private channel. Supabase asks the row-level security policies on `realtime.messages`. They only compare the name of the channel with the list in the pass, and only for names that start with `life-pulse:`. So they need no table and cannot touch another app.
+4. The app asks for a new pass before the old one ends. The API checks the membership again.
+
+Members may only listen on this channel, plus "I am online". "Is typing" has a second channel, `life-pulse-typing:<group>:<key>`, where members may also send. So nobody can fake a message, not even a member.
+
+**When somebody leaves or is removed**
+
+Supabase checks a pass only when somebody joins, so an open connection would go on until the pass ends. That is why the name of the channel has a key:
+
+1. One transaction removes the member and gives the group a new key.
+2. The API sends "this channel has moved" on the old channel, without any content.
+3. Everybody asks for the new channel. Members get it, the removed person gets 404.
+4. Nothing is ever sent on the old channel again. So the removed person hears nothing from the first second, and all API calls are refused too.
+
+**After a lost connection** the app asks for all messages after the last number it has. Each message has a number that counts up inside its group, so a gap is easy to see.
+
+**Two facts I checked**
+
+- The project setting "Allow public access" stays as it is. Private and public channels with the same name are separate, and private ones are always checked ([concepts](https://supabase.com/docs/guides/realtime/concepts), [settings](https://supabase.com/docs/guides/realtime/settings)).
+- The pass has the role `anon` and an extra list of channels. So whoever copies it can do no more in the shared project than with the public key.
+
+**One thing is open:** Supabase accepts a pass from my API only when it knows the signing key ([docs](https://supabase.com/docs/guides/auth/signing-keys)). See the risks in [PLAN.md](PLAN.md).
+
+## Things that happen later
+
+| What | How |
+|---|---|
+| Reminders on the phone | made on the phone itself, so they need no server |
+| Web reminders, end of a call | **Vercel Queues**: a message that is delivered after a delay of up to 7 days. 1 million operations a month are free |
+| Nightly cleanup, calls to `/api/health` | Vercel Schedules, at most every 15 minutes on the free plan |
+
+Queues are better than a timer every 15 minutes: a reminder comes at its minute, and nothing runs when there is nothing to do. The nightly job puts the reminders of the next two days into the queue. The message holds only an id. When it arrives, the API looks at the row again, so a reminder that was changed or already sent does nothing.
+
+Queues are in beta, and I have not tried them with NestJS on Vercel yet. If they do not work, a schedule every 15 minutes does the same job, only less exactly.
+
+## Calls
+
+- `POST /api/groups/:id/calls` opens a room for at most 6 people, and gives a pass only to members of the group. The pass is good for joining within 5 minutes.
+- After 15 minutes the API closes the room. The clock starts when the room opens, and the page shows the minutes that are left.
+- Minutes are reserved when somebody joins and given back when they leave. LiveKit tells the API about both with a signed webhook. So the limits in [DEMO.md](DEMO.md) cannot be passed by opening many calls at once.
+- Video has at most 360p. One reason is the data: 5,000 minutes are free, but only 50 GB, and full HD would use that up long before the minutes.
+
+## Offline on the phone
+
+To-dos, projects, habits and money are kept in SQLite on the phone. Groups, chat, calls and payments need the internet, and say so.
+
+1. Every screen reads from the phone, so it opens at once, with or without internet.
+2. Each change is saved on the phone together with a note in a waiting list: which row, which fields, when, and a random number for this change.
+3. When there is internet, the list goes to `POST /api/sync`. The API remembers the random numbers. A change that arrives twice counts once.
+4. The API answers with everything that is new since the last time.
+
+**When the same thing was changed in two places**
+
+- Changes to **different parts** are both kept. If I rename a to-do on the phone and somebody changes its date on the web, it has the new name and the new date.
+- For **the same part**, the newest change wins. The phone knows how wrong its own clock is, because it compares it with the server each time.
+- **Deleting wins** over changing.
+- **Counting adds up.** One glass on the phone and one on the web are two glasses.
+- A **repeating to-do** that was finished in two places makes one next to-do, not two.
+
+No question pops up. When a change from the phone lost, the item shows the newer value, and nothing else is touched.
+
+## The app and the API can have different versions
+
+The phone app sends `X-App-Version`. When a version is too old, the API answers with code 426 and `update_required`, and the app shows one page with a button to `/get`. Fields are only added to answers. A field is removed only after the oldest allowed version does not need it any more.

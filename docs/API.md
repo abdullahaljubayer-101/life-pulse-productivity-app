@@ -1,0 +1,57 @@
+# API
+
+The live reference is made from the code, at `/api/docs`. This page is the plan for it.
+
+## Who may do what
+
+"Visitor" is somebody without a session. A demo person has the same rights as a user, but only inside the own visit.
+
+| | Visitor | Demo | User | Group member | Group owner |
+|---|---|---|---|---|---|
+| Landing page, `/get`, start the demo, sign up, sign in | yes | yes | yes | | |
+| Own to-dos, projects, habits, money, calendar, search, settings | no | yes | yes | | |
+| Things of somebody else | no | no | no | no | no |
+| Change email or password, get emails | no | shown, explained | yes | | |
+| Delete the account | no | leaves the demo | yes | | |
+| Make a group, join with a code | no | own visit only | yes | | |
+| See the group, its people, to-dos, chat and photos | no | | | yes | yes |
+| Write, reply, react. Change or delete the own message | no | | | yes | yes |
+| Delete a message of somebody else | no | | | no | yes |
+| Add, change, assign and finish group to-dos | no | | | yes | yes |
+| Delete a group to-do | no | | | own ones | yes |
+| Start or join a call | no | | | yes | yes |
+| Invite people | no | | | yes | yes |
+| Take back an invite, remove a member, rename or delete the group | no | | | no | yes |
+| Leave the group | no | | | yes | after giving it to somebody else |
+| Buy Pro (test mode) | no | yes | yes | | |
+
+There are no admin pages. Nobody, not even I, can read the to-dos, money or messages of people in the app.
+
+## Routes
+
+All start with `/api`. Lists have pages, and everything that changes data has a rate limit.
+
+| Part | Routes |
+|---|---|
+| Accounts | `POST /auth/sign-up`, `/auth/confirm`, `/auth/set-password`, `/auth/sign-in`, `/auth/forgot`, `/auth/reset`, `/auth/sign-out`, `/auth/sign-out-everywhere` |
+| Profile | `GET, PATCH, DELETE /me`, `PUT, DELETE /me/photo`, `PUT /me/password`, `GET /me/export`, `DELETE /me/sample-data` |
+| Demo | `POST /demo`, `DELETE /demo`, `POST /demo/join/:code` |
+| To-dos | `GET, POST /todos`, `GET, PATCH, DELETE /todos/:id`, `PUT, DELETE /todos/:id/done`, `POST /todos/:id/steps`, `PATCH, DELETE /todos/:id/steps/:stepId` |
+| Projects | `GET, POST /projects`, `GET, PATCH, DELETE /projects/:id` |
+| Habits | `GET, POST /habits`, `PATCH, DELETE /habits/:id`, `PUT /habits/:id/days/:day` |
+| Money | `GET, POST /money`, `PATCH, DELETE /money/:id`, `GET /money/summary/:month`, `PUT /money/budgets/:month` |
+| Categories | `GET, POST /categories`, `PATCH, DELETE /categories/:id` |
+| Overview | `GET /home`, `GET /calendar`, `GET /search` |
+| Sync | `POST /sync` |
+| Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/join`, `POST /groups/:id/leave`, `POST, DELETE /groups/:id/invites`, `PATCH, DELETE /groups/:id/members/:userId` |
+| Chat | `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel` |
+| Photos | `POST /files`, `GET /files/:id/link` |
+| Calls | `POST /groups/:id/calls`, `POST /calls/:id/join`, `POST /calls/:id/leave`, `POST /webhooks/livekit` |
+| Notifications | `GET /notifications`, `PUT /notifications/read`, `GET, PATCH /notifications/choices`, `POST, DELETE /push-targets` |
+| Payments | `POST /payments`, `GET /payments`, `GET /payments/:id`, `GET /payments/:id/receipt`, `POST /webhooks/sslcommerz`, `GET /pro`, `GET /reports/:month` |
+| System | `GET /health`, `GET /version`, `POST /tasks/nightly`, `POST /tasks/health` |
+
+Today only `GET /hello` and `GET /health` exist.
+
+- Webhooks and tasks have no session. They are checked by their signature or secret, and a payment is always checked again at the gateway.
+- `POST /files` takes the photo itself. A Vercel function accepts 4.5 MB, so the apps make photos smaller first, and the API takes at most 3 MB.
