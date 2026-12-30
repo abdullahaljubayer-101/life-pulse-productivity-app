@@ -49,7 +49,16 @@ const config: ExpoConfig = {
       },
     ],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#15131a" }],
-    ["expo-build-properties", { android: { usesCleartextTraffic: usesPlainHttp } }],
+    [
+      "expo-build-properties",
+      {
+        android: {
+          usesCleartextTraffic: usesPlainHttp,
+          // Keeps the native parts compressed inside the APK. People download it from GitHub, so the size matters.
+          useLegacyPackaging: true,
+        },
+      },
+    ],
     "@livekit/react-native-expo-plugin",
     "@config-plugins/react-native-webrtc",
   ],
