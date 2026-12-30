@@ -53,7 +53,8 @@ appId: ${APP_ID}
 - takeScreenshot: ${THEME}-11-design
 - scrollUntilVisible:
     element: "Tapped 0 times"
-- tapOn: "Primary"
+# The phone decides how far it scrolls, but this button is always close to the text.
+- tapOn: { text: "On a block", index: 0 }
 - assertVisible: "Tapped once"
 - takeScreenshot: ${THEME}-12-design-buttons
 - scrollUntilVisible:
