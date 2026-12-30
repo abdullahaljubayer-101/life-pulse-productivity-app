@@ -1,10 +1,25 @@
+import { readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+const api = { "/api": "http://localhost:3001" };
+
+interface VercelSettings {
+  headers: { source: string; headers: { key: string; value: string }[] }[];
+}
+
+/** The same security headers as on the live site. So the browser tests notice when a page breaks one of the rules. */
+function liveHeaders(): Record<string, string> {
+  const { headers } = JSON.parse(readFileSync(`${import.meta.dirname}/../vercel.json`, "utf8")) as VercelSettings;
+  const all = headers.flatMap((group) => group.headers).map(({ key, value }) => [key, value] as const);
+  // A computer has no certificate, so this one would lock the browser out.
+  return Object.fromEntries(all.filter(([key]) => key !== "Strict-Transport-Security"));
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { "/api": "http://localhost:3001" } },
-  preview: { proxy: { "/api": "http://localhost:3001" } },
+  server: { proxy: api },
+  preview: { proxy: api, headers: liveHeaders() },
   test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"] },
 });

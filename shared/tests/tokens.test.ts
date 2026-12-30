@@ -21,6 +21,10 @@ for (const theme of ["light", "dark"] as const) {
     expect(contrast(colors[theme][block], textOnBlock)).toBeGreaterThanOrEqual(4.5);
   });
 
+  test(`an error is easy to read, ${theme}`, () => {
+    expect(contrast(colors[theme].background, colors[theme].error)).toBeGreaterThanOrEqual(4.5);
+  });
+
   test.each(["background", "quietSurface"] as const)(`text is easy to read, ${theme}: %s`, (surface) => {
     expect(contrast(colors[theme][surface], colors[theme].text)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colors[theme][surface], colors[theme].quietText)).toBeGreaterThanOrEqual(4.5);

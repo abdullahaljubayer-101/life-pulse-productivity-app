@@ -12,6 +12,7 @@ export const colors = {
     groups: "#ffb0cb",
     projects: "#cdbdff",
     leaveCall: "#ff6b5e",
+    error: "#b3261e",
   },
   dark: {
     background: "#121016",
@@ -25,6 +26,7 @@ export const colors = {
     groups: "#f09dba",
     projects: "#b9a7f0",
     leaveCall: "#ff6b5e",
+    error: "#ff9a91",
   },
 } as const;
 

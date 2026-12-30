@@ -1,0 +1,57 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { heightFor, pages, pictureWidths, themes, widths } from "../pages.ts";
+
+for (const theme of themes) {
+  for (const [name, path] of Object.entries(pages)) {
+    test(`${name}, ${theme}: fits every width and is accessible`, async ({ page, browserName }) => {
+      const problems = collectProblems(page);
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      if (name === "home") await expect(page.getByText(/The server is ready/)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: heightFor(width) });
+        expect(await sidewaysScroll(page), `sideways scrolling at ${width} px`).toBe(0);
+        expect(await smallTargets(page), `too small to tap at ${width} px`).toEqual([]);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`), `at ${width} px`).toEqual([]);
+
+        if (browserName === "chromium" && pictureWidths.includes(width)) {
+          await page.screenshot({ path: `screenshots/${theme}-${width}/${name}.png`, fullPage: true });
+        }
+      }
+
+      // Somebody with weak eyes can make the text twice as big.
+      await page.setViewportSize({ width: 375, height: heightFor(375) });
+      await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+      expect(await sidewaysScroll(page), "sideways scrolling with big text").toBe(0);
+
+      expect(problems).toEqual([]);
+    });
+  }
+}
+
+/** Errors in the console, for example when a page breaks a rule of the Content-Security-Policy. */
+function collectProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  return problems;
+}
+
+const sidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** Buttons and links under 44 px. A link inside a sentence is as high as its line, which is fine. */
+const smallTargets = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("a, button, input:not(.sr-only)")]
+      .filter((element) => element.checkVisibility() && !element.closest("p") && !element.classList.contains("sr-only"))
+      .filter((element) => element.getBoundingClientRect().height < 43.5)
+      .map((element) => element.textContent || element.outerHTML),
+  );

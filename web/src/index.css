@@ -34,4 +34,17 @@
 body {
   background: var(--background);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A clear ring for people who use the keyboard. */
+:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

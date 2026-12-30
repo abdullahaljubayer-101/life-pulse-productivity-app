@@ -1,0 +1,123 @@
+import { sections } from "@life-pulse/shared";
+import { House, Plus, type LucideIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { ButtonLink } from "../components/button.tsx";
+import { Logo } from "../components/logo.tsx";
+import { sectionIcons } from "../components/section-icons.ts";
+
+interface Place {
+  to: string;
+  name: string;
+  icon: LucideIcon;
+}
+
+const home: Place = { to: "/home", name: "Home", icon: House };
+const place = (key: keyof typeof sections): Place => ({ to: `/${key}`, name: sections[key].name, icon: sectionIcons[key] });
+
+/** Everything after the start page: a side menu on a computer, and the same bottom bar as in the phone app below that. */
+export function AppFrame() {
+  const { pathname } = useLocation();
+  const content = useRef<HTMLElement>(null);
+  const shownPath = useRef(pathname);
+
+  // The browser does not notice that the page has changed. Moving the focus lets a screen reader read the new one.
+  useEffect(() => {
+    if (shownPath.current === pathname) return;
+    shownPath.current = pathname;
+    content.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-7xl">
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-20 focus:rounded-full focus:bg-text focus:px-5 focus:py-3 focus:text-background"
+      >
+        Skip to the content
+      </a>
+      <SideMenu />
+      <main ref={content} id="content" tabIndex={-1} className="outline-none flex min-w-0 grow flex-col gap-4 p-4 pb-28 md:py-6 md:pr-6 md:pb-6">
+        <Outlet />
+      </main>
+      <BottomBar />
+      <ScrollRestoration />
+    </div>
+  );
+}
+
+function SideMenu() {
+  const places = [home, place("todos"), place("calendar"), place("projects"), place("habits"), place("groups"), place("money")];
+  return (
+    <div className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex">
+      <NavLink to="/" className="flex min-h-touch items-center gap-3 px-2 text-2xl font-semibold">
+        <Logo height={32} />
+        Life Pulse
+      </NavLink>
+      <nav aria-label="Main">
+        <ul className="flex flex-col gap-1">
+          {places.map(({ to, name, icon: Icon }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                className="flex min-h-12 items-center gap-3 rounded-full px-4 font-medium hover:bg-quiet-surface aria-[current=page]:bg-text aria-[current=page]:text-background"
+              >
+                <Icon aria-hidden size={20} />
+                {name}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <ButtonLink to="/add">
+        <Plus aria-hidden size={20} />
+        Add new
+      </ButtonLink>
+    </div>
+  );
+}
+
+/** Calendar, projects and habits are inside To-dos on a phone. */
+const insideTodos = ["/todos", "/calendar", "/projects", "/habits"];
+
+function BottomBar() {
+  const { pathname } = useLocation();
+  const item = ({ to, name, icon: Icon }: Place) => {
+    const isHere = to === "/todos" ? insideTodos.includes(pathname) : pathname === to;
+    return (
+      <li key={to} className="flex-1">
+        <NavLink
+          to={to}
+          aria-current={isHere ? "page" : undefined}
+          className={`flex min-h-14 flex-col items-center justify-center gap-1 text-xs ${isHere ? "font-semibold" : "text-quiet-text"}`}
+        >
+          <Icon aria-hidden size={22} />
+          {name}
+        </NavLink>
+      </li>
+    );
+  };
+
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-background px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+    >
+      <ul className="mx-auto flex max-w-lg items-center">
+        {item(home)}
+        {item(place("todos"))}
+        <li className="flex flex-1 justify-center">
+          <NavLink
+            to="/add"
+            aria-label="Add"
+            className="flex size-14 items-center justify-center rounded-full bg-text text-background"
+          >
+            <Plus aria-hidden size={26} />
+          </NavLink>
+        </li>
+        {item(place("groups"))}
+        {item(place("money"))}
+      </ul>
+    </nav>
+  );
+}

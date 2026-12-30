@@ -9,14 +9,16 @@
     "shared",
     "backend",
     "web",
-    "mobile"
+    "mobile",
+    "e2e"
   ],
   "scripts": {
     "dev": "concurrently --names api,web --prefix-colors magenta,cyan \"npm run dev --workspace backend\" \"npm run dev --workspace web\"",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "e2e": "npm run e2e --workspace e2e"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
