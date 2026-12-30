@@ -22,7 +22,7 @@ The rebuild of Life Pulse, in short. The details are in these files:
 | **A pass for a private chat channel needs a signing key that Supabase knows** | If the shared project still has its old shared secret, nothing has to change. If not, my own key has to be added there and made active once. My other apps keep working only if they read the public keys from Supabase, so this is checked first, in phase 7. If it is not possible, channels get names that nobody can guess and carry only "something is new". That needs no key |
 | **All my apps share one free database and one Gmail account** | Fixed parts for each app: 150 MB, 300 MB of photos, 150 emails a day. The API stops before a limit is reached |
 | **The first request after a quiet time is slow**, because the API has to start | The apps show their frame at once. The live test of this phase measures it |
-| **NativeWind 4 does not name Expo SDK 58 on its page**, only SDK 57 | It is tested in this phase, on an emulator |
+| **NativeWind 4 does not name Expo SDK 58 on its page**, only SDK 57 | It works: the emulator test of this phase uses it, in light and dark. If a later version breaks, the colours and sizes are in `shared/` and do not depend on it |
 | **Stripe has no lasting sandbox without an account.** It ends after 7 days ([Stripe](https://docs.stripe.com/cli/sandbox)) | Open question 3 |
 | **LiveKit has 50 GB a month**, less than 5,000 minutes in high quality need | At most 360p, and small pictures for people who are not speaking |
 | **There is no real iPhone app to test** | Open question 5 |

@@ -31,6 +31,7 @@ What I decided and why, by topic.
 | The `android` folder is not in the repo | `npx expo prebuild` makes it from `app.config.ts` in each build, so it cannot be out of date |
 | Two APKs from the same code: one for phones, one for the emulator | Phones and GitHub machines have different processors. The one for the emulator asks an API on the same machine, so tests need no live site. The file for phones is smaller this way |
 | Outfit is built into the app as one font family with four weights | No loading at the start, and `font-bold` works as on the web |
+| The native parts are compressed inside the APK | The download has 35 MB and not 68 MB. The installed app needs a bit more space. Without it, the file for phones also could not be tested on an emulator |
 | Permissions for drawing over other apps and for old storage are removed | Packages ask for them, but the app does not need them |
 | Tests on the emulator use Maestro | Its files read like a list of steps, and it runs for free on the machines of GitHub |
 
@@ -40,6 +41,7 @@ What I decided and why, by topic.
 |---|---|
 | Outside actions are pinned to a commit | A tag can be moved to other code, a commit cannot |
 | The cache of Gradle comes from `setup-java`, not from Gradle's own action | The caching part of Gradle's action has its own license that is not open source |
+| The emulator hides messages like "Pixel Launcher isn't responding" | The machine is busy, and such a message of Android covered the app in a test. A crash of the app itself still fails the test and is printed |
 | The APK is uploaded without a zip file | A phone can open the download directly |
 
 ## Data and offline

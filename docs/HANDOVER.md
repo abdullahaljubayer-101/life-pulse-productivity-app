@@ -33,7 +33,7 @@ There are no keys and no database yet.
 
    `uptimeSeconds` near 0 means that this answer had to start the API first. Please write down: the first answer of each round, the middle one of the others, and from which country it was measured.
 
-6. Install the APK on a phone. It is in the newest green run of the workflow **Android**, as `life-pulse-test-phones.apk`. Open it and press the button. It must show the greeting from the live site.
+6. Install the APK on a phone. It is in the newest green run of the workflow **Android**, under "Artifacts", as `life-pulse-test-phones.apk`. Downloading needs a GitHub login, and the file is kept for 30 days. Open it and press the button. It must show the greeting from the live site.
 
 ## Settings
 
