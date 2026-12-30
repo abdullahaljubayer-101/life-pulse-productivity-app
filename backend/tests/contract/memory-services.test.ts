@@ -15,11 +15,14 @@ import { describePushSender } from "./push-sender.contract.ts";
 import { describeRealtimeBroadcaster } from "./realtime-broadcaster.contract.ts";
 import { describeTimer } from "./timer.contract.ts";
 
-// Each adapter of a company runs the same contract later, against its real or sandbox service.
+// Each adapter of a company runs the same contract, against its real or sandbox service.
 
 const resolved = <T>(value: T) => Promise.resolve(value);
 
-describeAuthProvider("The login service in memory", () => resolved(new MemoryAuthProvider()));
+describeAuthProvider("The login service in memory", () => {
+  const auth = new MemoryAuthProvider();
+  return resolved({ auth, addLogin: auth.addLogin.bind(auth) });
+});
 
 describeFileStorage("The storage in memory", () => resolved(new MemoryFileStorage()));
 

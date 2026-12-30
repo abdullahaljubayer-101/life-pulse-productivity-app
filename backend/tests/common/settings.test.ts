@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { readMigrationSettings, readSettings } from "../../src/config/settings.ts";
+import { describeMissingParts, readMigrationSettings, readSettings } from "../../src/config/settings.ts";
 
 const secret = "f".repeat(64);
 const certificate = "-----BEGIN CERTIFICATE-----\\nabc\\n-----END CERTIFICATE-----";
 const remote = "postgresql://life_pulse_app.ref:p4ssw0rd@pooler.example.com:6543/postgres";
+const supabase = { SUPABASE_URL: "https://ref.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_0123456789" };
+const gmail = { GMAIL_USER: "life-pulse@example.com", GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop" };
 const live = { VERCEL: "1", DATABASE_URL: remote, DATABASE_CA_CERT: certificate, SECRET_KEY: secret };
 
 describe("settings", () => {
@@ -20,6 +22,17 @@ describe("settings", () => {
     });
   });
 
+  it("for accounts can wait, and the live API says which parts do not work without them", () => {
+    expect(describeMissingParts(readSettings(live))).toEqual([
+      "sign-in and photos (SUPABASE_URL, SUPABASE_SECRET_KEY)",
+      "emails with codes (GMAIL_USER, GMAIL_APP_PASSWORD)",
+      "the nightly cleanup (CRON_SECRET)",
+    ]);
+    const complete = readSettings({ ...live, ...supabase, ...gmail, CRON_SECRET: secret });
+    expect(describeMissingParts(complete)).toEqual([]);
+    expect(complete.gmail).toEqual({ user: "life-pulse@example.com", appPassword: "abcdefghijklmnop" });
+  });
+
   it.each([
     ["DATABASE_URL", { ...live, DATABASE_URL: "" }],
     ["DATABASE_URL", { ...live, DATABASE_URL: "https://example.com" }],
@@ -27,10 +40,16 @@ describe("settings", () => {
     ["DATABASE_CA_CERT", { DATABASE_URL: remote }],
     ["SECRET_KEY", { ...live, SECRET_KEY: undefined }],
     ["SECRET_KEY", { ...live, SECRET_KEY: "short" }],
+    ["SUPABASE_SECRET_KEY", { ...live, SUPABASE_URL: supabase.SUPABASE_URL }],
+    ["SUPABASE_URL", { ...live, SUPABASE_SECRET_KEY: supabase.SUPABASE_SECRET_KEY }],
+    ["SUPABASE_URL", { ...live, ...supabase, SUPABASE_URL: "ref.supabase.co" }],
+    ["GMAIL_APP_PASSWORD", { ...live, GMAIL_USER: gmail.GMAIL_USER }],
+    ["GMAIL_USER", { ...live, GMAIL_APP_PASSWORD: gmail.GMAIL_APP_PASSWORD }],
+    ["CRON_SECRET", { ...live, CRON_SECRET: "two words are not one header" }],
   ])("stop the API when %s is missing or wrong, and never show a value", (name, variables) => {
     const read = () => readSettings(variables);
     expect(read).toThrow(`These settings are missing or wrong: ${name}`);
-    expect(read).not.toThrow(/p4ssw0rd|short|example\.com/);
+    expect(read).not.toThrow(/p4ssw0rd|short|example\.com|sb_secret|abcd|two words/);
   });
 
   it("for migrations need a certificate too, except on this computer", () => {

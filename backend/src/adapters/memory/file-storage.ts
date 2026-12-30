@@ -9,6 +9,11 @@ export class MemoryFileStorage implements FileStorage {
     return Promise.resolve();
   }
 
+  read(key: string): Promise<Uint8Array | null> {
+    const file = this.files.get(key);
+    return Promise.resolve(file ? Uint8Array.from(file.bytes) : null);
+  }
+
   temporaryLink(key: string): Promise<string | null> {
     const file = this.files.get(key);
     return Promise.resolve(file ? `data:${file.type};base64,${Buffer.from(file.bytes).toString("base64")}` : null);

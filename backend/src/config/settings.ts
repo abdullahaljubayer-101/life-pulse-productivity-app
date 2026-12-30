@@ -13,6 +13,12 @@ const certificate = z
 /** Without these, the live API would forget everything, or hide addresses with a key that changes all the time. */
 const neededOnVercel = ["DATABASE_URL", "SECRET_KEY"] as const;
 
+/** These belong together. One without the other is a mistake, and the log should say so and not a page weeks later. */
+const pairs = [
+  ["SUPABASE_URL", "SUPABASE_SECRET_KEY"],
+  ["GMAIL_USER", "GMAIL_APP_PASSWORD"],
+] as const;
+
 const variablesSchema = z
   .object({
     /** Vercel sets it itself. */
@@ -23,12 +29,27 @@ const variablesSchema = z
     /** Few, because Vercel runs several copies of the API and the free database has a limit for all of them. */
     DATABASE_MAX_CONNECTIONS: z.coerce.number().int().min(1).max(10).default(3),
     SECRET_KEY: z.string().min(32).optional(),
+    SUPABASE_URL: z.url({ protocol: /^https?$/ }).optional(),
+    SUPABASE_SECRET_KEY: z.string().min(20).optional(),
+    GMAIL_USER: z.email().optional(),
+    /** Google shows it in four groups of letters. The spaces are not part of it. */
+    GMAIL_APP_PASSWORD: z
+      .string()
+      .transform((text) => text.replaceAll(/\s/g, ""))
+      .pipe(z.string().min(16))
+      .optional(),
+    /** Vercel sends it in a header, so it may not have spaces or letters like ü. */
+    CRON_SECRET: z.string().regex(/^[\x21-\x7e]{16,}$/).optional(),
   })
   .superRefine((values, context) => {
     if (values.VERCEL) {
       for (const name of neededOnVercel.filter((name) => !values[name])) {
         context.addIssue({ code: "custom", path: [name], message: "Needed on Vercel" });
       }
+    }
+    for (const [first, second] of pairs) {
+      if ((values[first] === undefined) === (values[second] === undefined)) continue;
+      context.addIssue({ code: "custom", path: [values[first] === undefined ? first : second], message: "Needs both" });
     }
     requireCertificate(values.DATABASE_URL, values.DATABASE_CA_CERT, context);
   });
@@ -51,14 +72,29 @@ export interface Settings {
   port: number;
   /** Without a database, everything is kept in memory and forgotten at the end. */
   database: DatabaseSettings | undefined;
-  /** Turns addresses and codes into something that nobody can turn back. */
+  /** Turns addresses and codes into something that nobody can turn back. A new one makes all open codes useless. */
   secretKey: string;
+  /** The login list and the photos. */
+  supabase: { url: string; secretKey: string } | undefined;
+  /** Sends the codes. */
+  gmail: { user: string; appPassword: string } | undefined;
+  /** Vercel shows it when it starts the nightly task. */
+  cronSecret: string | undefined;
   /** Older phone apps are asked to update. */
   oldestAppVersion: string;
 }
 
 /** Only raise it when an older app would really break, because everybody below has to install the app again. */
 const oldestAppVersion = "0.1.0";
+
+/** What the live site cannot do without its settings. Everything else works, so the API starts and the log says it. */
+export function describeMissingParts(settings: Settings): string[] {
+  return [
+    ...(settings.supabase ? [] : ["sign-in and photos (SUPABASE_URL, SUPABASE_SECRET_KEY)"]),
+    ...(settings.gmail ? [] : ["emails with codes (GMAIL_USER, GMAIL_APP_PASSWORD)"]),
+    ...(settings.cronSecret ? [] : ["the nightly cleanup (CRON_SECRET)"]),
+  ];
+}
 
 /** Reads the settings once at the start, so a wrong value stops the API at once and not in the middle of a request. */
 export function readSettings(variables: NodeJS.ProcessEnv): Settings {
@@ -74,6 +110,15 @@ export function readSettings(variables: NodeJS.ProcessEnv): Settings {
         }
       : undefined,
     secretKey: values.SECRET_KEY ?? randomBytes(32).toString("hex"),
+    supabase:
+      values.SUPABASE_URL && values.SUPABASE_SECRET_KEY
+        ? { url: values.SUPABASE_URL, secretKey: values.SUPABASE_SECRET_KEY }
+        : undefined,
+    gmail:
+      values.GMAIL_USER && values.GMAIL_APP_PASSWORD
+        ? { user: values.GMAIL_USER, appPassword: values.GMAIL_APP_PASSWORD }
+        : undefined,
+    cronSecret: values.CRON_SECRET,
     oldestAppVersion,
   };
 }

@@ -1,9 +1,9 @@
-import { Global, Inject, Logger, Module, type OnApplicationShutdown } from "@nestjs/common";
+import { Global, Inject, Logger, Module, type OnApplicationShutdown, type OnModuleInit } from "@nestjs/common";
 import { attachDatabasePool } from "@vercel/functions";
+import { FolderEmailSender } from "../adapters/local/folder-email-sender.ts";
 import { MemoryAuthProvider } from "../adapters/memory/auth-provider.ts";
 import { MemoryCallProvider } from "../adapters/memory/call-provider.ts";
 import { createMemoryDatabase } from "../adapters/memory/database.ts";
-import { MemoryEmailSender } from "../adapters/memory/email-sender.ts";
 import { MemoryFileStorage } from "../adapters/memory/file-storage.ts";
 import { MemoryPaymentGateway } from "../adapters/memory/payment-gateway.ts";
 import { MemoryPushSender } from "../adapters/memory/push-sender.ts";
@@ -12,9 +12,12 @@ import { MemoryTimer } from "../adapters/memory/timer.ts";
 import { notSetUp } from "../adapters/not-set-up.ts";
 import { createKyselyForPool, createPool } from "../adapters/postgres/connection.ts";
 import { createPostgresDatabase } from "../adapters/postgres/database.ts";
+import { gmail, SmtpEmailSender } from "../adapters/smtp/smtp-email-sender.ts";
+import { SupabaseAuthProvider } from "../adapters/supabase/auth-provider.ts";
+import { SupabaseFileStorage } from "../adapters/supabase/file-storage.ts";
 import { describeError } from "../common/errors/describe-error.ts";
 import { SETTINGS } from "../config/config.module.ts";
-import type { Settings } from "../config/settings.ts";
+import { describeMissingParts, type Settings } from "../config/settings.ts";
 import type { AuthProvider } from "../ports/auth-provider.ts";
 import type { CallProvider } from "../ports/call-provider.ts";
 import type { Database } from "../ports/database.ts";
@@ -36,6 +39,12 @@ import {
   TIMER,
 } from "../ports/tokens.ts";
 
+/** The private bucket in the shared Supabase project, see database/bucket.sql. */
+const bucket = "life-pulse";
+
+/** On a computer without a mail account, the emails are written here. */
+const emailFolder = ".emails";
+
 /** Makes one adapter, after a look at the settings. */
 const choose = <Port>(token: symbol, useFactory: (settings: Settings) => Port) => ({
   provide: token,
@@ -46,19 +55,29 @@ const choose = <Port>(token: symbol, useFactory: (settings: Settings) => Port) =
 /** Picks one adapter for each interface. This is the only place that knows which company is behind it. */
 const adapters = [
   choose<Database>(DATABASE, chooseDatabase),
-  choose<AuthProvider>(AUTH_PROVIDER, ({ isOnVercel }) =>
-    isOnVercel
-      ? notSetUp<AuthProvider>("sign-in", { findLogin: true, createLogin: true, checkPassword: true, setPassword: true })
-      : new MemoryAuthProvider(),
-  ),
-  choose<FileStorage>(FILE_STORAGE, ({ isOnVercel }) =>
-    isOnVercel
-      ? notSetUp<FileStorage>("photos", { put: true, temporaryLink: true, remove: true })
-      : new MemoryFileStorage(),
-  ),
-  choose<EmailSender>(EMAIL_SENDER, ({ isOnVercel }) =>
-    isOnVercel ? notSetUp<EmailSender>("emails", { send: true }) : new MemoryEmailSender(),
-  ),
+  choose<AuthProvider>(AUTH_PROVIDER, ({ supabase, isOnVercel }) => {
+    if (supabase) return new SupabaseAuthProvider(supabase);
+    if (!isOnVercel) return new MemoryAuthProvider();
+    return notSetUp<AuthProvider>("sign-in", {
+      check: true,
+      findLogin: true,
+      createLogin: true,
+      checkPassword: true,
+      setPassword: true,
+    });
+  }),
+  choose<FileStorage>(FILE_STORAGE, ({ supabase, isOnVercel }) => {
+    if (supabase) return new SupabaseFileStorage(supabase, bucket);
+    if (!isOnVercel) return new MemoryFileStorage();
+    return notSetUp<FileStorage>("photos", { put: true, read: true, temporaryLink: true, remove: true });
+  }),
+  choose<EmailSender>(EMAIL_SENDER, (settings) => {
+    if (settings.gmail) {
+      return new SmtpEmailSender({ ...gmail, user: settings.gmail.user, password: settings.gmail.appPassword });
+    }
+    if (!settings.isOnVercel) return new FolderEmailSender(emailFolder);
+    return notSetUp<EmailSender>("emails", { check: true, send: true });
+  }),
   choose<RealtimeBroadcaster>(REALTIME_BROADCASTER, ({ isOnVercel }) =>
     isOnVercel
       ? notSetUp<RealtimeBroadcaster>("live chat", { createPass: true, send: true })
@@ -82,8 +101,18 @@ const adapters = [
 
 @Global()
 @Module({ providers: adapters, exports: adapters.map(({ provide }) => provide) })
-export class InfrastructureModule implements OnApplicationShutdown {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+export class InfrastructureModule implements OnModuleInit, OnApplicationShutdown {
+  private readonly logger = new Logger(InfrastructureModule.name);
+
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    @Inject(SETTINGS) private readonly settings: Settings,
+  ) {}
+
+  onModuleInit(): void {
+    const missing = this.settings.isOnVercel ? describeMissingParts(this.settings) : [];
+    if (missing.length > 0) this.logger.warn({ message: "These parts are not set up yet", missing });
+  }
 
   onApplicationShutdown(): Promise<void> {
     return this.database.close();

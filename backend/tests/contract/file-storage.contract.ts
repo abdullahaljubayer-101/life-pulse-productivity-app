@@ -20,6 +20,12 @@ export function describeFileStorage(name: string, open: () => Promise<FileStorag
       expect(await read(await files.temporaryLink(key, 60))).toEqual({ type: "image/webp", bytes: [1, 2, 255] });
     });
 
+    it("gives back the same bytes", async () => {
+      await files.put(key, Uint8Array.of(1, 2, 255), "image/webp");
+      expect([...(await files.read(key))!]).toEqual([1, 2, 255]);
+      expect(await files.read(`${key}-unknown`)).toBeNull();
+    });
+
     it("replaces a file with the same key", async () => {
       await files.put(key, Uint8Array.of(1), "image/webp");
       await files.put(key, Uint8Array.of(2, 3), "image/png");
@@ -31,6 +37,7 @@ export function describeFileStorage(name: string, open: () => Promise<FileStorag
       await files.put(key, Uint8Array.of(1), "image/webp");
       await files.remove([key, `${key}-unknown`]);
       await files.remove([key]);
+      await files.remove([]);
       expect(await files.temporaryLink(key, 60)).toBeNull();
     });
   });

@@ -32,6 +32,9 @@ test-results/
 /e2e/screenshots/
 /results/
 
+# Emails of the API on a computer without a mail account
+.emails/
+
 # Logs and system files
 *.log
 .DS_Store

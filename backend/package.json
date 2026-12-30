@@ -11,6 +11,7 @@
     "build": "nest build",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "supabase": "docker compose --file tests/supabase/compose.yaml up --detach --wait",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -20,11 +21,14 @@
     "@nestjs/core": "12.8.0",
     "@nestjs/platform-express": "12.8.0",
     "@nestjs/swagger": "12.2.0",
+    "@supabase/supabase-js": "2.121.0",
     "@vercel/functions": "4.0.9",
     "kysely": "0.29.10",
+    "nodemailer": "11.4.1",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "sharp": "0.35.6",
     "swagger-ui-dist": "5.36.0",
     "zod": "4.6.7"
   },
@@ -35,6 +39,8 @@
     "@types/express": "5.0.6",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
+    "mailparser": "3.15.17",
+    "smtp-server": "3.23.5",
     "supertest": "7.3.2",
     "vitest": "5.1.2"
   }

@@ -20,5 +20,16 @@ export function describeEmailSender(name: string, open: () => Promise<Opened>) {
       await sender.send(email);
       expect(await received()).toEqual([email]);
     });
+
+    it.each([
+      { to: "nadia@example.com\nBcc: other@example.com", subject: "Hello" },
+      { to: "nadia@example.com, other@example.com", subject: "Hello" },
+      { to: "nadia@example.com", subject: "Hello\r\nBcc: other@example.com" },
+      { to: "nadia", subject: "Hello" },
+    ])("refuses what could reach somebody else: $to, $subject", async (unsafe) => {
+      const { sender, received } = await open();
+      await expect(sender.send({ ...unsafe, html: "<p>Hello</p>", text: "Hello" })).rejects.toThrow();
+      expect(await received()).toEqual([]);
+    });
   });
 }

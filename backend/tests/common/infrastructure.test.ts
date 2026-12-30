@@ -1,5 +1,6 @@
+import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConfigModule, SETTINGS } from "../../src/config/config.module.ts";
 import { readSettings, type Settings } from "../../src/config/settings.ts";
 import { InfrastructureModule } from "../../src/infrastructure/infrastructure.module.ts";
@@ -19,7 +20,9 @@ describe("the choice of adapters", () => {
     const module = await start();
     expect(module.get<Database>(DATABASE).kind).toBe("memory");
     for (const token of Object.values(companies)) {
-      expect(module.get<object>(token).constructor.name).toBe(`Memory${token.description}`);
+      // Emails go into a folder, where a person can read the code.
+      const kind = token === tokens.EMAIL_SENDER ? "Folder" : "Memory";
+      expect(module.get<object>(token).constructor.name).toBe(`${kind}${token.description}`);
     }
   });
 
@@ -28,6 +31,27 @@ describe("the choice of adapters", () => {
     const module = await start({ database });
     expect(module.get<Database>(DATABASE).kind).toBe("postgres");
     await module.close();
+  });
+
+  it("is Supabase and Gmail as soon as their settings are there, also on a computer", async () => {
+    const module = await start({
+      supabase: { url: "https://ref.supabase.co", secretKey: "sb_secret_0123456789" },
+      gmail: { user: "life-pulse@example.com", appPassword: "abcdefghijklmnop" },
+    });
+    const names = [tokens.AUTH_PROVIDER, tokens.FILE_STORAGE, tokens.EMAIL_SENDER].map(
+      (token) => module.get<object>(token).constructor.name,
+    );
+    expect(names).toEqual(["SupabaseAuthProvider", "SupabaseFileStorage", "SmtpEmailSender"]);
+  });
+
+  it("names in the log of the live site what is not set up, and starts without it", async () => {
+    const warn = vi.spyOn(Logger.prototype, "warn").mockReturnValue();
+    const module = await start({ isOnVercel: true, cronSecret: "0123456789abcdef" });
+    await module.init();
+    expect(JSON.stringify(warn.mock.calls)).toContain("SUPABASE_SECRET_KEY");
+    expect(JSON.stringify(warn.mock.calls)).toContain("GMAIL_USER");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("CRON_SECRET");
+    warn.mockRestore();
   });
 
   // Otherwise the live site would take accounts and payments that are gone after a few minutes.
