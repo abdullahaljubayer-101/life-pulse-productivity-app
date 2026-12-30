@@ -1,0 +1,39 @@
+# Checks every change: code style, types, tests and builds.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# A new push makes the run of the older one useless, so it is stopped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The key that GitHub gives to these jobs can only read the code.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, types, tests and builds
+    runs-on: ubuntu-latest
+    # Without a limit, a job that hangs would run for 6 hours.
+    timeout-minutes: 10
+    steps:
+      # Outside actions are pinned to one exact commit. A tag like v7 can be moved to other code later, a commit cannot.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No step here pushes anything, so the key is not left on the disk.
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # Keeps the downloaded packages for the next run.
+          cache: npm
+      # "ci" installs exactly what is in package-lock.json, and fails when it does not fit package.json.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
