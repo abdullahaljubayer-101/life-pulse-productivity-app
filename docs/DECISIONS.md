@@ -20,8 +20,32 @@ What I decided and why, by topic.
 | `api-docs.ts` names the files of the Swagger page one by one | Vercel uploads only files that the code names. Without this, the page would be empty on the live site and fine on my computer. I found it by building the API with the builder of Vercel |
 | For development I use `npm run dev`, not `vercel dev` | `vercel dev` runs TypeScript with a tool that leaves out the type information that NestJS needs to inject services. The real build on Vercel does it right |
 | `/api/health` tells how long the API is running | The first answer after a start is slow, and this number shows which answers were first ones |
+| `main.ts` has no `await` at the top level, and a test checks it | With one, every request to the live API failed after 61 seconds. Vercel loads the whole file first and then waits for the server, so both waited for each other. On a computer it worked |
+| The API does not start when a setting is missing or wrong | A wrong setting shows up right after a deployment and not weeks later in one feature. The log names the setting, never its value |
+| On the live site, a part without its keys answers "not set up yet" | The in-memory versions would look as if they work, and forget everything |
+| Limits count by network, and the database gets only a code of the address | An address is personal. The code cannot be turned back without the secret key |
+| The database is called four times a day by Vercel Cron Jobs | The free database sleeps after a week without use. A cron job may run only once a day on the free plan, but there can be many |
 | My own sessions, and Supabase Auth only proves who somebody is | My apps share one login list, and demo visitors have no login. One kind of session fits both |
 | Something later, like the end of a call, goes through an interface `Timer` | Vercel Queues can do it for free and to the minute, but it is in beta |
+
+## Database
+
+| Decision | Why |
+|---|---|
+| Each phase makes only the tables that it needs | An empty table without code can be wrong and nobody notices |
+| Migrations are files with a number, and run with one command from a computer, not at the start of the API | Several copies of the API start at the same time on Vercel |
+| Tests run Postgres inside the test itself (PGlite), and on GitHub also a real server | Nobody needs Docker to run the tests. The real server shows what several connections and the rights of the role do |
+| The connection to a remote database needs the certificate of the provider | Without it, the traffic would be encrypted, but nobody checks who answers |
+
+## Design
+
+| Decision | Why |
+|---|---|
+| The colours that were still open: quiet surface `#211e28`, projects `#b9a7f0` and errors `#ff9a91` in the dark theme, errors `#b3261e` in the light one | They fit the others, and the browser tests check the contrast |
+| The Taka sign comes from Hind Siliguri and is built into my copy of Outfit | Outfit has no ৳. As part of the same font it looks the same on every phone and browser, and one text needs no second font |
+| Every part that is not built yet has its page, and the page says so | The navigation can be tried now, and no button does nothing |
+| A page "Building blocks" shows all components | I can look at each of them in both themes on every device. It goes away before the release |
+| Both apps ask the server at the start and say what they wait for | The first answer after a quiet time takes 2 to 3 seconds |
 
 ## Phone app
 
@@ -30,15 +54,21 @@ What I decided and why, by topic.
 | Expo SDK 58 with React Native 0.88 | The newest stable SDK. React Native 0.89 is newer on npm, but this SDK is not made for it |
 | The `android` folder is not in the repo | `npx expo prebuild` makes it from `app.config.ts` in each build, so it cannot be out of date |
 | Two APKs from the same code: one for phones, one for the emulator | Phones and GitHub machines have different processors. The one for the emulator asks an API on the same machine, so tests need no live site. The file for phones is smaller this way |
-| Outfit is built into the app as one font family with four weights | No loading at the start, and `font-bold` works as on the web |
 | The native parts are compressed inside the APK | The download has 35 MB and not 68 MB. The installed app needs a bit more space. Without it, the file for phones also could not be tested on an emulator |
 | Permissions for drawing over other apps and for old storage are removed | Packages ask for them, but the app does not need them |
-| Tests on the emulator use Maestro | Its files read like a list of steps, and it runs for free on the machines of GitHub |
+| LiveKit is loaded only outside Expo Go, by one file. A lint rule stops other files from importing it | Expo Go does not have its native part, and already loading it stops the app |
+| In Expo Go, the app does not ask for a push token and does not listen for one | On Android, both throw an error there. Reminders that the phone makes itself still work |
+| `enableRemoteNotifications: false` for iPhone | A free Apple ID cannot sign an app that may get push messages. Reminders do not need this right |
+| The font files are part of the app, and the app loads them when it starts, not a config plugin | Expo Go ignores plugins. This way the text looks the same there and in the installed app |
+| Tests on the emulator and the simulator use Maestro | Its files read like a list of steps, and it runs for free on the machines of GitHub |
 
 ## GitHub Actions
 
 | Decision | Why |
 |---|---|
+| A finished app is kept and used again when nothing in it has changed | Building takes most of the time. The key is made from all files that go into the app, the system and the settings. The app shows this key, and the test compares it, so an old app can never pass for a new one |
+| Every push gets the quick checks, with the web app in Chrome and Safari. The phone tests are started by hand, at the end of a bigger piece of work | A phone run takes long, and most changes do not need it |
+| The iPhone app is built for the simulator only | It needs no Apple account, and shows that the same code works on iOS |
 | Outside actions are pinned to a commit | A tag can be moved to other code, a commit cannot |
 | The cache of Gradle comes from `setup-java`, not from Gradle's own action | The caching part of Gradle's action has its own license that is not open source |
 | The emulator hides messages like "Pixel Launcher isn't responding" | The machine is busy, and such a message of Android covered the app in a test. A crash of the app itself still fails the test and is printed |
@@ -50,6 +80,7 @@ What I decided and why, by topic.
 |---|---|
 | Changes are compared field by field, and the newest one wins | Two people who change different things both keep their change. A question on the screen would only confuse |
 | Progress, streaks and money left are worked out and never stored | They cannot be wrong |
+| SSLCommerz is the only gateway | The sandbox of Stripe ends after 7 days without an account, and Bangladesh is not on its country list |
 | A project has no own list of members. It is private, or it belongs to a group | One list is easier to understand, and only one place decides who may see something |
 | No admin pages | Nobody needs them here, and nobody can read private things |
 

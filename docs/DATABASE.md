@@ -1,6 +1,8 @@
 # Database
 
-All tables are in the Postgres schema `life_pulse` and belong to the role `life_pulse_app`. Nothing touches another schema. The one exception is a policy on `realtime.messages`, in its own SQL file.
+All tables are in the Postgres schema `life_pulse` and belong to the role `life_pulse_app`. Nothing touches another schema. The one exception, from phase 7, is a policy on `realtime.messages`, in its own SQL file.
+
+The role and the schema are made once by hand with [setup.sql](../backend/database/setup.sql), because the role of the app may not make a schema itself. It can also not look into the tables of my other apps, and a test with a real Postgres server proves that.
 
 ## Rules for every table
 
@@ -11,6 +13,8 @@ All tables are in the Postgres schema `life_pulse` and belong to the role `life_
 - Rows that sync have `field_times` (when each field was changed), `version` and `deleted_at`.
 
 ## Tables
+
+This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. Today only `rate_limits` exists. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
 
 | Table | Main columns |
 |---|---|
@@ -46,7 +50,8 @@ All tables are in the Postgres schema `life_pulse` and belong to the role `life_
 | **Behind the scenes** | |
 | `sync_changes` | change_id, user_id, applied_at |
 | `sync_counters` | owner, version |
-| `rate_limits`, `usage_counters` | bucket, window or day, count |
+| `rate_limits` | bucket, window_start, hits, expires_at |
+| `usage_counters` | bucket, day, count |
 | `task_runs` | task, run_key, started_at, finished_at |
 
 - `todos.completed_at` is the only sign that a to-do is done. Progress, streaks, "money left" and all numbers on Home are worked out from the rows and never stored, so none can be wrong.

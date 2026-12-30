@@ -23,22 +23,27 @@ shared/              Zod schemas, types, colours, sizes and pure rules (repeatin
 backend/src/
   main.ts            starts the app
   app.module.ts      puts the modules together
-  common/            guards, the validation pipe, the exception filter, rate limits
+  common/            guards, the validation pipe, the exception filter, the number of a request
   config/            reads and checks the settings
-  <feature>/         one folder for each module, see below
+  <feature>/         one folder for each module, see below. Today only health/
   ports/             the interfaces to the outside
-  adapters/          one folder for each company, and memory/ for tests
+  adapters/          memory/ for tests and for a computer without settings, and one folder for each company
+  infrastructure/    picks one adapter for each interface
+backend/database/    SQL that the person who deploys runs by hand
+backend/scripts/     brings the tables up to date
 backend/tests/       contract, service and API tests
 web/src/             app/ (pages), features/, components/, api/
-mobile/src/          app/ (screens), features/, components/, api/, storage/ (offline)
-mobile/tests/        Maestro tests for the emulator
-e2e/                 browser tests
+mobile/src/          app/ (screens), features/, components/, api/, and from phase 6 storage/ (offline)
+mobile/tests/        tests for the emulator and the simulator (Maestro), and unit/ (Jest)
+e2e/                 tests in Chrome and Safari (Playwright)
 docs/
 ```
 
-Lint rules keep the borders: a service never imports from `adapters/`, `shared/` imports only Zod, and neither app may import a server package.
+Lint rules keep the borders: a service never imports from `adapters/`, `shared/` imports only Zod, and in the phone app only one file may import LiveKit.
 
 ## NestJS modules
+
+[NESTJS.md](NESTJS.md) explains the parts of NestJS. Today there are `HealthModule`, `InfrastructureModule` and `ConfigModule`. Each other module comes with its phase.
 
 | Module | What it does |
 |---|---|
@@ -54,26 +59,29 @@ Lint rules keep the borders: a service never imports from `adapters/`, `shared/`
 | `PaymentsModule`, `ProModule` | checkout and proof of payment, the pass, PDF reports, themes |
 | `HealthModule` | `/api/health` |
 | `InfrastructureModule` | picks one adapter for each interface. The only place that knows company names |
+| `ConfigModule` | reads the settings once at the start. When one is missing or wrong, the API does not start, and the log names it |
 
 Each module has a thin controller, a service with the rules, and gets everything else injected. What every request goes through, in this order:
 
-1. **Guards:** `AppVersionGuard`, `SessionGuard` (who is it), `CsrfGuard` (web only), `RateLimitGuard`, `GroupRoleGuard` (member or owner).
+1. **Guards:** `AppVersionGuard` and `RateLimitGuard` exist. `SessionGuard` (who is it) and `CsrfGuard` (web only) come in phase 3, and `GroupRoleGuard` (member or owner) in phase 7.
 2. **Pipe:** NestJS 12 has a `StandardSchemaValidationPipe` that takes Zod schemas directly. So one schema in `shared/` checks the input, types both apps and writes the Swagger page. No extra package is needed.
 3. **Service**, which checks again that the row belongs to this person.
 4. **Exception filter:** one format for all errors, never with a stack trace or a database message.
 
 ```json
-{ "error": { "code": "not_found", "message": "This to-do does not exist.", "fields": {}, "requestId": "..." } }
+{ "error": { "code": "not_found", "message": "This address does not exist.", "fields": {}, "requestId": "..." } }
 ```
+
+The code is for the app, the message is for the person, and the number leads to the line in the log.
 
 A private thing of somebody else gives 404 and not 403, so nobody can find out which ids exist.
 
 ## Interfaces
 
-Shown short. Each one has a token for injection, an adapter for the company, an in-memory adapter, and one contract test that runs against both.
+Shown short. The full ones are in [backend/src/ports](../backend/src/ports). Each one has a token for injection, an in-memory adapter and a contract test. The adapter of the company comes with the phase that needs it, and has to pass the same contract test. Today that is Postgres.
 
 ```ts
-interface Database            { repositories; transaction(work); check() }
+interface Database            { kind; repositories; transaction(work); check(); close() }
 interface AuthProvider        { findLogin(email); createLogin(email, password); checkPassword(email, password); setPassword(subject, password) }
 interface FileStorage         { put(key, bytes, type); temporaryLink(key, seconds); remove(keys) }
 interface EmailSender         { send({ to, subject, html, text }) }
@@ -85,6 +93,8 @@ interface Timer               { runAt(time, task) }
 ```
 
 `Timer` is new. Ending a call after 15 minutes and web reminders both need something that happens later, and a serverless API cannot wait. See "Things that happen later".
+
+**In-memory adapters never run on the live site.** There, an interface without its company answers "not set up yet" to every call. Otherwise people could sign up at a login service that forgets everything.
 
 ## Sign-in on the phone and on the web
 
@@ -164,7 +174,8 @@ Supabase checks a pass only when somebody joins, so an open connection would go 
 |---|---|
 | Reminders on the phone | made on the phone itself, so they need no server |
 | Web reminders, end of a call | **Vercel Queues**: a message that is delivered after a delay of up to 7 days. 1 million operations a month are free |
-| Nightly cleanup, calls to `/api/health` | Vercel Schedules, at most every 15 minutes on the free plan |
+| Calls to `/api/health`, four a day | Vercel Cron Jobs in `vercel.json`. Each one may run once a day on the free plan, so there are four |
+| Nightly cleanup | the same, or Vercel Schedules, at most every 15 minutes on the free plan. Decided in phase 3 |
 
 Queues are better than a timer every 15 minutes: a reminder comes at its minute, and nothing runs when there is nothing to do. The nightly job puts the reminders of the next two days into the queue. The message holds only an id. When it arrives, the API looks at the row again, so a reminder that was changed or already sent does nothing.
 

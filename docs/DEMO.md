@@ -21,7 +21,7 @@ One tap on "Try the demo" opens a filled app, on the phone and on the web. No ac
 
 ## Limits
 
-All limits are counted in the database. The page says in one line why something is limited, and when it works again.
+Approved on 30 December 2026. All limits are counted in the database. The page says in one line why something is limited, and when it works again.
 
 | What | One visit | One network (IP) | The whole app |
 |---|---|---|---|
