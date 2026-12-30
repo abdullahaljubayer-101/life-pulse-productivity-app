@@ -20,8 +20,9 @@ adb logcat -d | grep --ignore-case --max-count 5 webrtc
 
 echo "A reminder that the phone makes itself"
 run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
-run --env APP_ID="$app" mobile/tests/reminder.yaml
+run --env APP_ID="$app" --env REMINDER_PICTURE=reminder-1-permission mobile/tests/reminder.yaml
 wait_for_reminder
+adb exec-out screencap -p > results/reminder-2-shown.png
 
 echo "App for phones, the file that people install"
 # This emulator can also run the code for ARM phones.

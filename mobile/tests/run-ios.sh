@@ -14,7 +14,7 @@ set_theme light
 
 echo "A reminder that the phone makes itself"
 run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
-run --env APP_ID="$app" mobile/tests/reminder.yaml
+run --env APP_ID="$app" --env REMINDER_PICTURE=reminder-1-permission mobile/tests/reminder.yaml
 sleep 6
 # The simulator cannot list its notifications, so a picture shows the reminder.
-xcrun simctl io booted screenshot results/reminder.png
+xcrun simctl io booted screenshot results/reminder-2-shown.png
