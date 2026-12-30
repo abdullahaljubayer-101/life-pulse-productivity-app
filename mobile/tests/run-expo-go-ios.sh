@@ -4,18 +4,10 @@ set -euo pipefail
 export EXPO_PUBLIC_API_URL=http://localhost:3001
 bash mobile/tests/prepare-expo.sh ios
 source mobile/tests/ios.sh
+source mobile/tests/expo-go.sh
 
 go=host.exp.Exponent
-
-# Expo keeps running in the background. Without this, the job would wait for it until its time is up.
-trap 'pkill -f "expo start" || true; cat results/expo.txt; save_log' EXIT
-
-# Installs the Expo Go of this SDK and opens the project in it.
-(cd mobile && CI=1 npx expo start --go --localhost --ios > ../results/expo.txt 2>&1) &
-for _ in $(seq 240); do
-  if xcrun simctl get_app_container booted "$go" > /dev/null 2>&1; then break; fi
-  sleep 1
-done
+open_in_expo_go --localhost --ios
 
 run --env APP_ID="$go" mobile/tests/expo-go.yaml
 run --env APP_ID="$go" --env REMINDER_PICTURE=expo-go-5-reminder-permission mobile/tests/reminder.yaml
