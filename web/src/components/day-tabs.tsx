@@ -15,12 +15,12 @@ export function DayTabs({ on = "block" }: { on?: "block" | "quiet" }) {
       : "border-text aria-[current=page]:bg-text aria-[current=page]:text-background";
   return (
     <nav aria-label="Views" className="md:hidden">
-      <ul className="flex flex-wrap gap-2">
+      <ul className="flex flex-wrap gap-1.5">
         {tabs.map(({ to, name }) => (
           <li key={to}>
             <NavLink
               to={to}
-              className={`flex min-h-touch items-center rounded-full border-2 px-3.5 text-sm font-semibold ${look}`}
+              className={`flex min-h-touch items-center rounded-full border-2 px-3 text-sm font-semibold ${look}`}
             >
               {name}
             </NavLink>

@@ -1,7 +1,7 @@
 import { sections } from "@life-pulse/shared";
 import { House, Plus, type LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { ButtonLink } from "../components/button.tsx";
 import { Logo } from "../components/logo.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
@@ -49,11 +49,11 @@ export function AppFrame() {
 function SideMenu() {
   const places = [home, place("todos"), place("calendar"), place("projects"), place("habits"), place("groups"), place("money")];
   return (
-    <div className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex">
-      <NavLink to="/" className="flex min-h-touch items-center gap-3 px-2 text-2xl font-semibold">
+    <header className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex">
+      <Link to="/" className="flex min-h-touch items-center gap-3 px-2 text-2xl font-semibold">
         <Logo height={32} />
         Life Pulse
-      </NavLink>
+      </Link>
       <nav aria-label="Main">
         <ul className="flex flex-col gap-1">
           {places.map(({ to, name, icon: Icon }) => (
@@ -73,7 +73,7 @@ function SideMenu() {
         <Plus aria-hidden size={20} />
         Add new
       </ButtonLink>
-    </div>
+    </header>
   );
 }
 
@@ -86,14 +86,14 @@ function BottomBar() {
     const isHere = to === "/todos" ? insideTodos.includes(pathname) : pathname === to;
     return (
       <li key={to} className="flex-1">
-        <NavLink
+        <Link
           to={to}
           aria-current={isHere ? "page" : undefined}
           className={`flex min-h-14 flex-col items-center justify-center gap-1 text-xs ${isHere ? "font-semibold" : "text-quiet-text"}`}
         >
           <Icon aria-hidden size={22} />
           {name}
-        </NavLink>
+        </Link>
       </li>
     );
   };
