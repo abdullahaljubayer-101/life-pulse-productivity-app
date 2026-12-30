@@ -16,6 +16,12 @@ void SplashScreen.preventAutoHideAsync();
 // The package tells in a yellow box that push messages do not work in Expo Go. The app says so itself, where it matters.
 if (isRunningInExpoGo()) LogBox.ignoreLogs([/expo-notifications/]);
 
+/**
+ * In the installed iPhone app, the pages of the stack decide about the clock, and `StatusBar` changes nothing.
+ * Everywhere else it is the other way round, and in Expo Go on an iPhone this setting of a page even stops the app.
+ */
+const pagesDecideAboutClock = Platform.OS === "ios" && !isRunningInExpoGo();
+
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: isWorthAnotherTry, staleTime: 30_000 } } }));
   const [darkClocks, setDarkClocks] = useState(0);
@@ -35,8 +41,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <DarkClocks value={setDarkClocks}>
         <StatusBar style={clock} />
-        {/* On an iPhone, the pages of this stack decide about the clock, and the line above changes nothing. */}
-        <Stack screenOptions={{ headerShown: false, ...(Platform.OS === "ios" && { statusBarStyle: clock }) }} />
+        <Stack screenOptions={{ headerShown: false, ...(pagesDecideAboutClock && { statusBarStyle: clock }) }} />
       </DarkClocks>
     </QueryClientProvider>
   );

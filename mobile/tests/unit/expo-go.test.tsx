@@ -44,6 +44,11 @@ describe(`in Expo Go on ${Platform.OS}`, () => {
     expect(JSON.stringify(reminders.scheduleNotificationAsync.mock.calls)).not.toContain("channelId");
   });
 
+  it("does not let a page change the clock, because that stops the app on an iPhone", async () => {
+    await openApp("/phone");
+    expect(JSON.stringify(screen.toJSON())).not.toContain("statusBarStyle");
+  });
+
   it("opens, and says in simple words what needs the installed app", async () => {
     await openApp("/phone");
     expect(await screen.findByText("Need the installed app. Expo Go cannot get them.")).toBeTruthy();
