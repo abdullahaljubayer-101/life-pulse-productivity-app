@@ -1,37 +1,34 @@
-# dependencies
+# Packages and build results
 node_modules/
-
-# Expo
-.expo/
 dist/
-web-build/
+*.tsbuildinfo
+.vercel/
 
-# Native
-*.orig.*
+# Expo makes the android and ios folders again for each build
+.expo/
+mobile/android/
+mobile/ios/
+expo-env.d.ts
+
+# Keys and settings stay out of the repo
+.env
+.env.*
+!.env.example
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
-*.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
-.DS_Store
 *.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
 
-# local env files
-.env*.local
-.env
+# Tests
+coverage/
+playwright-report/
+test-results/
 
-# typescript
-*.tsbuildinfo
-
-note.txt
-Temp
+# Logs and system files
+*.log
+.DS_Store
