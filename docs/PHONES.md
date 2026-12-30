@@ -42,6 +42,8 @@ An iPhone opens the app only when the computer and Expo Go are signed in to the 
 
 3. iPhone: open the camera and point it at the QR code in the terminal. Android: open Expo Go and tap **Scan QR code**.
 
+The first start takes a while. If the phone gives up before, wait until the terminal says "Bundled", and reload the app.
+
 If the phone cannot find the computer, the Wi-Fi blocks it. Then use `npm start --workspace mobile -- --tunnel`.
 
 The app asks the live site. To use an API on the computer instead, start `npm run dev` in another terminal and give the address of the computer in the Wi-Fi:

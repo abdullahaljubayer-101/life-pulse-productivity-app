@@ -10,6 +10,15 @@ trap save_log EXIT
 
 run() { maestro test --test-output-dir results "$@"; }
 
+# The simulator cannot list its notifications, so pictures show the reminder. It stays for a few seconds, and nobody knows
+# exactly when it comes on a busy machine.
+picture_the_reminder() {
+  for number in 1 2 3 4; do
+    xcrun simctl io booted screenshot "results/$1-$number.png"
+    sleep 2
+  done
+}
+
 set_theme() { xcrun simctl ui booted appearance "$1"; }
 
 xcrun simctl boot "iPhone 17"

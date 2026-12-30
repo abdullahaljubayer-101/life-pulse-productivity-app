@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Opens the app in Expo Go on the emulator that is open now, like on a real phone.
 set -euo pipefail
+export EXPO_PUBLIC_API_URL=http://10.0.2.2:3001
+bash mobile/tests/prepare-expo.sh android
 source mobile/tests/android.sh
 
 go=host.exp.exponent
@@ -9,7 +11,7 @@ go=host.exp.exponent
 trap 'pkill -f "expo start" || true; cat results/expo.txt; save_log' EXIT
 
 # Installs the Expo Go of this SDK and opens the project in it.
-(cd mobile && CI=1 EXPO_PUBLIC_API_URL=http://10.0.2.2:3001 npx expo start --go --android > ../results/expo.txt 2>&1) &
+(cd mobile && CI=1 npx expo start --go --android > ../results/expo.txt 2>&1) &
 for _ in $(seq 180); do
   if adb shell pm list packages | grep --quiet "$go"; then break; fi
   sleep 1
