@@ -11,7 +11,7 @@ export function TextField({ label, hint, error, className = "", ...props }: Text
   const id = useId();
   const about = error ?? hint;
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className="font-medium">
         {label}
       </label>
@@ -20,7 +20,7 @@ export function TextField({ label, hint, error, className = "", ...props }: Text
         id={id}
         aria-invalid={error !== undefined}
         aria-describedby={about ? `${id}-about` : undefined}
-        className="min-h-12 rounded-full border-2 border-quiet-text bg-background px-5 placeholder:text-quiet-text aria-invalid:border-error"
+        className="min-h-12 w-full rounded-full border-2 border-quiet-text bg-background px-5 placeholder:text-quiet-text aria-invalid:border-error"
       />
       {about && (
         <p id={`${id}-about`} className={`px-5 text-sm ${error ? "text-error" : "text-quiet-text"}`}>

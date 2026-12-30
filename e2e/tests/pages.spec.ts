@@ -14,7 +14,7 @@ for (const theme of themes) {
 
       for (const width of widths) {
         await page.setViewportSize({ width, height: heightFor(width) });
-        expect(await sidewaysScroll(page), `sideways scrolling at ${width} px`).toBe(0);
+        expect(await tooWide(page), `sideways scrolling at ${width} px`).toEqual([]);
         expect(await smallTargets(page), `too small to tap at ${width} px`).toEqual([]);
         const { violations } = await new AxeBuilder({ page }).analyze();
         expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`), `at ${width} px`).toEqual([]);
@@ -27,7 +27,7 @@ for (const theme of themes) {
       // Somebody with weak eyes can make the text twice as big.
       await page.setViewportSize({ width: 375, height: heightFor(375) });
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-      expect(await sidewaysScroll(page), "sideways scrolling with big text").toBe(0);
+      expect(await tooWide(page), "sideways scrolling with big text").toEqual([]);
 
       expect(problems).toEqual([]);
     });
@@ -44,8 +44,14 @@ function collectProblems(page: Page): string[] {
   return problems;
 }
 
-const sidewaysScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** What makes the page scroll sideways. */
+const tooWide = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    if (scrollWidth <= clientWidth) return [];
+    const guilty = [...document.body.querySelectorAll("*")].filter((el) => el.getBoundingClientRect().right > clientWidth);
+    return [`${scrollWidth - clientWidth} px too wide`, ...guilty.map((element) => element.outerHTML.slice(0, 120))];
+  });
 
 /** Buttons and links under 44 px. A link inside a sentence is as high as its line, which is fine. */
 const smallTargets = (page: Page) =>

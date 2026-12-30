@@ -27,7 +27,7 @@ export function DesignPage() {
       </PageHeader>
 
       <Part title="Blocks">
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+        <div className="grid grid-pair gap-2.5 lg:grid-cols-3">
           {Object.values(sections).map(({ name, color }) => (
             <Block key={name} color={color} className="flex min-h-28 flex-col justify-between">
               <span className="font-medium">{name}</span>
@@ -63,7 +63,7 @@ export function DesignPage() {
 
       <Part title="To-do">
         <RoundCheck label="Buy groceries" detail="4:00 pm, Home" checked={isDone} onChange={setIsDone} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Tag color="habits">High</Tag>
           <Tag color="quietSurface">Low</Tag>
         </div>

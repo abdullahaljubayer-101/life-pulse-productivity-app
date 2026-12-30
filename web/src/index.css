@@ -31,6 +31,11 @@
   --font-sans: "Outfit", system-ui, sans-serif;
 }
 
+/* Two blocks next to each other. With very big letters they no longer fit, and then each one gets its own line. */
+@utility grid-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr));
+}
+
 body {
   background: var(--background);
   color: var(--text);

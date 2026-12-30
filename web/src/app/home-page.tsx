@@ -6,11 +6,11 @@ import { ServerBlock } from "../features/server/server-block.tsx";
 import { usePageTitle } from "./use-page-title.ts";
 
 const tiles: { key: SectionKey; place: string }[] = [
-  { key: "todos", place: "col-span-2 min-h-44" },
+  { key: "todos", place: "col-span-full min-h-44 lg:col-span-2" },
   { key: "habits", place: "min-h-36" },
   { key: "money", place: "min-h-36" },
-  { key: "groups", place: "col-span-2 min-h-24 lg:col-span-1 lg:min-h-36" },
-  { key: "projects", place: "col-span-2 min-h-24 lg:col-span-1 lg:min-h-36" },
+  { key: "groups", place: "col-span-full min-h-24 lg:col-span-1 lg:min-h-36" },
+  { key: "projects", place: "col-span-full min-h-24 lg:col-span-1 lg:min-h-36" },
 ];
 
 export function HomePage() {
@@ -24,7 +24,7 @@ export function HomePage() {
         <p className="text-quiet-text">{longDate(now)}</p>
       </header>
       <ServerBlock />
-      <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <ul className="grid grid-pair gap-2.5 lg:grid-cols-4">
         {tiles.map(({ key, place }) => {
           const Icon = sectionIcons[key];
           return (
