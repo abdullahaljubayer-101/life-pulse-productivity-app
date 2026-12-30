@@ -9,4 +9,4 @@ appId: com.abdullahaljubayer.lifepulse
 - extendedWaitUntil:
     visible: "Hello from the Life Pulse API|The API did not answer. Please try again."
     timeout: 30000
-- takeScreenshot: screenshots/phone-file
+- takeScreenshot: phone-file

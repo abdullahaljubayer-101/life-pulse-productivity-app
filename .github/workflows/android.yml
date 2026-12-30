@@ -38,6 +38,9 @@ jobs:
           - target: emulator
             processors: x86_64
             api: http://10.0.2.2:3001
+    env:
+      # Empty for phones, so the app uses the address of the live site.
+      EXPO_PUBLIC_API_URL: ${{ matrix.api }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,9 +65,6 @@ jobs:
 
       - name: Build the app
         working-directory: mobile/android
-        env:
-          # Empty for phones, so the app uses the address of the live site.
-          EXPO_PUBLIC_API_URL: ${{ matrix.api }}
         run: |
           start=$SECONDS
           ./gradlew assembleRelease --no-daemon \
@@ -101,6 +101,7 @@ jobs:
       MAESTRO_VERSION: 2.13.0
       MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
       MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_DISABLE_UPDATE_CHECK: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,9 +153,9 @@ jobs:
           script: bash mobile/tests/run.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        # The pictures help most when something went wrong.
+        # Pictures and the log of the phone. They help most when something went wrong.
         if: ${{ !cancelled() }}
         with:
-          name: emulator-screenshots
-          path: screenshots
+          name: emulator-results
+          path: results
           retention-days: 30

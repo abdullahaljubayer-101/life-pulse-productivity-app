@@ -3,29 +3,29 @@
 set -euo pipefail
 
 app=com.abdullahaljubayer.lifepulse
-mkdir -p screenshots
+mkdir -p results
+# Also when a test fails, because then the log is needed most.
+trap 'adb logcat -d > results/phone-log.txt' EXIT
 
-echo "::group::App for the emulator, with the API on this machine"
+run() { maestro test --test-output-dir results "$@"; }
+
+echo "App for the emulator, with the API on this machine"
 adb install apks/life-pulse-test-emulator.apk
 adb logcat --clear
-maestro test --env THEME=light mobile/tests/welcome.yaml
-adb logcat -d > screenshots/log.txt
-
+run --env THEME=light mobile/tests/welcome.yaml
 adb shell cmd uimode night yes
-maestro test --env THEME=dark mobile/tests/welcome.yaml
+run --env THEME=dark mobile/tests/welcome.yaml
 adb shell cmd uimode night no
-echo "::endgroup::"
 
-echo "::group::Native packages"
+echo "Native packages"
 # The app makes this channel through Expo Notifications when it starts.
-adb shell dumpsys notification | grep "mId='reminders'"
-# LiveKit writes this line when its native part is loaded.
-grep -i -m 5 webrtc screenshots/log.txt
-echo "::endgroup::"
+adb shell dumpsys notification | grep --max-count 1 "mId='reminders'"
+# LiveKit writes to the log when its native part starts.
+adb logcat -d | grep --ignore-case --max-count 5 webrtc
 
-echo "::group::App for phones, the file that people install"
+echo "App for phones, the file that people install"
+# This emulator can also run the code for ARM phones.
 adb shell getprop ro.product.cpu.abilist
 adb uninstall "$app"
 adb install apks/life-pulse-test-phones.apk
-maestro test mobile/tests/phone-file.yaml
-echo "::endgroup::"
+run mobile/tests/phone-file.yaml
