@@ -1,0 +1,15 @@
+# Opens the app and asks the API for a greeting.
+appId: com.abdullahaljubayer.lifepulse
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Life Pulse"
+    timeout: 30000
+- assertVisible: "Life Pulse logo"
+- takeScreenshot: screenshots/welcome-${THEME}
+- tapOn: "Say hello to the API"
+- extendedWaitUntil:
+    visible: "Hello from the Life Pulse API"
+    timeout: 20000
+- takeScreenshot: screenshots/answer-${THEME}

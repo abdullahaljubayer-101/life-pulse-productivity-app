@@ -23,4 +23,13 @@ export default defineConfig(
     extends: [reactHooks.configs.flat["recommended-latest"], reactRefresh.configs.vite],
     languageOptions: { globals: globals.browser },
   },
+  {
+    files: ["mobile/src/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat["recommended-latest"]],
+  },
+  {
+    // Babel, Metro and Tailwind load their settings the old way.
+    files: ["mobile/*.config.js"],
+    languageOptions: { sourceType: "commonjs", globals: globals.node },
+  },
 );

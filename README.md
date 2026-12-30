@@ -21,11 +21,14 @@ The web app opens at `http://localhost:5173`, and the reference of the API at `h
 | `npm run lint`, `npm run typecheck` | Checks the code |
 | `npm run build` | Builds the API and the web app |
 
+GitHub Actions builds the Android app, because it needs the Android tools. Each run of the workflow "Android" has the APK and pictures of the app as downloads.
+
 ## 📁 Folders
 
 ```text
 backend/     the API (NestJS)
 web/         the web app (React, Vite)
+mobile/      the phone app (Expo)
 shared/      colours, sizes and data shapes that all parts use
 legacy/app   the first phone app (Expo, JavaScript)
 legacy/api   its API (Express, MySQL), with the history of the old repo life-pulse-api

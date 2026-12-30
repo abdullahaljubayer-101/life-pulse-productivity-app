@@ -1,0 +1,12 @@
+# Opens the exact file that people install. It asks the live site, so both answers are fine here.
+appId: com.abdullahaljubayer.lifepulse
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Life Pulse"
+    timeout: 60000
+- tapOn: "Say hello to the API"
+- extendedWaitUntil:
+    visible: "Hello from the Life Pulse API|The API did not answer. Please try again."
+    timeout: 30000
+- takeScreenshot: screenshots/phone-file
