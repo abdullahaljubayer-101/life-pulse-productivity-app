@@ -26,7 +26,6 @@
 
 - Every change of the phone tests builds both APKs again, so a run takes 16 minutes. Phase 2 can keep the APKs when only the tests change.
 - The "Run workflow" button for Android shows up on GitHub only when the file is on `main`.
-- The old code in `legacy/` stays until phase 2.
 - The Taka sign is not in the font Outfit. Phase 2 adds a second font for it.
 
 ## Next

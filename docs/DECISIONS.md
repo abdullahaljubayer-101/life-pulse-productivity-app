@@ -6,7 +6,7 @@ What I decided and why, by topic.
 
 | Decision | Why |
 |---|---|
-| The old API came in with one merge commit, into `legacy/api`. The old app moved to `legacy/app` | No old commit is lost, and the root is free for the new parts. `legacy/` goes away when the new parts replace it |
+| The old API came in with one merge commit, and the old code was removed in a normal commit after that | The new code has nothing to do with the old one, and no old commit is lost |
 | npm workspaces with exact versions. The web app uses the React version of Expo (19.3.0) | Two versions of React in one repo cause errors that are hard to find |
 | TypeScript 6.0 and not 7.1 | The lint tools support only versions below 6.1 today, and Expo SDK 58 uses 6.0 too |
 | `shared/` has no build step. Vite, Metro and Node.js 24 read its TypeScript directly | Fewer steps, and nobody works with an old build by mistake |

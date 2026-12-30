@@ -2,7 +2,7 @@
 
 To-dos, projects, habits, money and group plans in one app, on the phone and on the web.
 
-> 🚧 I am rebuilding Life Pulse from the ground up on this branch. The first version, a university project from 2024, is in `legacy/` until the new one replaces it.
+> 🚧 I am rebuilding Life Pulse from the ground up on this branch. The first version was a university project from 2024. Its code is gone, but every commit of it is still in the history.
 
 ## 🚀 Run it on your computer
 
@@ -31,8 +31,6 @@ web/         the web app (React, Vite)
 mobile/      the phone app (Expo)
 shared/      colours, sizes and data shapes that all parts use
 docs/        the plan, and why I build it this way
-legacy/app   the first phone app (Expo, JavaScript)
-legacy/api   its API (Express, MySQL), with the history of the old repo life-pulse-api
 ```
 
 Start with [the plan](docs/PLAN.md).

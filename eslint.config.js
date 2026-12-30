@@ -6,7 +6,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["legacy", "**/dist", "**/.expo", "mobile/android", "mobile/ios"]),
+  globalIgnores(["**/dist", "**/.expo", "mobile/android", "mobile/ios"]),
   js.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
