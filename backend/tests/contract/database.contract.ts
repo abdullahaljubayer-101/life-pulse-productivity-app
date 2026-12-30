@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Database } from "../../src/ports/database.ts";
+
+const noon = new Date("2027-01-10T12:00:00.000Z");
+const later = new Date("2027-01-10T12:01:00.000Z");
+const muchLater = new Date("2027-01-10T13:00:00.000Z");
+const window = { bucket: "a", windowStart: noon, expiresAt: later };
+
+/** What every database adapter must do. `open` gives an empty database, ready to use. */
+export function describeDatabase(name: string, open: () => Promise<Database>) {
+  describe(`${name} keeps the database contract`, () => {
+    let database: Database;
+    beforeEach(async () => {
+      database = await open();
+    });
+    afterEach(() => database.close());
+
+    it("answers the health check", async () => {
+      await expect(database.check()).resolves.toBeUndefined();
+    });
+
+    describe("transactions", () => {
+      it("save everything and return the result", async () => {
+        const hits = await database.transaction(async ({ rateLimits }) => {
+          await rateLimits.hit(window);
+          return rateLimits.hit(window);
+        });
+        expect(hits).toBe(2);
+        expect(await database.repositories.rateLimits.hit(window)).toBe(3);
+      });
+
+      it("save nothing when a step fails, and pass the error on", async () => {
+        const failing = database.transaction(async ({ rateLimits }) => {
+          await rateLimits.hit(window);
+          throw new Error("stop here");
+        });
+        await expect(failing).rejects.toThrow("stop here");
+        expect(await database.repositories.rateLimits.hit(window)).toBe(1);
+      });
+    });
+
+    describe("rate limits", () => {
+      it("count each window on its own", async () => {
+        const { rateLimits } = database.repositories;
+        expect(await rateLimits.hit(window)).toBe(1);
+        expect(await rateLimits.hit(window)).toBe(2);
+        expect(await rateLimits.hit({ ...window, bucket: "b" })).toBe(1);
+        expect(await rateLimits.hit({ ...window, windowStart: later })).toBe(1);
+      });
+
+      it("count hits that arrive together", async () => {
+        const { rateLimits } = database.repositories;
+        const hits = await Promise.all(Array.from({ length: 20 }, () => rateLimits.hit(window)));
+        expect(hits.sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
+      });
+
+      it("forget only what has ended", async () => {
+        const { rateLimits } = database.repositories;
+        await rateLimits.hit(window);
+        await rateLimits.hit({ ...window, bucket: "b", expiresAt: muchLater });
+        expect(await rateLimits.deleteExpired(later)).toBe(1);
+        expect(await rateLimits.hit(window)).toBe(1);
+        expect(await rateLimits.hit({ ...window, bucket: "b" })).toBe(2);
+      });
+    });
+  });
+}

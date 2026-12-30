@@ -11,8 +11,8 @@ export class HealthController {
   @Get()
   // An old answer from a cache would hide that the API is down.
   @Header("Cache-Control", "no-store")
-  @ApiOkResponse({ description: "The API is running", standardSchema: healthSchema })
-  check(): Health {
+  @ApiOkResponse({ description: "The API and its database are running", standardSchema: healthSchema })
+  check(): Promise<Health> {
     return this.health.check();
   }
 }
