@@ -10,6 +10,12 @@ const channelId = "reminders";
  */
 const hasOwnChannel = () => Platform.OS === "android" && !isRunningInExpoGo();
 
+// Without this, a phone shows no reminder while the app is open.
+Notifications.setNotificationHandler({
+  handleNotification: () =>
+    Promise.resolve({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
 /** Android shows a notification only in a channel, and the person can switch each channel off in the phone settings. */
 export async function prepareReminders(): Promise<void> {
   if (!hasOwnChannel()) return;
