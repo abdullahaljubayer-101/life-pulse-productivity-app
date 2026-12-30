@@ -2,7 +2,7 @@
 // Two builds with the same key would be the same app, so GitHub Actions can take the finished one from before.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -29,7 +29,8 @@ export function buildKey(root, platform, more = []) {
   return hash.digest("hex").slice(0, 12);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+// Node resolves links in `import.meta.url` but not in `argv`, and the folder for temporary files on a Mac is a link.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [platform, ...more] = process.argv.slice(2);
   if (platform !== "android" && platform !== "ios") throw new Error('The platform has to be "android" or "ios".');
   console.log(buildKey(join(import.meta.dirname, "../.."), platform, more));
