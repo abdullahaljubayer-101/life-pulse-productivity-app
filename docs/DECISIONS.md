@@ -59,4 +59,7 @@ What I decided and why, by topic.
 |---|---|
 | The channel of a group gets a new name when somebody leaves | Supabase checks a pass only when somebody joins. A new name shuts the person out at once and not after some minutes |
 | The pass has the public role `anon` and a list of channels | The Supabase project is shared with my other apps. A copied pass is worth no more than the public key |
-| Members cannot send on the message channel. Only the API can | Nobody can fake a message |
+| Members can only listen on the channel. Only the API sends, also "is typing" | Nobody can fake a message, and nobody can use up the free messages without being counted |
+| The API counts live deliveries (messages x people), not only messages | Supabase counts this way. A limit for messages alone would fail in a group of 30 |
+| At the limit, the chat gets slower and does not stop | A message is always saved. Only the live part has a free limit |
+| A guest of the demo has a second cookie | The guest and Nadia can be signed in in two tabs of one browser, and no token is ever in the reach of JavaScript |

@@ -30,7 +30,7 @@ All tables are in the Postgres schema `life_pulse` and belong to the role `life_
 | `budgets` | owner_id, month, amount, currency |
 | **Groups** | |
 | `groups` | id, name, owner_id, visit_id, channel_key, last_message_number |
-| `group_members` | group_id, user_id, role (`owner`, `member`), joined_at, last_read_number, is_muted |
+| `group_members` | group_id, user_id, role (`owner`, `member`), joined_at, last_read_number, last_seen_at, is_muted |
 | `group_invites` | id, group_id, code, created_by, expires_at, uses_left |
 | `messages` | id, group_id, number, author_id, kind (`text`, `photo`, `todo`, `notice`), text, file_id, todo_id, reply_to_id, created_at, edited_at, deleted_at |
 | `reactions` | message_id, user_id, emoji |
@@ -60,4 +60,4 @@ A deleted account takes everything with it. In groups with other people, its mes
 
 ## How much fits
 
-The free database has 500 MB for all my apps together. Life Pulse may use about 150 MB: 100 demo visits with 200 KB each are 20 MB, and the rest is for real accounts.
+The free database has 500 MB for all my apps together. Life Pulse may use about 150 MB: 300 demo visits with 200 KB each are 60 MB, and the other 90 MB are for real accounts.

@@ -25,6 +25,8 @@ The live reference is made from the code, at `/api/docs`. This page is the plan 
 | Leave the group | no | | | yes | after giving it to somebody else |
 | Buy Pro (test mode) | no | yes | yes | | |
 
+A guest of a demo visit has the rights of a group member in that one group, and nothing else.
+
 There are no admin pages. Nobody, not even I, can read the to-dos, money or messages of people in the app.
 
 ## Routes
@@ -44,7 +46,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Overview | `GET /home`, `GET /calendar`, `GET /search` |
 | Sync | `POST /sync` |
 | Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/join`, `POST /groups/:id/leave`, `POST, DELETE /groups/:id/invites`, `PATCH, DELETE /groups/:id/members/:userId` |
-| Chat | `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel` |
+| Chat | `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen` |
 | Photos | `POST /files`, `GET /files/:id/link` |
 | Calls | `POST /groups/:id/calls`, `POST /calls/:id/join`, `POST /calls/:id/leave`, `POST /webhooks/livekit` |
 | Notifications | `GET /notifications`, `PUT /notifications/read`, `GET, PATCH /notifications/choices`, `POST, DELETE /push-targets` |

@@ -101,6 +101,22 @@ Supabase Auth only proves who somebody is. My API makes its own session, as in m
 - "Sign out of all devices" deletes the rows, and works at once.
 - A cookie is never accepted from the phone, and a bearer token never from a browser. So a stolen token of one kind does not open the other door.
 
+**Two people in one browser**
+
+A visitor can open the invite link of the demo in a second tab and chat with the first one. All tabs share their cookies, so with one cookie the guest would throw Nadia out. That is why there are two:
+
+| Cookie | Who | Pages |
+|---|---|---|
+| `__Host-session` | the main person: a real account or Nadia of the demo | all pages, except the ones below |
+| `__Host-guest` | the guest of a demo visit | only pages under `/guest/` |
+
+1. `/join/<code>` shows the name of the group. If the group belongs to a demo visit, "Join" makes a guest, sets the guest cookie and opens `/guest/groups/<id>`. The main cookie is not touched. A real group is joined by the main person as usual.
+2. Pages under `/guest/` send the header `X-Session: guest` with each request. It only says which of the two cookies `SessionGuard` has to read. It holds no secret and gives no right: without the cookie, the answer is 401.
+3. Both cookies are `HttpOnly`, and both have the same checks against other sites.
+4. Signing out in one tab ends only that session.
+
+A browser has room for one guest. The same link opens the same guest again, and a link of another visit takes its place. A third person needs a private window or another device.
+
 **Sign-up**
 
 1. Email and name. The answer is always "We sent you a code", also when the address is known. Nothing is created yet.
@@ -118,7 +134,11 @@ A message always goes to the API first. It checks, saves and only then broadcast
 3. The app joins the private channel. Supabase asks the row-level security policies on `realtime.messages`. They only compare the name of the channel with the list in the pass, and only for names that start with `life-pulse:`. So they need no table and cannot touch another app.
 4. The app asks for a new pass before the old one ends. The API checks the membership again.
 
-Members may only listen on this channel, plus "I am online". "Is typing" has a second channel, `life-pulse-typing:<group>:<key>`, where members may also send. So nobody can fake a message, not even a member.
+Members may only listen on this channel. Everything that is sent goes through the API, "is typing" too. So nobody can fake a message, not even a member, and every sent message is counted.
+
+**Who is online:** while a chat is on the screen, the app tells the API once a minute, and the answer says who else was there in the last two minutes. This needs no live message.
+
+**When the free messages of the day are used up**, the chat goes on more slowly. Messages are saved as always, and the open chat asks for new ones every 15 seconds. The limits are in [DEMO.md](DEMO.md).
 
 **When somebody leaves or is removed**
 

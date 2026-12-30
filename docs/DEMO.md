@@ -16,7 +16,7 @@ One tap on "Try the demo" opens a filled app, on the phone and on the web. No ac
 
 - Sample members answer with ready-made messages after a few seconds. The page says: "Demo chat: sample members send ready-made replies".
 - The browser asks for the next answer, so no server has to wait. The API decides what is said.
-- **With a friend, for real:** each demo group has an invite link. Whoever opens it becomes a guest of this visit and can chat and call. The guest sees only this group, and the link stops with the visit.
+- **With a friend, for real:** each demo group has an invite link. Whoever opens it becomes a guest of this visit and can chat and call. The guest sees only this group, and the link stops with the visit. It also works in a second tab of the same browser, because a guest has an own cookie. Nadia stays signed in in the first tab. [ARCHITECTURE.md](ARCHITECTURE.md) shows how.
 - In a call with sample members, their tiles show that they are samples. A second tab or a friend makes it a real call.
 
 ## Limits
@@ -25,24 +25,33 @@ All limits are counted in the database. The page says in one line why something 
 
 | What | One visit | One network (IP) | The whole app |
 |---|---|---|---|
-| New visits | | 30 a day | 100 open at once, 300 a day |
+| New visits | | 30 a day | 300 open at once |
 | Messages | 200 | 600 a day | 5,000 a day |
+| Live deliveries, see below | 2,000 | 6,000 a day | 40,000 a day |
 | Photos | 10, up to 3 MB each | 30 a day | 300 MB together, for the demo and real accounts |
 | Calls | 45 participant minutes | 120 a day | 150 a day, 4,600 a month |
 | Test payments | 5 | 20 a day | 200 a day |
 | Guests with a link | 5 | | |
 
-A real account has: 500 messages, 30 photos and 90 participant minutes a day.
+A real account has: 500 messages, 4,000 live deliveries, 30 photos and 90 participant minutes a day.
 
-Supabase counts each message once for sending and once for each person who gets it. 5,000 messages a day in groups of 10 are 1.65 million a month, and 2 million are free. "Is typing" is sent at most every 3 seconds, and the live connection is open only while a chat is on the screen.
+**Visits.** A visit is open for 24 hours, so 300 open at once also means about 300 new ones a day. Whoever leaves the demo frees the place at once.
+
+**Live deliveries.** Supabase counts each message once for sending and once for each person who gets it. A message in a group of 5 is 6 deliveries, and in a group of 30 it is 31. So the API counts deliveries and not only messages, and this holds for groups of every size:
+
+- It adds 1 plus the number of real people in the group for everything that it sends live: messages, changes, reactions, read marks and "is typing". Sample members have no connection and do not count.
+- 40,000 a day are at most 1.24 million a month. 2 million are free, and the rest is for my other apps and for people who have the same chat open on two devices.
+- "Is typing" is sent at most every 3 seconds, and stops first, at 80 percent of a limit.
+- At the limit, nothing is lost. The chat asks for new messages every 15 seconds, and the page says: "The free live messages are used up. New messages now come every 15 seconds."
 
 One full call (6 people, 15 minutes) uses 90 participant minutes, so the app allows about one full call a day, or 10 calls with one other person for 7 minutes.
 
-At the limit for visits the page says: "The demo is full right now. Please try again in an hour, or make an account."
+At the limit for visits the page says: "The demo is full right now. The next place is free at 18:40 at the latest. You can also make an account." The time is the end of the oldest open visit. If somebody else takes that place first, the page shows the next time.
 
 ## Cleanup
 
 - A visit ends 24 hours after its start. From then on it cannot be opened, also when the cleanup did not run.
+- Each new visit first deletes up to 5 ended ones. So ended visits do not pile up during a busy day.
 - Once a night a schedule deletes ended visits with their photos. `task_runs` has one row for each day, so a second run does nothing, and a missed one is made up the next night.
 - A test lets real people and visitors use every feature, runs the cleanup twice, and compares every row: nothing of old visits is left, and nothing of real people has changed.
 
