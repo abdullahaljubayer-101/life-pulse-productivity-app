@@ -13,8 +13,9 @@ run() { maestro test --test-output-dir results "$@"; }
 # The simulator cannot list its notifications, but the part of iOS that shows them writes to the log. Takes the id of the app.
 wait_for_reminder() {
   for _ in $(seq 6); do
-    if xcrun simctl spawn booted log show --last 3m --style compact --predicate "process == \"SpringBoard\" AND category CONTAINS \"otification\" AND eventMessage CONTAINS \"$1\"" \
-      | tee results/reminder-log.txt | grep --ignore-case --max-count 5 "deliver"; then return; fi
+    xcrun simctl spawn booted log show --last 3m --style compact \
+      --predicate "process == \"SpringBoard\" AND category CONTAINS \"otification\" AND eventMessage CONTAINS \"$1\"" > results/reminder-log.txt
+    if grep --ignore-case --max-count 5 "deliver" results/reminder-log.txt; then return; fi
     sleep 5
   done
   echo "The reminder did not come"
