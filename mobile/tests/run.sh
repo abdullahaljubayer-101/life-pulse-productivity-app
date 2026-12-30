@@ -14,6 +14,9 @@ trap save_log EXIT
 
 run() { maestro test --test-output-dir results "$@"; }
 
+# On a busy machine, Android's own apps can be slow and show "isn't responding" on top of the app.
+adb shell settings put global hide_error_dialogs 1
+
 echo "App for the emulator, with the API on this machine"
 adb install apks/life-pulse-test-emulator.apk
 adb logcat --clear
