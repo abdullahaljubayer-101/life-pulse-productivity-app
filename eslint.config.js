@@ -19,6 +19,22 @@ export default defineConfig(
     },
   },
   {
+    // Only the infrastructure module may know which company is behind an interface.
+    files: ["backend/src/**/*.ts"],
+    ignores: ["backend/src/infrastructure/**", "backend/src/adapters/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: ["**/adapters/**"], message: "Ask for the interface in ports/ instead, NestJS injects the adapter." }] },
+      ],
+    },
+  },
+  {
+    // This code runs in the API, in browsers and on phones, so it may only use what works in all of them.
+    files: ["shared/src/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [{ regex: "^(?!zod$|\\.)", message: "shared/ only uses Zod." }] }] },
+  },
+  {
     files: ["web/src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat["recommended-latest"], reactRefresh.configs.vite],
     languageOptions: { globals: globals.browser },
