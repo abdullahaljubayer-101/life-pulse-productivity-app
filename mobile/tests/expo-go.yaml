@@ -3,9 +3,19 @@
 appId: ${APP_ID}
 ---
 # The first bundle takes a while on a machine of GitHub. Expo Go shows its own menu once, on top of the app.
+# On a busy machine the first try to load can fail, and then Expo Go offers a second one.
 - extendedWaitUntil:
-    visible: "Look around|Continue"
+    visible: "Look around|Continue|Try again"
     timeout: 300000
+- runFlow:
+    when:
+      visible: "Try again"
+    commands:
+      - takeScreenshot: expo-go-second-try
+      - tapOn: "Try again"
+      - extendedWaitUntil:
+          visible: "Look around|Continue"
+          timeout: 300000
 - runFlow:
     when:
       visible: "Continue"
