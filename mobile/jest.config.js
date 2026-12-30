@@ -3,7 +3,7 @@ const shared = {
   testMatch: ["<rootDir>/tests/unit/**/*.test.ts?(x)"],
   // These packages are published as code that Node cannot read before Babel has changed it.
   transformIgnorePatterns: [
-    "node_modules/(?!(\\.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/|@expo-google-fonts|expo-router|standard-navigation|nativewind|react-native-css-interop|@life-pulse))",
+    "node_modules/(?!(\\.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/|expo-router|standard-navigation|nativewind|react-native-css-interop|@life-pulse))",
   ],
   setupFiles: ["<rootDir>/tests/unit/fake-phone.js"],
   moduleNameMapper: { "\\.css$": "<rootDir>/tests/unit/empty.js" },

@@ -1,8 +1,8 @@
 import { useFonts } from "expo-font";
-import regular from "@expo-google-fonts/outfit/400Regular/Outfit_400Regular.ttf";
-import medium from "@expo-google-fonts/outfit/500Medium/Outfit_500Medium.ttf";
-import semiBold from "@expo-google-fonts/outfit/600SemiBold/Outfit_600SemiBold.ttf";
-import bold from "@expo-google-fonts/outfit/700Bold/Outfit_700Bold.ttf";
+import bold from "@life-pulse/shared/fonts/Outfit-Bold.ttf";
+import medium from "@life-pulse/shared/fonts/Outfit-Medium.ttf";
+import regular from "@life-pulse/shared/fonts/Outfit-Regular.ttf";
+import semiBold from "@life-pulse/shared/fonts/Outfit-SemiBold.ttf";
 
 /**
  * The files are part of the app. They are loaded here and not by a config plugin, because Expo Go ignores plugins and

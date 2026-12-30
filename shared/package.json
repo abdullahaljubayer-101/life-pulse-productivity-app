@@ -8,7 +8,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./tailwind": "./src/tailwind.ts"
+    "./tailwind": "./src/tailwind.ts",
+    "./fonts/*": "./fonts/*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "15.0.2",
-    "@expo-google-fonts/outfit": "0.4.3",
     "@life-pulse/shared": "0.0.0",
     "@livekit/react-native": "3.2.0",
     "@livekit/react-native-expo-plugin": "1.2.0",

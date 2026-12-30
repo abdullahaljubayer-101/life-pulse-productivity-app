@@ -1,9 +1,31 @@
 @import "tailwindcss";
-@import "@fontsource/outfit/400.css";
-@import "@fontsource/outfit/500.css";
-@import "@fontsource/outfit/600.css";
-@import "@fontsource/outfit/700.css";
 @plugin "@life-pulse/shared/tailwind";
+
+/* Outfit with a Taka sign, see shared/fonts/build.py. The files are part of the app, nothing is loaded from Google. */
+@font-face {
+  font-family: "Outfit";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../shared/fonts/Outfit-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../shared/fonts/Outfit-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../shared/fonts/Outfit-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../shared/fonts/Outfit-Bold.woff2") format("woff2");
+}
 
 @theme {
   --font-sans: "Outfit", system-ui, sans-serif;
