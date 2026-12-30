@@ -5,7 +5,12 @@ set -euo pipefail
 app=com.abdullahaljubayer.lifepulse
 mkdir -p results
 # Also when a test fails, because then the log is needed most.
-trap 'adb logcat -d > results/phone-log.txt' EXIT
+save_log() {
+  adb logcat -d > results/phone-log.txt
+  echo "Crashes on the phone, if there were any:"
+  adb logcat -d -b crash | grep --max-count 60 . || true
+}
+trap save_log EXIT
 
 run() { maestro test --test-output-dir results "$@"; }
 

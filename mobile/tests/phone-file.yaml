@@ -3,8 +3,8 @@ appId: com.abdullahaljubayer.lifepulse
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Life Pulse"
-    timeout: 60000
+    visible: "Say hello to the API"
+    timeout: 120000
 - tapOn: "Say hello to the API"
 - extendedWaitUntil:
     visible: "Hello from the Life Pulse API|The API did not answer. Please try again."

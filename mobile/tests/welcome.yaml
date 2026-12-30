@@ -3,9 +3,11 @@ appId: com.abdullahaljubayer.lifepulse
 ---
 - launchApp:
     clearState: true
+# The name alone is not enough, because the icon on the home screen of the phone has it too.
 - extendedWaitUntil:
-    visible: "Life Pulse"
-    timeout: 30000
+    visible: "Say hello to the API"
+    timeout: 60000
+- assertVisible: "Life Pulse"
 - assertVisible: "Life Pulse logo"
 - takeScreenshot: welcome-${THEME}
 - tapOn: "Say hello to the API"
