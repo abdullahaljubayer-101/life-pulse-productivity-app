@@ -46,7 +46,18 @@ export const limits = {
   /** So new accounts cannot use up the codes for people who have forgotten their password. */
   signUpCodesOfEverybody: { name: "codes:sign-ups", max: 90, seconds: day, reason: noMoreEmails },
   emailsOfEverybody: { name: "emails:everybody", max: 150, seconds: day, reason: noMoreEmails },
+
+  /** Everything small that a person changes. */
+  changes: { name: "changes:person", max: 120, seconds: minutes(1) },
+  exports: { name: "exports:person", max: 10, seconds: hours(1), reason: "You have downloaded your data many times." },
+
+  photosOfPerson: { name: "photos:person", max: 30, seconds: day, reason: "You have added many photos today." },
+  photosOfVisit: { name: "photos:visit", max: 10, seconds: day, reason: "A demo visit has room for 10 photos." },
+  photosOfDemoNetwork: { name: "photos:demo-network", max: 30, seconds: day, reason: "Your network has added many demo photos today." },
 } as const satisfies Record<string, Limit>;
 
 /** A code of 6 digits has a million possibilities, and this many tries. */
 export const triesPerCode = 5;
+
+/** All photos of everybody together. The free storage has 1 GB, and my other apps use it too. */
+export const maxPhotoStorage = 300 * 1024 * 1024;

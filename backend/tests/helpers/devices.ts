@@ -22,6 +22,8 @@ export class WhoController {
 /** Sends requests like one of the two apps, and keeps what it gets like a browser or a phone. */
 export interface Device {
   send(method: "get" | "post" | "put" | "patch" | "delete", path: string, body?: object): Promise<Response>;
+  /** Uploads a file as `photo`, like a form does. */
+  upload(path: string, file: Uint8Array): Promise<Response>;
   /** The name of the person who is signed in, or `null`. */
   who(): Promise<string | null>;
 }
@@ -29,14 +31,14 @@ export interface Device {
 /** The network counts only when the app runs with `isOnVercel`. */
 export function openBrowser(app: App, network = "203.0.113.1"): Device & { cookies: Map<string, string> } {
   const cookies = new Map<string, string>();
+  const headers = () => ({
+    "X-Life-Pulse": "1",
+    "x-real-ip": network,
+    Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+  });
   const device: Device = {
     async send(method, path, body) {
-      const headers = {
-        "X-Life-Pulse": "1",
-        "x-real-ip": network,
-        Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
-      };
-      const answer = await request(app.getHttpServer())[method](`/api${path}`).set(headers).send(body);
+      const answer = await request(app.getHttpServer())[method](`/api${path}`).set(headers()).send(body);
       for (const cookie of (answer.headers["set-cookie"] ?? []) as unknown as string[]) {
         const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
         if (value) cookies.set(name, value);
@@ -44,6 +46,7 @@ export function openBrowser(app: App, network = "203.0.113.1"): Device & { cooki
       }
       return answer;
     },
+    upload: (path, file) => request(app.getHttpServer()).put(`/api${path}`).set(headers()).attach("photo", Buffer.from(file), "photo"),
     who: () => whoIsOn(device),
   };
   return Object.assign(device, { cookies });
@@ -52,20 +55,21 @@ export function openBrowser(app: App, network = "203.0.113.1"): Device & { cooki
 export function openPhone(app: App, network = "203.0.113.1"): Device {
   let token: string | null = null;
   let deviceToken: string | null = null;
+  const headers = () => ({
+    "X-App-Version": "0.1.0",
+    "x-real-ip": network,
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...(deviceToken && { "X-Device": deviceToken }),
+  });
   const device: Device = {
     async send(method, path, body) {
-      const headers = {
-        "X-App-Version": "0.1.0",
-        "x-real-ip": network,
-        ...(token && { Authorization: `Bearer ${token}` }),
-        ...(deviceToken && { "X-Device": deviceToken }),
-      };
-      const answer = await request(app.getHttpServer())[method](`/api${path}`).set(headers).send(body);
+      const answer = await request(app.getHttpServer())[method](`/api${path}`).set(headers()).send(body);
       const given = answer.body as { token?: string; deviceToken?: string };
       token = given.token ?? token;
       deviceToken = given.deviceToken ?? deviceToken;
       return answer;
     },
+    upload: (path, file) => request(app.getHttpServer()).put(`/api${path}`).set(headers()).attach("photo", Buffer.from(file), "photo"),
     who: () => whoIsOn(device),
   };
   return device;

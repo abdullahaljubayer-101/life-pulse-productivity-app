@@ -107,6 +107,17 @@ export function isTimeZone(name: string): boolean {
   }
 }
 
+/** The biggest photo that the API takes. Both apps make a photo smaller before they send it. */
+export const maxPhotoSize = 3 * 1024 * 1024;
+
+/** Everything that belongs to one person, to take along. It grows with each part of the app. */
+export const exportSchema = z.object({
+  app: z.literal("Life Pulse"),
+  exportedAt: z.iso.datetime(),
+  profile: profileSchema.pick({ name: true, email: true, timeZone: true, currency: true, theme: true, createdAt: true }),
+  photo: z.object({ type: z.string(), base64: z.string() }).nullable(),
+});
+
 /** An email that the API would send, for a visitor of the demo who gets none. */
 export const emailPreviewSchema = z.object({
   /** When it is sent. */
@@ -126,5 +137,6 @@ export type SignedIn = z.infer<typeof signedInSchema>;
 export type SignUpConfirmed = z.infer<typeof signUpConfirmedSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 export type ChangeProfile = z.infer<typeof changeProfileSchema>;
+export type Export = z.infer<typeof exportSchema>;
 export type EmailPreview = z.infer<typeof emailPreviewSchema>;
 export type Done = z.infer<typeof doneSchema>;

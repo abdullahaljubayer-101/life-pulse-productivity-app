@@ -1,0 +1,9 @@
+import { Module } from "@nestjs/common";
+import { AuthModule } from "../auth/auth.module.ts";
+import { EmailsModule } from "../emails/emails.module.ts";
+import { FilesModule } from "../files/files.module.ts";
+import { ProfileController } from "./profile.controller.ts";
+import { ProfileService } from "./profile.service.ts";
+
+@Module({ imports: [AuthModule, EmailsModule, FilesModule], controllers: [ProfileController], providers: [ProfileService] })
+export class ProfileModule {}
