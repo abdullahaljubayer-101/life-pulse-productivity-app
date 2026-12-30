@@ -8,6 +8,7 @@ The rebuild of Life Pulse, in short. The details are in these files:
 | [DATABASE.md](DATABASE.md) | the tables |
 | [API.md](API.md) | the routes, and who may do what |
 | [DEMO.md](DEMO.md) | the demo and all limits |
+| [PHONES.md](PHONES.md) | the app in Expo Go, on Android and on an iPhone |
 | [SERVICES.md](SERVICES.md) | free services with their limits, accounts and keys |
 | [DECISIONS.md](DECISIONS.md) | what I decided and why |
 | [PROGRESS.md](PROGRESS.md) | what is done and what is not |

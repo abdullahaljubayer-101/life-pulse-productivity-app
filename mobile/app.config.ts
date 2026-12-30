@@ -34,7 +34,15 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-status-bar",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 160, backgroundColor: blue }],
-    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#15131a" }],
+    [
+      "expo-notifications",
+      {
+        icon: "./assets/notification-icon.png",
+        color: "#15131a",
+        // A free Apple ID cannot sign an app that may get push messages. Reminders made on the phone work without this.
+        enableRemoteNotifications: false,
+      },
+    ],
     [
       "expo-build-properties",
       {
@@ -46,7 +54,13 @@ const config: ExpoConfig = {
       },
     ],
     "@livekit/react-native-expo-plugin",
-    "@config-plugins/react-native-webrtc",
+    [
+      "@config-plugins/react-native-webrtc",
+      {
+        cameraPermission: "Life Pulse uses the camera only in your video calls.",
+        microphonePermission: "Life Pulse uses the microphone only in your calls.",
+      },
+    ],
   ],
 };
 
