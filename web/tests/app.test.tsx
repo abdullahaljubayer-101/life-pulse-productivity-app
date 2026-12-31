@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { dayIn } from "@life-pulse/shared";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { aProject, aTodo } from "../../shared/tests/fake-plans.ts";
 import { heading, press } from "./helpers.ts";
 import { fakeApi, nadia, never, ok, openApp, refused, tisha } from "./open-app.tsx";
 
@@ -47,14 +49,18 @@ describe("the pages", () => {
 
   it.each([
     ["/todos", "To-dos"],
-    ["/calendar", "Calendar"],
+    ["/todos/new", "New to-do"],
+    ["/calendar?day=2026-12-31", "December 2026"],
     ["/projects", "Projects"],
+    ["/projects/new", "New project"],
+    ["/search", "Search"],
     ["/habits", "Habits"],
     ["/groups", "Groups"],
     ["/money", "Money"],
     ["/add", "Add"],
     ["/design", "Building blocks"],
     ["/settings", "Settings"],
+    ["/settings/categories", "Categories"],
     ["/settings/password", "Change password"],
     ["/settings/delete", "Delete account"],
     ["/settings/emails", "Emails"],
@@ -82,14 +88,22 @@ describe("the pages", () => {
 });
 
 const publicPages = ["/", "/forgot", "/login", "/signup"];
-const privatePages = ["/add", "/calendar", "/design", "/groups", "/habits", "/home", "/money", "/projects", "/settings", "/todos"];
+const privatePages = [
+  "/add", "/calendar", "/calendar?day=DAY", "/design", "/groups", "/habits", "/home", "/money", "/projects", "/projects/ID", "/projects/ID/edit", "/projects/new", "/search",
+  "/settings", "/settings/categories", "/todos", "/todos/ID", "/todos/new", "/todos/new?day=DAY", "/todos/new?project=ID",
+];
+/** Without the parts that are different in each run. */
+const withoutIds = (path: string) => path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "ID").replace(/\d{4}-\d\d-\d\d/, "DAY");
 
 it.each([
   ["a visitor", null, publicPages],
   ["a visitor of the demo", nadia, [...privatePages, "/settings/emails", ...publicPages]],
   ["a person", tisha, [...privatePages, "/settings/delete", "/settings/password", "/"]],
 ])("every link that %s sees leads to a page that exists", async (_name, profile, pages) => {
-  fakeApi(profile).routes["GET /demo/emails"] = ok({ emails: [] });
+  const { routes, plans } = fakeApi(profile);
+  routes["GET /demo/emails"] = ok({ emails: [] });
+  plans.projects.push(aProject());
+  plans.todos.push(aTodo({ dueDay: dayIn("Asia/Dhaka", new Date()), project: plans.projects[0] }));
   const [open, seen] = [["/", ...(profile ? ["/home"] : [])], new Set<string>()];
   while (open.length > 0) {
     const path = open.pop()!;
@@ -97,10 +111,12 @@ it.each([
     seen.add(path);
     openApp(path);
     if (!publicPages.includes(path)) await screen.findAllByRole("navigation", { name: "Main" });
+    // The page with the building blocks shows how loading looks.
+    if (profile && ![...publicPages, "/design"].includes(path)) await waitFor(() => expect(screen.queryByText("Loading")).toBeNull());
     if (profile && path === "/") await screen.findByRole("link", { name: "Open Life Pulse" });
     expect(screen.queryByText("This page does not exist")).toBeNull();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href")!);
     open.push(...links.filter((link) => link.startsWith("/")));
   }
-  expect([...seen].sort()).toEqual([...pages].sort());
+  expect([...new Set([...seen].map(withoutIds))].sort()).toEqual([...pages].sort());
 });

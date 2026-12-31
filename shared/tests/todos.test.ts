@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
-  calendarItems, dayIn, newTodoSchema, nextReminders, projectOrder, reminderMoment, todoDetail, todoListsOf, withTicks, type Project, type Todo,
+  calendarItems, changeTodoForm, dayIn, emptyTodoForm, newTodoSchema, nextReminders, planTexts, projectOrder, reminderMoment, reminderOptions,
+  todoDetail, todoFormOf, todoInputOf, todoListsOf, withTicks, type Project, type Todo, type TodoForm,
 } from "../src/index.ts";
 
 const dhaka = "Asia/Dhaka";
@@ -155,4 +156,46 @@ test("a new to-do needs only a title, and bad values are explained", () => {
   expect(messages({ dueDay: "2027-02-30" })).toEqual(["Please choose a date from the calendar."]);
   expect(messages({ repeat: { every: "week", weekdays: [], until: null } })).toEqual(["Please choose at least one day."]);
   expect(messages({ reminderMinutes: 7 })).toEqual(["Please choose from the list."]);
+});
+
+describe("the form for a to-do", () => {
+  const change = (...changes: Partial<TodoForm>[]) => changes.reduce(changeTodoForm, emptyTodoForm({ title: "x" }));
+
+  test("gives back what it was filled with", () => {
+    const full = todo({
+      title: "Rent", notes: "In cash", dueDay: "2027-01-01", dueTime: "20:00", priority: "high", reminderMinutes: 1440,
+      category: { id: "11111111-1111-4111-8111-111111111111", name: "Home" }, project: { id: "22222222-2222-4222-8222-222222222222", name: "Flat" },
+      repeat: { every: "week", weekdays: [1, 5], until: "2027-12-31" }, steps: [{ id: "33333333-3333-4333-8333-333333333333", title: "one", isDone: true }],
+    });
+    const { category, project, steps, title, notes, dueDay, dueTime, priority, repeat, reminderMinutes } = full;
+    const input = todoInputOf(todoFormOf(full));
+    expect(input).toEqual({
+      title, notes, dueDay, dueTime, priority, repeat, reminderMinutes, categoryId: category!.id, projectId: project!.id, steps: steps.map(({ id, title }) => ({ id, title })),
+    });
+    expect(newTodoSchema.safeParse(input).success).toBe(true);
+  });
+
+  test("starts every week with the weekday of the date, and follows the date until more days are chosen", () => {
+    expect(change({ dueDay: "2026-12-31" }, { every: "week" }).weekdays).toEqual([4]);
+    expect(change({ dueDay: "2026-12-31" }, { every: "week" }, { dueDay: "2027-01-01" }).weekdays).toEqual([5]);
+    expect(change({ dueDay: "2026-12-31" }, { every: "week" }, { weekdays: [1, 4] }, { dueDay: "2027-01-01" }).weekdays).toEqual([1, 4]);
+  });
+
+  test("keeps only a reminder that fits, and offers no other", () => {
+    expect(change({ dueDay: "2026-12-31", dueTime: "20:00" }, { reminder: "10" }, { dueTime: "" }).reminder).toBe("0");
+    expect(change({ dueDay: "2026-12-31", dueTime: "20:00" }, { reminder: "1440" }, { dueTime: "" }).reminder).toBe("1440");
+    expect(reminderOptions("").map(({ name }) => name)).toEqual(["No reminder", "On the day at 9:00 am", "1 day before at 9:00 am"]);
+    expect(reminderOptions("20:00")).toHaveLength(5);
+  });
+
+  test("leaves out what needs a date, and empty steps", () => {
+    const form = change({ dueTime: "20:00", every: "day", reminder: "0", steps: [{ key: "a", title: " " }, { key: "b", title: "real" }] });
+    expect(todoInputOf(form)).toMatchObject({ dueDay: null, dueTime: null, repeat: null, reminderMinutes: null, steps: [{ title: "real" }] });
+  });
+});
+
+test("the texts about samples count them, and say what happens to changed ones", () => {
+  expect(planTexts.removeSamples({ todos: 25, projects: 2, changed: 0 })).toBe("Remove 27 samples");
+  expect(planTexts.samplesChanged(1)).toBe("You have changed or ticked off 1 of them. It is deleted too.");
+  expect(planTexts.samplesChanged(3)).toBe("You have changed or ticked off 3 of them. These are deleted too.");
 });

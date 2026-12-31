@@ -4,6 +4,8 @@ const looks = {
   /** Next to a primary button. */
   outline: "border-2 border-text text-text",
   quiet: "bg-quiet-surface text-text",
+  /** Leads to something that nobody can undo, and asks first. */
+  "quiet-danger": "bg-quiet-surface text-error",
   /** Small, on the bar of the demo, which has the colour of the text. */
   inverted: "border-2 border-background text-background",
   /** Pink, for signing up. */

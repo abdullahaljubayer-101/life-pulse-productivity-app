@@ -54,7 +54,7 @@ describe("the settings", () => {
 
   it("say plainly what is not built yet", async () => {
     await openSettings();
-    expect(screen.getByText(/They are not built yet\.$/)).toBeTruthy();
+    expect(screen.getByText(/Messages from the server are not built yet\.$/)).toBeTruthy();
   });
 
   it("remove a photo", async () => {

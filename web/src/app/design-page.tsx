@@ -5,6 +5,7 @@ import { Block } from "../components/block.tsx";
 import { Button } from "../components/button.tsx";
 import { Loading } from "../components/loading.tsx";
 import { PageHeader } from "../components/page-header.tsx";
+import { Part } from "../components/part.tsx";
 import { ProgressBar } from "../components/progress-bar.tsx";
 import { RoundCheck } from "../components/round-check.tsx";
 import { StateMessage } from "../components/state-message.tsx";
@@ -104,14 +105,5 @@ export function DesignPage() {
         </div>
       </Part>
     </>
-  );
-}
-
-function Part({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3 pt-2">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      {children}
-    </section>
   );
 }

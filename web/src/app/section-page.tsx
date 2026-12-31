@@ -5,17 +5,18 @@ import { PageHeader } from "../components/page-header.tsx";
 import { StateMessage } from "../components/state-message.tsx";
 import { usePageTitle } from "./use-page-title.ts";
 
-const withTabs: SectionKey[] = ["todos", "calendar", "projects", "habits"];
+/** The parts that have no pages yet. */
+type NotBuilt = Extract<SectionKey, "habits" | "groups" | "money">;
 
 /** Holds the place of a part that is not built yet, and says so. */
-export function SectionPage({ section }: { section: SectionKey }) {
+export function SectionPage({ section }: { section: NotBuilt }) {
   const { name, color, soon } = sections[section];
   usePageTitle(name);
 
   return (
     <>
       <PageHeader title={name} color={color}>
-        {withTabs.includes(section) && <DayTabs on={color === "quietSurface" ? "quiet" : "block"} />}
+        {section === "habits" && <DayTabs />}
       </PageHeader>
       <StateMessage icon={Hammer} title="Not built yet" text={soon} />
     </>

@@ -1,5 +1,5 @@
 import { sections } from "@life-pulse/shared";
-import { House, Plus, type LucideIcon } from "lucide-react";
+import { House, Plus, Search, type LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { Logo } from "../components/logo.tsx";
@@ -16,6 +16,7 @@ interface Place {
 }
 
 const home: Place = { to: "/home", name: "Home", icon: House };
+const search: Place = { to: "/search", name: "Search", icon: Search };
 const place = (key: keyof typeof sections): Place => ({ to: `/${key}`, name: sections[key].name, icon: sectionIcons[key] });
 
 /** Everything after the start page: a side menu on a computer, and the same bottom bar as in the phone app below that. */
@@ -53,7 +54,7 @@ export function AppFrame() {
 
 function SideMenu() {
   const { name } = useProfile();
-  const places = [home, place("todos"), place("calendar"), place("projects"), place("habits"), place("groups"), place("money")];
+  const places = [home, place("todos"), place("calendar"), place("projects"), place("habits"), place("groups"), place("money"), search];
   return (
     <header className="sticky top-0 hidden h-dvh w-54 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex">
       <Link to="/home" className="flex min-h-touch items-center gap-3 px-1 text-2xl font-semibold">
@@ -95,7 +96,7 @@ const insideTodos = ["/todos", "/calendar", "/projects", "/habits"];
 function BottomBar() {
   const { pathname } = useLocation();
   const item = ({ to, name, icon: Icon }: Place) => {
-    const isHere = to === "/todos" ? insideTodos.includes(pathname) : pathname === to;
+    const isHere = to === "/todos" ? insideTodos.includes(`/${pathname.split("/")[1]}`) : pathname === to;
     return (
       <li key={to} className="flex-1">
         <Link

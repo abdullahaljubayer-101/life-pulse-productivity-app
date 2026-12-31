@@ -4,6 +4,7 @@ import { cleanup, render } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { vi } from "vitest";
+import { fakePlans } from "../../shared/tests/fake-plans.ts";
 import { createQueryClient } from "../src/api/query-client.ts";
 import { routes } from "../src/app/routes.tsx";
 
@@ -34,8 +35,9 @@ export const never: Answer = () => new Promise(() => undefined);
 export function fakeApi(profile: Profile | null) {
   const api = {
     profile,
+    plans: fakePlans(),
     routes: {} as Record<string, Answer>,
-    /** Everything that was sent, except the question who this is. */
+    /** Everything that was sent to change something. */
     sent: [] as { route: string; body: unknown; headers: Record<string, string> }[],
   };
   api.routes["GET /session"] = () => Response.json({ profile: api.profile });
@@ -50,10 +52,12 @@ export function fakeApi(profile: Profile | null) {
     vi.fn(async (address: string, options: RequestInit = {}) => {
       const route = `${options.method ?? "GET"} ${address.replace("/api", "")}`;
       const body: unknown = typeof options.body === "string" ? JSON.parse(options.body) : options.body;
-      if (route !== "GET /session") api.sent.push({ route, body, headers: options.headers as Record<string, string> });
+      if (!route.startsWith("GET ")) api.sent.push({ route, body, headers: options.headers as Record<string, string> });
       const answer = api.routes[route];
-      if (!answer) throw new Error(`The test has no answer for ${route}`);
-      return await answer(body);
+      if (answer) return await answer(body);
+      const plan = api.plans.answer(route, body as Record<string, unknown>);
+      if (plan === undefined) throw new Error(`The test has no answer for ${route}`);
+      return plan ? Response.json(plan) : new Response(null, { status: 204 });
     }),
   );
   return api;

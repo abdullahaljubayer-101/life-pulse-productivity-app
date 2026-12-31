@@ -3,13 +3,13 @@ import {
   currencies,
   doneSchema,
   nameSchema,
+  planTexts,
   profileSchema,
   timeZoneChoices,
   type Currency,
   type Theme,
 } from "@life-pulse/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import { z } from "zod";
 import { sendToApi } from "../../api/client.ts";
@@ -19,6 +19,7 @@ import { ChoiceRow } from "../../components/choice-row.tsx";
 import { ErrorText } from "../../components/error-text.tsx";
 import { Notice } from "../../components/notice.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
+import { Part } from "../../components/part.tsx";
 import { SelectField } from "../../components/select-field.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { useForm } from "../../components/use-form.ts";
@@ -27,6 +28,7 @@ import { saveProfile } from "../session/session.ts";
 import { useLeave, useProfile, type PageState } from "../session/use-session.ts";
 import { DownloadButton } from "./download-button.tsx";
 import { PhotoPart } from "./photo-part.tsx";
+import { SamplesPart } from "./samples-part.tsx";
 import { useChangeProfile } from "./use-change-profile.ts";
 
 const themeChoices: { value: Theme; name: string }[] = [
@@ -53,8 +55,15 @@ export function SettingsPage() {
           <NameForm />
         </Part>
         <LooksPart />
-        <Part title="Notifications">
-          <p className="text-quiet-text">{accountTexts.notYet}</p>
+        <Part title="Categories">
+          <p className="text-quiet-text">{planTexts.categories}</p>
+          <ButtonLink to="/settings/categories" look="outline" className="self-start">
+            Change the categories
+          </ButtonLink>
+        </Part>
+        <SamplesPart />
+        <Part title="Reminders">
+          <p className="text-quiet-text">{accountTexts.reminders}</p>
         </Part>
         <Part title="My data">
           <p className="text-quiet-text">{accountTexts.exportHint}</p>
@@ -148,20 +157,11 @@ function AccountPart() {
         <Button look="quiet" disabled={logOutEverywhere.isPending} onClick={() => logOutEverywhere.mutate()}>
           Log out on all devices
         </Button>
-        <ButtonLink to="/settings/delete" look="quiet" className="text-error">
+        <ButtonLink to="/settings/delete" look="quiet-danger">
           Delete account
         </ButtonLink>
       </div>
       {logOutEverywhere.error && <ErrorText>{logOutEverywhere.error.message}</ErrorText>}
     </Part>
-  );
-}
-
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-4">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      {children}
-    </section>
   );
 }

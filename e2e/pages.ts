@@ -21,6 +21,11 @@ const waitForCode = (purpose: "sign-up" | "reset") => async (page: Page) => {
   await page.getByLabel("Code from the email").waitFor();
 };
 
+const openTrip = async (page: Page) => {
+  await page.getByRole("link", { name: /^Cox's Bazar trip/ }).click();
+  await page.getByRole("heading", { name: "Next" }).waitFor();
+};
+
 /** Every page of the web app. A new page only needs a line here to get all checks and pictures. */
 export const pages: Record<string, PageToCheck> = {
   welcome: { path: "/" },
@@ -50,9 +55,44 @@ export const pages: Record<string, PageToCheck> = {
   "forgot-code": { path: "/forgot", prepare: waitForCode("reset") },
   home: { path: "/home", as: "visitor" },
   "home-account": { path: "/home", as: "person" },
-  todos: { path: "/todos", as: "visitor" },
-  calendar: { path: "/calendar", as: "visitor" },
-  projects: { path: "/projects", as: "visitor" },
+  todos: { path: "/todos", as: "visitor", prepare: (page) => page.getByText("Call the landlord").waitFor() },
+  "todos-account": { path: "/todos", as: "person", prepare: (page) => page.getByText("Call the landlord").waitFor() },
+  "todo-new": { path: "/todos/new", as: "visitor" },
+  "todo-new-errors": {
+    path: "/todos/new",
+    as: "visitor",
+    prepare: async (page) => {
+      await page.getByLabel("Date", { exact: true }).fill("2027-01-31");
+      await page.getByLabel("Repeat").selectOption("Every month");
+      await page.getByRole("button", { name: "Add the to-do" }).click();
+      await page.getByText("Please write what you want to do.").waitFor();
+    },
+  },
+  todo: {
+    path: "/todos",
+    as: "visitor",
+    prepare: async (page) => {
+      await page.getByRole("link", { name: /^Football/ }).click();
+      await page.getByRole("button", { name: "Delete the to-do" }).click();
+      await page.getByText("It will not come again.").waitFor();
+    },
+  },
+  calendar: { path: "/calendar", as: "visitor", prepare: (page) => page.getByText("Call the landlord").waitFor() },
+  projects: { path: "/projects", as: "visitor", prepare: (page) => page.getByText("6/10").waitFor() },
+  "project-new": { path: "/projects/new", as: "visitor" },
+  project: { path: "/projects", as: "visitor", prepare: openTrip },
+  "project-edit": {
+    path: "/projects",
+    as: "visitor",
+    prepare: async (page) => {
+      await openTrip(page);
+      await page.getByRole("link", { name: "Edit" }).click();
+      await page.getByRole("button", { name: "Delete the project" }).click();
+      await page.getByText("Keep 10 to-dos").waitFor();
+    },
+  },
+  search: { path: "/search?text=trip", as: "visitor", prepare: (page) => page.getByText("Pack for the trip").waitFor() },
+  "search-nothing": { path: "/search?text=xyz", as: "visitor", prepare: (page) => page.getByText("Nothing found").waitFor() },
   habits: { path: "/habits", as: "visitor" },
   groups: { path: "/groups", as: "visitor" },
   money: { path: "/money", as: "visitor" },
@@ -60,7 +100,16 @@ export const pages: Record<string, PageToCheck> = {
   design: { path: "/design", as: "visitor" },
   "settings-demo": { path: "/settings", as: "visitor" },
   "settings-emails": { path: "/settings/emails", as: "visitor", prepare: (page) => page.getByText("You sign up", { exact: true }).waitFor() },
+  "settings-categories": { path: "/settings/categories", as: "visitor", prepare: (page) => page.getByText("Study").waitFor() },
   "settings-account": { path: "/settings", as: "person" },
+  "settings-samples": {
+    path: "/settings",
+    as: "person",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Remove the sample data" }).click();
+      await page.getByText("You have not changed any of them.").waitFor();
+    },
+  },
   "settings-password": { path: "/settings/password", as: "person" },
   "settings-delete": { path: "/settings/delete", as: "person" },
   "not-found": { path: "/not/a/page" },

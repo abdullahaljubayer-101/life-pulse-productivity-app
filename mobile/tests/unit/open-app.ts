@@ -1,6 +1,7 @@
 import type { Profile } from "@life-pulse/shared";
 import { File, Paths } from "expo-file-system";
 import { renderRouter } from "expo-router/testing-library";
+import { fakePlans } from "../../../shared/tests/fake-plans.ts";
 
 export const safePlace = (globalThis as unknown as { safePlace: Map<string, string> }).safePlace;
 
@@ -21,6 +22,8 @@ type Answer = (body: unknown) => Promise<Response>;
 
 const json = (body: object, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response);
+/** An answer without a body. Reading it as JSON fails, like on a real phone. */
+const nothing = Promise.resolve({ ok: true, status: 204, json: () => Promise.reject(new SyntaxError("Unexpected end")) } as Response);
 export const ok = (body: object) => () => json(body);
 export const refused =
   (status: number, code: string, message: string, fields: Record<string, string> = {}): Answer =>
@@ -33,6 +36,7 @@ export function fakeApi(profile: Profile | null) {
   const token = "token-of-this-session";
   const api = {
     profile,
+    plans: fakePlans(),
     routes: {} as Record<string, Answer>,
     sent: [] as { route: string; address: string; body: unknown; headers: Record<string, string> }[],
     /** An answer to a log-in: from then on, this person is logged in. */
@@ -57,8 +61,10 @@ export function fakeApi(profile: Profile | null) {
     const content: unknown = typeof body === "string" ? JSON.parse(body) : body;
     api.sent.push({ route, address, body: content, headers: headers as Record<string, string> });
     const answer = api.routes[route];
-    if (!answer) throw new Error(`The test has no answer for ${route}`);
-    return answer(content);
+    if (answer) return answer(content);
+    const plan = api.plans.answer(route, content as Record<string, unknown>);
+    if (plan === undefined) throw new Error(`The test has no answer for ${route}`);
+    return plan ? json(plan) : nothing;
   }) as typeof fetch;
   return api;
 }

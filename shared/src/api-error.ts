@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { errorSchema, type ErrorCode } from "./errors.ts";
 
 /** What went wrong with a request, in words that a person can read. */
@@ -33,6 +33,9 @@ export async function readAnswer<T>(
   if (refused.success) throw new ApiError(refused.data.error.code, refused.data.error.message, refused.data.error.fields);
   throw new ApiError("internal_error", "The server has a problem. Please try again in a minute.");
 }
+
+/** For an answer without a body, like after something was deleted. */
+export const nothingSchema = z.undefined();
 
 /** Trying again by itself only helps when the server was not ready. A wrong input stays wrong. */
 export function isWorthAnotherTry(triesSoFar: number, error: unknown): boolean {
