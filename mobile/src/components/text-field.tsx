@@ -18,12 +18,13 @@ export function TextField({ label, hint, error, ...props }: TextFieldProps) {
       <AppText accessibilityElementsHidden importantForAccessibility="no" weight="medium">
         {label}
       </AppText>
+      {/* The size stands in brackets, because "text-base" also sets a line height, and an iPhone then writes too low. */}
       <TextInput
         {...props}
         accessibilityLabel={label}
         accessibilityHint={about}
         placeholderTextColor={colors.quietText}
-        className={`min-h-12 rounded-full border-2 px-5 font-sans text-base text-text ${error ? "border-error" : "border-quiet-text"}`}
+        className={`min-h-12 rounded-full border-2 px-5 font-sans text-[16px] text-text ${error ? "border-error" : "border-quiet-text"}`}
       />
       {about && (
         <AppText color={error ? "error" : "quiet"} className="px-5 text-sm">
