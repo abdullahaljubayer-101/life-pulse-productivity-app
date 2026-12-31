@@ -48,7 +48,10 @@ if wanted todo-reminder; then
   adb shell am kill "$app"
   wait_for_reminder Stretch 600
   date
+  # First it hangs at the top of the screen for a few seconds. A tap while it moves into the list hits nothing.
+  sleep 20
   adb shell cmd statusbar expand-notifications
+  sleep 5
   maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || {
     failed="$failed todo-reminder-open"
     echo "What Android did after the tap:"
