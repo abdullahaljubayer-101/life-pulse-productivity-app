@@ -59,14 +59,20 @@ jobs:
           npx expo prebuild --platform ios --no-install
           pod install --project-directory=ios
 
+      # On a slow machine, a tool of Expo gives up after 5 seconds and says "Build again". Only then it builds again,
+      # and what is built already is used.
       - name: Build the app
         if: ${{ !steps.finished.outputs.cache-hit }}
         working-directory: mobile/ios
         run: |
-          xcodebuild build -quiet \
-            -workspace LifePulse.xcworkspace -scheme LifePulse -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
+          build() {
+            xcodebuild build -quiet \
+              -workspace LifePulse.xcworkspace -scheme LifePulse -configuration Release \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO 2>&1 | tee build.log
+          }
+          set -o pipefail
+          build || { grep "Scanning for @ExpoModule classes didn't complete" build.log && build; }
           mv build/Build/Products/Release-iphonesimulator/LifePulse.app "$GITHUB_WORKSPACE/LifePulse.app"
 
       - name: Keep the finished app for the next run
