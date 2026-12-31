@@ -29,7 +29,7 @@ echo "A photo and the share menu"
 run --env APP_ID="$app" mobile/tests/phone-parts.yaml
 
 echo "LiveKit writes to the log when its native part starts"
-adb logcat -d | grep --ignore-case --max-count 5 webrtc
+if wanted main; then adb logcat -d | grep --ignore-case --max-count 5 webrtc; fi
 
 echo "A reminder that the phone makes itself"
 run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
