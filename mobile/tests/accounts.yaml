@@ -153,10 +153,10 @@ appId: ${APP_ID}
     element: "Save and log in"
     timeout: 60000
 - tapOn: "Save and log in"
+- runFlow: iphone-saves-password.yaml
 - extendedWaitUntil:
     visible: "Good .*, Tisha"
     timeout: 60000
-- runFlow: iphone-saves-password.yaml
 
 - tapOn: { id: "open-settings" }
 - scrollUntilVisible:
@@ -170,6 +170,7 @@ appId: ${APP_ID}
 - inputText: "third password 3"
 - pressKey: Enter
 - tapOn: "Delete everything"
+- runFlow: iphone-saves-password.yaml
 - extendedWaitUntil:
     visible: "Everything that you had in Life Pulse is deleted."
     timeout: 60000
