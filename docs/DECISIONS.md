@@ -30,6 +30,18 @@ What I decided and why, by topic.
 | My own sessions, and Supabase Auth only proves who somebody is | My apps share one login list, and demo visitors have no login. One kind of session fits both |
 | Something later, like the end of a call, goes through an interface `Timer` | Vercel Queues can do it for free and to the minute, but it is in beta |
 
+## Quick changes
+
+A theme or a tick shows at once and is saved a moment later. Everything like that goes through one file in each app, `src/api/quick-changes.ts`.
+
+| Decision | Why |
+|---|---|
+| The app keeps what the API has said, and shows the changes that are still on their way on top of it | When one change fails, only this one goes back. Before, an old copy of everything came back |
+| Changes of the same thing are sent one after the other | The last tap wins on the server too, also on a slow connection |
+| An answer that was asked for before a change is thrown away | It can be older than the change |
+| From an answer about the profile, only the changed field is used. The API also reads the row again before it answers | Two answers can arrive in any order |
+| One message above the bottom bar says what was not saved | The person can be on another page by then |
+
 ## Database
 
 | Decision | Why |

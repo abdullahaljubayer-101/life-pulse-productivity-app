@@ -1,10 +1,22 @@
-import type { Profile } from "@life-pulse/shared";
+import type { ChangeProfile, Profile } from "@life-pulse/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, use } from "react";
+import { createContext, use, useMemo } from "react";
 import { useNavigate } from "react-router";
+import { usePendingChanges } from "../../api/quick-changes.ts";
 import { endSession, sessionQuery } from "./session.ts";
 
-export const useSession = () => useQuery(sessionQuery);
+/** Who is logged in, with the changes that are still on their way to the API. */
+export function useSession() {
+  const { data, error, isFetching, refetch } = useQuery(sessionQuery);
+  const changes = usePendingChanges<ChangeProfile>("profile");
+  const { profile } = data ?? {};
+  // The theme and the whole app hang on it, so it only gets a new identity when something in it is new.
+  const shown = useMemo(
+    () => (profile ? changes.reduce<Profile>((before, { change }) => ({ ...before, ...change }), profile) : null),
+    [profile, changes],
+  );
+  return { data: data && { ...data, profile: shown }, error, isFetching, refetch };
+}
 
 export const ProfileContext = createContext<Profile | null>(null);
 

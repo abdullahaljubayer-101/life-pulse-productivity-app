@@ -64,6 +64,32 @@ test("two visitors have a demo of their own, with a photo, a theme and all setti
   await other.close();
 });
 
+test("settings that are changed quickly all stay, also when the first one takes the longest", async ({ page }) => {
+  await tryDemo(page);
+  await page.goto("/settings");
+  let wait = 600;
+  await page.route("**/api/me", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, (wait = wait / 2)));
+    await route.continue();
+  });
+  const colour = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--background"));
+  await page.getByText("Dark", { exact: true }).click();
+  await page.getByText("Light", { exact: true }).click();
+  await page.getByText("Dark", { exact: true }).click();
+  await page.getByLabel("Currency").selectOption("EUR");
+  await page.getByLabel("Time zone").selectOption({ label: "Dublin" });
+  // It shows at once, long before the first answer.
+  expect(await colour()).toBe("#121016");
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  for (const isNewVisit of [false, true]) {
+    if (isNewVisit) await page.reload();
+    await expect(page.getByLabel("Currency")).toHaveValue("EUR");
+    await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Dublin");
+    expect([await colour(), await page.evaluate(() => localStorage.getItem("theme"))]).toEqual(["#121016", "dark"]);
+  }
+});
+
 test("a visitor comes back to the same demo, leaves it, and gets a new one", async ({ page }) => {
   await tryDemo(page);
   await page.goto("/settings");

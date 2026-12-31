@@ -4,7 +4,14 @@ import type { Tables, UserTable } from "../schema.ts";
 import { putFilesOnRemovalList } from "./files.ts";
 
 export function createUserRepository(db: Kysely<Tables>): UserRepository {
+  const find = async (id: string): Promise<User | null> => {
+    const row = await db.selectFrom("users").selectAll().where("id", "=", id).executeTakeFirst();
+    return row ? toUser(row) : null;
+  };
+
   return {
+    find,
+
     async create(user) {
       const row = await db
         .insertInto("users")
@@ -15,11 +22,6 @@ export function createUserRepository(db: Kysely<Tables>): UserRepository {
       return row !== undefined;
     },
 
-    async find(id) {
-      const row = await db.selectFrom("users").selectAll().where("id", "=", id).executeTakeFirst();
-      return row ? toUser(row) : null;
-    },
-
     async findBySubject(authSubject) {
       const row = await db.selectFrom("users").selectAll().where("auth_subject", "=", authSubject).executeTakeFirst();
       return row ? toUser(row) : null;
@@ -27,8 +29,9 @@ export function createUserRepository(db: Kysely<Tables>): UserRepository {
 
     async update(id, change) {
       const values = toChangedColumns(change);
-      if (Object.keys(values).length === 0) return;
-      await db.updateTable("users").set(values).where("id", "=", id).execute();
+      if (Object.keys(values).length === 0) return find(id);
+      const row = await db.updateTable("users").set(values).where("id", "=", id).returningAll().executeTakeFirst();
+      return row ? toUser(row) : null;
     },
 
     async remove(id) {

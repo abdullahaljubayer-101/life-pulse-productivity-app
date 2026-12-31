@@ -5,7 +5,6 @@ import {
   nameSchema,
   profileSchema,
   timeZoneChoices,
-  type ChangeProfile,
   type Currency,
   type Theme,
 } from "@life-pulse/shared";
@@ -28,6 +27,7 @@ import { saveProfile } from "../session/session.ts";
 import { useLeave, useProfile, type PageState } from "../session/use-session.ts";
 import { DownloadButton } from "./download-button.tsx";
 import { PhotoPart } from "./photo-part.tsx";
+import { useChangeProfile } from "./use-change-profile.ts";
 
 const themeChoices: { value: Theme; name: string }[] = [
   { value: "system", name: "Like my device" },
@@ -72,7 +72,7 @@ function NameForm() {
   const { form, errors, message, isSending, isDone } = useForm({
     schema: z.object({ name: nameSchema }),
     send: (change) => sendToApi("PATCH", "/me", profileSchema, change),
-    onDone: (profile) => saveProfile(queryClient, profile),
+    onDone: (saved) => saveProfile(queryClient, saved, ["name"]),
   });
   return (
     <form {...form} className="flex flex-col gap-3">
@@ -88,17 +88,9 @@ function NameForm() {
   );
 }
 
-/** Each choice is saved at once, and shows at once. If it could not be saved, it goes back. */
 function LooksPart() {
-  const profile = useProfile();
-  const queryClient = useQueryClient();
-  const save = useMutation({
-    mutationFn: (change: ChangeProfile) => sendToApi("PATCH", "/me", profileSchema, change),
-    onMutate: (change) => saveProfile(queryClient, { ...profile, ...change }),
-    onSuccess: (saved) => saveProfile(queryClient, saved),
-    onError: () => saveProfile(queryClient, profile),
-  });
-  const { theme, currency, timeZone } = profile;
+  const { theme, currency, timeZone } = useProfile();
+  const save = useChangeProfile();
 
   return (
     <Part title="Look and region">
@@ -116,7 +108,7 @@ function LooksPart() {
         value={timeZone}
         onChange={(event) => save.mutate({ timeZone: event.target.value })}
       />
-      {save.error ? <ErrorText>{save.error.message}</ErrorText> : <p role="status">{save.isSuccess && "Saved."}</p>}
+      <p role="status">{save.isSuccess && "Saved."}</p>
     </Part>
   );
 }

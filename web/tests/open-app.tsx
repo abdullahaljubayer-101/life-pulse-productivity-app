@@ -59,6 +59,14 @@ export function fakeApi(profile: Profile | null) {
   return api;
 }
 
+/** An answer that waits until the test lets it go, for answers that come late or in another order. */
+export function held() {
+  const waiting: { body: unknown; go: (answer: Answer) => void }[] = [];
+  const answer: Answer = (body) =>
+    new Promise((resolve) => waiting.push({ body, go: (answer) => resolve(answer(body)) }));
+  return { answer, waiting };
+}
+
 /** Opens the whole web app at one address, like after loading the page again. */
 export function openApp(path: string) {
   cleanup();

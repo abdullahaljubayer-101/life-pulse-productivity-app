@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { Avatar } from "../components/avatar.tsx";
 import { Logo } from "../components/logo.tsx";
+import { ProblemBar } from "../components/problem-bar.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
 import { DemoBar } from "../features/session/demo-bar.tsx";
 import { useProfile } from "../features/session/use-session.ts";
@@ -43,6 +44,7 @@ export function AppFrame() {
         <DemoBar />
         <Outlet />
       </main>
+      <ProblemBar />
       <BottomBar />
       <ScrollRestoration />
     </div>

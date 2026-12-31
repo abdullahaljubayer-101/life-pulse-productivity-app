@@ -26,9 +26,11 @@ export function describePeople(database: () => Database) {
       const [tisha, rafi] = [aPerson(), aPerson({ name: "Rafi" })];
       await users().create(tisha);
       await users().create(rafi);
-      await users().update(tisha.id, { name: "Tisha K", theme: "light" });
-      await users().update(tisha.id, {});
-      expect(await users().find(tisha.id)).toEqual({ ...tisha, name: "Tisha K", theme: "light" });
+      const changed = { ...tisha, name: "Tisha K", theme: "light" };
+      expect(await users().update(tisha.id, { name: "Tisha K", theme: "light" })).toEqual(changed);
+      expect(await users().update(tisha.id, {})).toEqual(changed);
+      expect(await users().update(randomUUID(), { theme: "light" })).toBeNull();
+      expect(await users().find(tisha.id)).toEqual(changed);
       expect(await users().find(rafi.id)).toEqual(rafi);
     });
 

@@ -4,7 +4,6 @@ import { Check } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/app-text.tsx";
-import { ErrorText } from "../../components/error-text.tsx";
 import { Icon } from "../../components/icon.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
 import { Page } from "../../components/page.tsx";
@@ -33,7 +32,6 @@ export function ChoicePage<Value extends string>({ title, search, choices, value
   return (
     <Page header={<PageHeader title={title} color="quietSurface" withBack backTo="/settings" />}>
       {search && <TextField label={search} autoCorrect={false} value={wanted} onChangeText={setWanted} />}
-      {save.error && <ErrorText>{save.error.message}</ErrorText>}
       <View accessibilityRole="radiogroup">
         {shown.map((choice) => {
           const isOn = choice.value === value;

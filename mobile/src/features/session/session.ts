@@ -48,6 +48,14 @@ export async function endSession(queryClient: QueryClient, farewell?: string): P
   queryClient.setQueryData<Session>(key, (before) => (farewell ? { profile: null, farewell } : ended(before)));
 }
 
-export function saveProfile(queryClient: QueryClient, profile: Profile): void {
-  queryClient.setQueryData<Session>(key, { profile, farewell: null });
+/**
+ * Keeps what the API has saved. It takes only the named fields: an answer about the photo can be older than one about
+ * the theme, and then its theme is an old one. A late answer for the person before changes nothing.
+ */
+export function saveProfile(queryClient: QueryClient, saved: Profile, fields: (keyof Profile)[]): void {
+  queryClient.setQueryData<Session>(key, (now) => {
+    if (now?.profile?.id !== saved.id) return now;
+    const news = Object.fromEntries(fields.map((field) => [field, saved[field]]));
+    return { ...now, profile: { ...now.profile, ...news } };
+  });
 }

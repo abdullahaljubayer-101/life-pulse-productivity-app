@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { View } from "react-native";
 import { Button } from "../../components/button.tsx";
 import { Loading } from "../../components/loading.tsx";
+import { ProblemBar } from "../../components/problem-bar.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { usePageOptions } from "../../components/dark-clock.ts";
 import { showTheme } from "../../features/session/theme.ts";
@@ -23,6 +24,7 @@ export default function PersonLayout() {
     return (
       <ProfileContext value={data.profile}>
         <Stack screenOptions={pageOptions} />
+        <ProblemBar />
       </ProfileContext>
     );
   }

@@ -75,6 +75,43 @@ describe("the profile", () => {
     expect(await show(browser)).toMatchObject({ name: "Tisha Karim", theme: "dark", timeZone: "Europe/Dublin", currency: "EUR" });
   });
 
+  it("is answered with what other requests have changed in the same moment", async () => {
+    const browser = await signIn("tisha");
+    const { users } = database.repositories;
+    const update = users.update.bind(users);
+    // The request has read the person already, and before it writes, two others are done.
+    vi.spyOn(users, "update").mockImplementationOnce(async (id, change) => {
+      await update(id, { theme: "dark" });
+      await update(id, { currency: "EUR" });
+      return update(id, change);
+    });
+    const expected = { theme: "dark", currency: "EUR", timeZone: "Europe/Dublin" };
+    expect(profileOf(await browser.send("patch", "/me", { timeZone: "Europe/Dublin" }))).toMatchObject(expected);
+
+    const themes = ["light", "dark", "system", "light"] as const;
+    const answers = await Promise.all(themes.map((theme) => browser.send("patch", "/me", { theme })));
+    expect(answers.map((answer) => profileOf(answer).theme)).toEqual(themes);
+  });
+
+  it("keeps a new theme when a photo is changed or removed in the same moment", async () => {
+    const browser = await signIn("tisha");
+    const { id } = await show(browser);
+    const { users, files: rows } = database.repositories;
+    const totalSize = rows.totalSize.bind(rows);
+    vi.spyOn(rows, "totalSize").mockImplementationOnce(async () => {
+      await users.update(id, { theme: "dark" });
+      return totalSize();
+    });
+    expect(profileOf(await browser.upload("/me/photo", await aPhoto()))).toMatchObject({ theme: "dark", photoUrl: expect.any(String) as string });
+
+    const release = rows.release.bind(rows);
+    vi.spyOn(rows, "release").mockImplementationOnce(async (...args) => {
+      await users.update(id, { theme: "light" });
+      return release(...args);
+    });
+    expect(profileOf(await browser.send("delete", "/me/photo"))).toMatchObject({ theme: "light", photoUrl: null });
+  });
+
   it("refuses what is not in the lists", async () => {
     const browser = await signIn("tisha");
     const wrong = { name: "", theme: "pink", currency: "XYZ", timeZone: "Moon/Base" };

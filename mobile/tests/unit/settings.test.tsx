@@ -1,10 +1,10 @@
 import type { Profile } from "@life-pulse/shared";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { File } from "expo-file-system";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { shareAsync } from "expo-sharing";
 import { Appearance, Platform } from "react-native";
-import { fakeApi, nadia, ok, openApp, refused, safePlace, tisha } from "./open-app.ts";
+import { fakeApi, held, nadia, ok, openApp, refused, safePlace, tisha } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
 jest.mock("@livekit/react-native", () => ({ registerGlobals: jest.fn() }));
@@ -61,6 +61,40 @@ describe(`the settings on ${Platform.OS}`, () => {
     await press("Dark");
     expect(await screen.findByText("The database is not ready.")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Like my phone" })).toBeChecked();
+  });
+
+  it("keep every quick change, whatever the answers say about the other ones", async () => {
+    const api = await openSettings();
+    const { answer, waiting } = held();
+    api.routes["PATCH /me"] = answer;
+    await press("Dark");
+    await fireEvent.press(screen.getByLabelText("Currency, Bangladeshi taka (৳)"));
+    await press("Euro (€)");
+    expect(waiting.map(({ body }) => body)).toEqual([{ theme: "dark" }]);
+    // Each answer has old values of the other field, like the first version of the API gave them.
+    await act(() => Promise.resolve(waiting[0]!.go(ok({ ...tisha, theme: "dark" }))));
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    await act(() => Promise.resolve(waiting[1]!.go(ok({ ...tisha, currency: "EUR" }))));
+    expect(await screen.findByLabelText("Currency, Euro (€)")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    expect(safePlace.get("theme")).toBe("dark");
+  });
+
+  it("put back only the one that failed", async () => {
+    const api = await openSettings();
+    const { answer, waiting } = held();
+    api.routes["PATCH /me"] = answer;
+    await press("Dark");
+    await press("Light");
+    await act(() => Promise.resolve(waiting[0]!.go(ok({ ...tisha, theme: "dark" }))));
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Light" })).toBeChecked());
+    api.profile = { ...tisha, theme: "dark" };
+    await act(() => Promise.resolve(waiting[1]!.go(refused(503, "unavailable", "The database is not ready."))));
+    expect(await screen.findByText("The database is not ready.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await fireEvent.press(screen.getByLabelText("Close the message"));
+    await waitFor(() => expect(screen.queryByText("The database is not ready.")).toBeNull());
   });
 
   it("send a small photo, and nothing when nobody chose one", async () => {

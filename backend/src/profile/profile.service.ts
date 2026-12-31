@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { ChangeProfile, Export, Profile } from "@life-pulse/shared";
 import { PasswordsService } from "../auth/passwords.service.ts";
+import { AppError } from "../common/errors/app-error.ts";
 import { emails } from "../emails/email-contents.ts";
 import { Mailer } from "../emails/mailer.ts";
 import { FilesService } from "../files/files.service.ts";
@@ -49,30 +50,39 @@ export class ProfileService {
       ...(currency !== undefined && { currency }),
       ...(theme !== undefined && { theme }),
     };
-    await this.database.repositories.users.update(user.id, change);
-    return this.show({ ...current, user: { ...user, ...change } });
+    return this.showNow(current, await this.database.repositories.users.update(user.id, change));
   }
 
   async changePhoto(current: CurrentSession, file: Uint8Array, network: string): Promise<Profile> {
     const { user } = current;
-    let photoFileId: string | null = null;
+    let changed: User | null = null;
     await this.files.addPhoto(user, file, network, async ({ users, files }, photo) => {
       // Read again, because another device can have changed the photo during the upload.
       const before = (await users.find(user.id))?.photoFileId;
-      await users.update(user.id, { photoFileId: photo.id });
+      changed = await users.update(user.id, { photoFileId: photo.id });
       if (before) await files.release(user.id, before, new Date());
-      photoFileId = photo.id;
     });
     this.files.cleanUpSoon();
-    return this.show({ ...current, user: { ...user, photoFileId } });
+    return this.showNow(current, changed);
   }
 
   async removePhoto(current: CurrentSession): Promise<Profile> {
     const { user } = current;
     await this.limiter.take(limits.changes, user.id);
-    if (user.photoFileId) await this.database.repositories.files.release(user.id, user.photoFileId, new Date());
+    const { users, files } = this.database.repositories;
+    const photo = (await users.find(user.id))?.photoFileId;
+    if (photo) await files.release(user.id, photo, new Date());
     this.files.cleanUpSoon();
-    return this.show({ ...current, user: { ...user, photoFileId: null } });
+    return this.showNow(current, await users.find(user.id));
+  }
+
+  /**
+   * Answers with what the database says after a change. The person of the session was read at the start of the request,
+   * and another request can have changed something since then.
+   */
+  private showNow(current: CurrentSession, user: User | null): Promise<Profile> {
+    if (!user) throw new AppError("not_signed_in", "Please log in first.");
+    return this.show({ ...current, user });
   }
 
   async export(user: User): Promise<Export> {

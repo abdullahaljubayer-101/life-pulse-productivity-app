@@ -19,7 +19,10 @@ export function createMemoryUserRepository(run: RunStep): UserRepository {
     update: (id, change) =>
       run(({ users }) => {
         const user = users.get(id);
-        if (user) users.set(id, { ...user, ...change });
+        if (!user) return null;
+        const changed = { ...user, ...change };
+        users.set(id, changed);
+        return { ...changed };
       }),
 
     remove: (id) => run((store) => removeUser(store, id)),

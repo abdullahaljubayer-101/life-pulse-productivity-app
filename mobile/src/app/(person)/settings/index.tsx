@@ -73,7 +73,7 @@ function NameForm() {
     first: { name },
     schema: z.object({ name: nameSchema }),
     send: (change) => sendToApi("PATCH", "/me", profileSchema, change),
-    onDone: (profile) => saveProfile(queryClient, profile),
+    onDone: (saved) => saveProfile(queryClient, saved, ["name"]),
   });
   return (
     <>
@@ -93,7 +93,6 @@ function LooksPart() {
   return (
     <Part title="Look and region">
       <ChoiceRow label="Theme" choices={themeChoices} value={theme} onChange={(value) => save.mutate({ theme: value })} />
-      {save.error && <ErrorText>{save.error.message}</ErrorText>}
       <SettingRow title="Currency" value={`${currencies[currency].name} (${currencies[currency].sign})`} href="/settings/currency" />
       <SettingRow title="Time zone" value={cityOf(timeZone)} href="/settings/time-zone" />
       <AppText color="quiet" className="text-sm">

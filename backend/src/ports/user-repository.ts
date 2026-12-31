@@ -24,7 +24,8 @@ export interface UserRepository {
   create(user: User): Promise<boolean>;
   find(id: string): Promise<User | null>;
   findBySubject(authSubject: string): Promise<User | null>;
-  update(id: string, change: UserChange): Promise<void>;
+  /** Returns the person as they are now, also with what another request has changed a moment before. */
+  update(id: string, change: UserChange): Promise<User | null>;
 
   /** Removes the person with everything that belongs to them. Their files go on the list of files to remove. */
   remove(id: string): Promise<void>;

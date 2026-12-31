@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorOf, follow, heading, press, type } from "./helpers.ts";
-import { fakeApi, nadia, ok, openApp, refused, tisha } from "./open-app.tsx";
+import { fakeApi, held, nadia, ok, openApp, refused, tisha } from "./open-app.tsx";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
   delete document.documentElement.dataset.theme;
@@ -71,6 +72,113 @@ describe("the settings", () => {
     press("Log out on all devices");
     expect(await screen.findByText("You are logged out on all devices.")).toBeTruthy();
     expect(shownTheme()).toBeUndefined();
+  });
+});
+
+describe("quick changes", () => {
+  const theme = () => screen.getByRole<HTMLInputElement>("radio", { name: "Dark" }).checked;
+  const currency = () => screen.getByLabelText<HTMLSelectElement>("Currency").value;
+  const zone = () => screen.getByLabelText<HTMLSelectElement>("Time zone").value;
+  const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const changesOf = (api: ReturnType<typeof fakeApi>) => api.sent.map(({ body }) => body);
+
+  /** Three fields at once. The API gets them one after the other. */
+  async function changeThree() {
+    const api = await openSettings();
+    const { answer, waiting } = held();
+    api.routes["PATCH /me"] = answer;
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    choose("Currency", "EUR");
+    choose("Time zone", "Europe/Dublin");
+    await waitFor(() => expect([theme(), currency(), zone()]).toEqual([true, "EUR", "Europe/Dublin"]));
+    return { api, waiting };
+  }
+  const shown = () => [shownTheme(), localStorage.getItem("theme"), currency(), zone()];
+
+  it("of three fields all stay, also when each answer holds old values of the others", async () => {
+    const { api, waiting } = await changeThree();
+    for (const [place, change] of [{ theme: "dark" }, { currency: "EUR" }, { timeZone: "Europe/Dublin" }].entries()) {
+      await waitFor(() => expect(waiting).toHaveLength(place + 1));
+      // Exactly what the first version of the API did: the person from the start of the request, and this one change.
+      waiting[place]!.go(ok({ ...tisha, ...change }));
+      expect(shown()).toEqual(["dark", "dark", "EUR", "Europe/Dublin"]);
+    }
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(shown()).toEqual(["dark", "dark", "EUR", "Europe/Dublin"]);
+    expect(changesOf(api)).toEqual([{ theme: "dark" }, { currency: "EUR" }, { timeZone: "Europe/Dublin" }]);
+  });
+
+  it("of the same field are sent in order, and the last one counts", async () => {
+    const api = await openSettings();
+    const { answer, waiting } = held();
+    api.routes["PATCH /me"] = answer;
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Light" }));
+    await waitFor(() => expect(shownTheme()).toBe("light"));
+    expect(changesOf(api)).toEqual([{ theme: "dark" }]);
+    waiting[0]!.go(ok({ ...tisha, theme: "dark" }));
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    // The answer to the first tap does not switch the theme back for a moment.
+    expect(shownTheme()).toBe("light");
+    waiting[1]!.go(ok({ ...tisha, theme: "light" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect([shownTheme(), localStorage.getItem("theme")]).toEqual(["light", "light"]);
+  });
+
+  it("stay when an answer comes that is older than they are", async () => {
+    const api = await openSettings();
+    const { answer: session, waiting: sessions } = held();
+    const { answer, waiting } = held();
+    Object.assign(api.routes, { "GET /session": session, "PATCH /me": answer });
+    // Coming back to the page asks who is logged in, and this answer takes its time.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 120_000 });
+    window.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(sessions).toHaveLength(1));
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]!.go(ok({ ...tisha, theme: "dark" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    sessions[0]!.go(ok({ profile: tisha }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(shownTheme()).toBe("dark");
+    vi.useRealTimers();
+  });
+
+  it("go back alone when one of them fails, and the page says why until the next change", async () => {
+    const { api, waiting } = await changeThree();
+    waiting[0]!.go(ok({ ...tisha, theme: "dark" }));
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]!.go(refused(503, "unavailable", "The database is not ready."));
+    await waitFor(() => expect(waiting).toHaveLength(3));
+    await waitFor(() => expect(shown()).toEqual(["dark", "dark", "BDT", "Europe/Dublin"]));
+    api.profile = { ...tisha, theme: "dark", timeZone: "Europe/Dublin" };
+    waiting[2]!.go(ok(api.profile));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("The database is not ready.");
+    expect(shown()).toEqual(["dark", "dark", "BDT", "Europe/Dublin"]);
+
+    choose("Currency", "INR");
+    await waitFor(() => expect(waiting).toHaveLength(4));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    waiting[3]!.go(refused(503, "unavailable", "The database is not ready."));
+    expect((await screen.findByRole("alert")).textContent).toBe("The database is not ready.");
+    press("Close the message");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("stay when a photo or a name is saved with an older theme in its answer", async () => {
+    const api = await openSettings({ ...tisha, photoUrl: "data:image/webp;base64,AAAA" });
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    await screen.findByText("Saved.");
+    api.routes["DELETE /me/photo"] = ok({ ...tisha, photoUrl: null });
+    press("Remove photo");
+    expect(await screen.findByRole("button", { name: "Add a photo" })).toBeTruthy();
+    expect(shownTheme()).toBe("dark");
+    api.routes["PATCH /me"] = ok({ ...tisha, name: "Tisha K" });
+    type("Name", "Tisha K");
+    press("Save the name");
+    expect(await screen.findByRole("link", { name: /^Tisha K ?Settings$/ })).toBeTruthy();
+    expect(shownTheme()).toBe("dark");
   });
 });
 

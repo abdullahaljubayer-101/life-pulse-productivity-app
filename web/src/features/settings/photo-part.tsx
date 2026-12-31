@@ -22,7 +22,7 @@ export function PhotoPart() {
       form.set("photo", await shrinkPhoto(file), "photo.jpg");
       return sendToApi("PUT", "/me/photo", profileSchema, form);
     },
-    onSuccess: (profile) => saveProfile(queryClient, profile),
+    onSuccess: (saved) => saveProfile(queryClient, saved, ["photoUrl"]),
   });
 
   return (
