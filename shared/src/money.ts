@@ -40,6 +40,9 @@ export const newEntrySchema = z.object({
 /** Without the currency: 100 taka do not become 100 dollars. */
 export const changeEntrySchema = z.object(entryFields).partial();
 
+/** No entry and no budget is older than this. */
+export const firstMoneyDay = "2000-01-01";
+
 /** `null` means that there is no budget from this month on. */
 export const setBudgetSchema = z.object({ amount: amountSchema.nullable(), currency: currencySchema });
 
