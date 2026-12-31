@@ -23,18 +23,11 @@ appId: ${APP_ID}
       - swipe:
           start: 25%, 0%
           end: 25%, 80%
-      - tapOn: ".*Stretch.*"
-      - extendedWaitUntil:
-          visible: "${TEXT}"
-          timeout: 15000
-          optional: true
-      # In this list, a push to the right opens it too.
-      - runFlow:
-          when: { notVisible: "${TEXT}" }
-          commands:
-            - swipe:
-                from: ".*Stretch.*"
-                direction: RIGHT
+      # A tap of Maestro does nothing in this list. A push to the right shows the button that opens it.
+      - swipe:
+          from: ".*Stretch.*"
+          direction: RIGHT
+      - tapOn: "Open"
 - extendedWaitUntil:
     visible: "${TEXT}"
     timeout: 60000

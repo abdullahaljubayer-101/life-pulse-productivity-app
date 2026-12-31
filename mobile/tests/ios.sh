@@ -6,6 +6,9 @@ save_log() {
   xcrun simctl spawn booted log show --last 10m --style compact --predicate 'process == "LifePulse" OR process == "Expo Go"' > results/phone-log.txt || true
   # The lines of the tool that looks at the screen would hide the ones of the app.
   grep --invert-match "com.apple.dt.xctest" results/phone-log.txt | grep --ignore-case -E "fatal|exception|error" | cut -c1-300 | tail -n 60 || true
+  echo "Requests of the app without an answer:"
+  xcrun simctl spawn booted log show --last 40m --style compact \
+    --predicate '(process == "LifePulse" OR process == "Expo Go") AND eventMessage CONTAINS "finished with error"' | cut -c1-300 | tail -n 20 || true
   echo "What iOS did with notifications:"
   xcrun simctl spawn booted log show --last 10m --style compact \
     --predicate 'subsystem == "com.apple.UserNotifications" AND (eventMessage CONTAINS "lifepulse" OR eventMessage CONTAINS "Exponent")' > results/notification-log.txt || true

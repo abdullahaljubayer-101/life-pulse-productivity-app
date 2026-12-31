@@ -44,6 +44,17 @@ appId: ${APP_ID}
 - tapOn: "Add the to-do"
 - extendedWaitUntil:
     visible: "Allow"
+    timeout: 30000
+    optional: true
+# On a slow machine, the answer of the API once did not come in time. The app then asks to try again, so this does.
+# The log of the app at the end of the run says why.
+- runFlow:
+    when: { visible: "The server cannot be reached.*" }
+    commands:
+      - takeScreenshot: todo-reminder-3-no-answer
+      - tapOn: "Add the to-do"
+- extendedWaitUntil:
+    visible: "Allow"
     timeout: 60000
 - takeScreenshot: todo-reminder-3-permission
 - tapOn: "Allow"
