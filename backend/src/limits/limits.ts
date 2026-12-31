@@ -1,3 +1,5 @@
+import type { User } from "../ports/user-repository.ts";
+
 export interface Limit {
   name: string;
   max: number;
@@ -51,12 +53,21 @@ export const limits = {
   changes: { name: "changes:person", max: 120, seconds: minutes(1) },
   exports: { name: "exports:person", max: 10, seconds: hours(1), reason: "You have downloaded your data many times." },
 
+  /** To-dos, projects and categories. A visit has less room, because 300 of them share the free database. */
+  newThingsOfPerson: { name: "new-things:person", max: 300, seconds: day, reason: "You have added very much today." },
+  newThingsOfVisit: { name: "new-things:visit", max: 60, seconds: day, reason: "A demo visit has room for 60 new things." },
+
   visitsOfNetwork: { name: "visits:network", max: 100, seconds: day, reason: "The demo was opened many times from your network today." },
 
   photosOfPerson: { name: "photos:person", max: 30, seconds: day, reason: "You have added many photos today." },
   photosOfVisit: { name: "photos:visit", max: 10, seconds: day, reason: "A demo visit has room for 10 photos." },
   photosOfDemoNetwork: { name: "photos:demo-network", max: 100, seconds: day, reason: "Your network has added many demo photos today." },
 } as const satisfies Record<string, Limit>;
+
+export const newThingsOf = ({ kind }: User): Limit => (kind === "demo" ? limits.newThingsOfVisit : limits.newThingsOfPerson);
+
+/** How much one person can have at the same time. All open to-dos go to the apps in one answer. */
+export const room = { todos: 5000, openTodos: 500, projects: 100, categories: 30 } as const;
 
 /** A code of 6 digits has a million possibilities, and this many tries. */
 export const triesPerCode = 5;

@@ -9,6 +9,7 @@ import type { Database } from "../ports/database.ts";
 import { BACKGROUND_TASKS, DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import type { Visit } from "../ports/visit-repository.ts";
+import { addFirstThings } from "../samples/first-things.ts";
 import { CleanupService } from "../tasks/cleanup.service.ts";
 
 const minute = 60_000;
@@ -44,9 +45,10 @@ export class DemoService {
       timeZone,
       createdAt: now,
     };
-    await this.database.transaction(async ({ visits, users }) => {
-      await visits.create(visit);
-      await users.create(nadia);
+    await this.database.transaction(async (own) => {
+      await own.visits.create(visit);
+      await own.users.create(nadia);
+      await addFirstThings(own, nadia);
     });
     return { nadia, endsAt: visit.endsAt };
   }

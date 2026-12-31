@@ -12,6 +12,11 @@ export function createUserRepository(db: Kysely<Tables>): UserRepository {
   return {
     find,
 
+    async findToChange(id) {
+      const row = await db.selectFrom("users").selectAll().where("id", "=", id).forUpdate().executeTakeFirst();
+      return row ? toUser(row) : null;
+    },
+
     async create(user) {
       const row = await db
         .insertInto("users")

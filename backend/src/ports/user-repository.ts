@@ -23,6 +23,8 @@ export interface UserRepository {
   /** Returns `false` and changes nothing when this login has a person already. */
   create(user: User): Promise<boolean>;
   find(id: string): Promise<User | null>;
+  /** Only in a transaction. Other requests that ask in the same way wait until its end. */
+  findToChange(id: string): Promise<User | null>;
   findBySubject(authSubject: string): Promise<User | null>;
   /** Returns the person as they are now, also with what another request has changed a moment before. */
   update(id: string, change: UserChange): Promise<User | null>;

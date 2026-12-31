@@ -66,6 +66,13 @@ async function useEverything(device: Device) {
   await device.upload("/me/photo", await aPhoto("jpeg", 80, 80));
   await device.upload("/me/photo", await aPhoto("png", 80, 80));
   await device.send("get", "/me/export");
+
+  const { body: project } = (await device.send("post", "/projects", { name: "Own project", deadline: "2027-02-01" })) as { body: { id: string } };
+  const { body: category } = (await device.send("post", "/categories", { name: "Own category" })) as { body: { id: string } };
+  const repeat = { every: "day", until: null };
+  const todo = { title: "Own to-do", dueDay: "2027-01-10", projectId: project.id, categoryId: category.id, repeat, steps: [{ title: "Own step" }] };
+  const { body: added } = (await device.send("post", "/todos", todo)) as { body: { id: string } };
+  await device.send("put", `/todos/${added.id}/done`);
 }
 
 async function realPerson(name: string, device: Device) {
@@ -104,6 +111,8 @@ describe("the nightly cleanup", () => {
 
     const before = await everything();
     expect([before.visits!.length, before.users!.length, before.photos!.length]).toEqual([3, 5, 5]);
+    // Each of the five has the samples, an own to-do and the one that comes after it.
+    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 5]);
     // Limits that are over may go too.
     const now = new Date();
     const isOver = (row: string) => {
@@ -137,6 +146,7 @@ describe("the nightly cleanup", () => {
     expect((await runNightly().expect(200)).body).toEqual({ ran: true });
     const left = await everything();
     expect([left.visits, left.users, left.sessions, left.files, left.file_removals, left.photos]).toEqual([[], [], [], [], [], []]);
+    expect([left.categories, left.projects, left.todos, left.todo_steps]).toEqual([[], [], [], []]);
   });
 
   it("runs again when a part of it has failed, and does the rest anyway", async () => {

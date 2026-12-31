@@ -11,7 +11,9 @@ import type { BackgroundTasks } from "../ports/background-tasks.ts";
 import type { Database } from "../ports/database.ts";
 import { BACKGROUND_TASKS, DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
+import { toProject } from "../projects/project-answers.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
+import { toTodo } from "../todos/todo-answers.ts";
 
 /** Every method takes the person of the session and no other id, so nobody can ask for somebody else. */
 @Injectable()
@@ -88,6 +90,7 @@ export class ProfileService {
   async export(user: User): Promise<Export> {
     await this.limiter.take(limits.exports, user.id);
     const photo = await this.files.read(user.id, user.photoFileId);
+    const { todos, projects, categories } = this.database.repositories;
     return {
       app: "Life Pulse",
       exportedAt: new Date().toISOString(),
@@ -100,6 +103,9 @@ export class ProfileService {
         createdAt: user.createdAt.toISOString(),
       },
       photo: photo && { type: photo.type, base64: Buffer.from(photo.bytes).toString("base64") },
+      todos: (await todos.listAll(user.id)).map(toTodo),
+      projects: (await projects.list(user.id)).map(toProject),
+      categories: (await categories.list(user.id)).map(({ name }) => name),
     };
   }
 

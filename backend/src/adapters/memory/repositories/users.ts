@@ -2,6 +2,8 @@ import type { UserRepository } from "../../../ports/user-repository.ts";
 import { removeUser, type RunStep } from "../store.ts";
 
 export function createMemoryUserRepository(run: RunStep): UserRepository {
+  const find = (id: string) => run(({ users }) => structuredClone(users.get(id) ?? null));
+
   return {
     create: (user) =>
       run(({ users }) => {
@@ -11,7 +13,8 @@ export function createMemoryUserRepository(run: RunStep): UserRepository {
         return true;
       }),
 
-    find: (id) => run(({ users }) => structuredClone(users.get(id) ?? null)),
+    find,
+    findToChange: find,
 
     findBySubject: (authSubject) =>
       run(({ users }) => structuredClone([...users.values()].find((user) => user.authSubject === authSubject) ?? null)),

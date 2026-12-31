@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { currencyCodes, themes } from "./preferences.ts";
+import { projectSchema, todoSchema } from "./todo.ts";
 
 // What both apps send and get for accounts. The messages stand under the inputs.
 
@@ -121,6 +122,9 @@ export const exportSchema = z.object({
   exportedAt: z.iso.datetime(),
   profile: profileSchema.pick({ name: true, email: true, timeZone: true, currency: true, theme: true, createdAt: true }),
   photo: z.object({ type: z.string(), base64: z.string() }).nullable(),
+  todos: z.array(todoSchema),
+  projects: z.array(projectSchema),
+  categories: z.array(z.string()),
 });
 
 /** With the time zone of the device, "today" in the demo is also today for the visitor. */

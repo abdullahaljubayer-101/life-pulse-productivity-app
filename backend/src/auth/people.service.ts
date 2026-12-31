@@ -5,6 +5,7 @@ import type { Login } from "../ports/auth-provider.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
+import { addFirstThings } from "../samples/first-things.ts";
 
 export interface Arrival {
   user: User;
@@ -37,7 +38,12 @@ export class PeopleService {
       ...firstPreferences,
       createdAt: new Date(),
     };
-    if (await users.create(user)) return { user, isNew: true };
+    const isNew = await this.database.transaction(async (own) => {
+      if (!(await own.users.create(user))) return false;
+      await addFirstThings(own, user);
+      return true;
+    });
+    if (isNew) return { user, isNew };
     // The same person signed in twice at the same moment, and the other request was first.
     return this.welcome({ subject, email });
   }
