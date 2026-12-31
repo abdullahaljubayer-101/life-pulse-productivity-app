@@ -25,3 +25,12 @@ modules.NotificationsServerRegistrationModule = {
   getRegistrationInfoAsync: jest.fn(async () => null),
   setRegistrationInfoAsync: jest.fn(async () => undefined),
 };
+
+// The Keychain of an iPhone, and the Keystore of Android. A test finds its values in `safePlace`.
+const safePlace = (globalThis.safePlace = new Map());
+modules.ExpoSecureStore = {
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
+  getValueWithKeySync: (key) => safePlace.get(key) ?? null,
+  setValueWithKeyAsync: async (value, key) => void safePlace.set(key, value),
+  deleteValueWithKeyAsync: async (key) => void safePlace.delete(key),
+};

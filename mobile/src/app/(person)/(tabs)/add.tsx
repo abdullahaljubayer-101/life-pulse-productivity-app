@@ -2,12 +2,12 @@ import { sections, type SectionKey } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { ArrowRight } from "lucide-react-native";
 import { Pressable } from "react-native";
-import { AppText } from "../../components/app-text.tsx";
-import { blockColors, iconOn, textOn } from "../../components/block-colors.ts";
-import { Icon } from "../../components/icon.tsx";
-import { PageHeader } from "../../components/page-header.tsx";
-import { Page } from "../../components/page.tsx";
-import { sectionIcons } from "../../components/section-icons.ts";
+import { AppText } from "../../../components/app-text.tsx";
+import { blockColors, iconOn, textOn } from "../../../components/block-colors.ts";
+import { Icon } from "../../../components/icon.tsx";
+import { PageHeader } from "../../../components/page-header.tsx";
+import { Page } from "../../../components/page.tsx";
+import { sectionIcons } from "../../../components/section-icons.ts";
 
 const kinds: { key: SectionKey; name: string }[] = [
   { key: "todos", name: "To-do" },

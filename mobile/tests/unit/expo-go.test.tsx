@@ -5,7 +5,7 @@ import { prepareCalls } from "../../src/features/calls/calls.ts";
 import { askForPushToken, listenForPushToken } from "../../src/features/notifications/push.ts";
 import { sendTestReminder } from "../../src/features/notifications/reminders.ts";
 import { channels, pushTokens, reminders } from "./native-parts.ts";
-import { openApp } from "./open-app.ts";
+import { fakeApi, openApp } from "./open-app.ts";
 
 // Expo Go says so itself, through one native part that only it has. Everything that asks for it must see the same.
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => true, getExpoGoProjectConfig: () => null }));
@@ -14,6 +14,8 @@ jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => tru
 jest.mock("@livekit/react-native", () => {
   throw new Error("LiveKit was loaded in Expo Go");
 });
+
+beforeEach(() => void fakeApi(null));
 
 describe(`in Expo Go on ${Platform.OS}`, () => {
   it("does not load LiveKit", async () => {

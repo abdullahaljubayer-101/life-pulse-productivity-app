@@ -15,7 +15,8 @@ export const accountTexts = {
   resetCodeSent: (email: string) =>
     `If ${email} has a login, a code is on its way. It can take a minute. Please look in the spam folder too.`,
   password: "At least 10 characters, with a letter and a number.",
-  sharedLogin: "It is the same login as in the other apps by Abdullah Al Jubayer.",
+  newPasswordCounts: "The new password counts everywhere. It is the same login as in the other apps by Abdullah Al Jubayer.",
+  passwordChanged: "Your password is changed. All other devices are logged out.",
   newHere: "Your login works here too. Please check your name, and then you are ready.",
 
   demoEnds: (endsAt: string, timeZone: string) =>
@@ -29,7 +30,7 @@ export const accountTexts = {
   sessionOver: "Please log in first.",
 
   timeThere: (timeZone: string, now: Date) => `In ${cityOf(timeZone)} it is ${clockTime(now, timeZone)} now.`,
-  photoHint: "JPEG, PNG or WebP. The place where it was taken is removed.",
+  photoHint: "It gets small and square, and the place where it was taken is removed.",
   exportHint: "One file with your profile and photo. To-dos, money and the rest join it when they are built.",
   notYet: "Reminder times and the choice of notifications come together with the notifications. They are not built yet.",
   demoAccount: "The demo has no password and sends no emails. With an account, you can change your password, log out on all devices and delete your account.",

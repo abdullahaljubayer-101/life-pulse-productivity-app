@@ -1,0 +1,53 @@
+import { accountTexts, sessionSchema, type Profile, type SignedIn } from "@life-pulse/shared";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { getFromApi } from "../../api/client.ts";
+import { safeStore } from "./safe-store.ts";
+import { removeExports } from "../settings/export-file.ts";
+import { showTheme } from "./theme.ts";
+
+/** Who uses the app now. */
+export interface Session {
+  profile: Profile | null;
+  /** Why nobody is logged in any more. The first page shows it. */
+  farewell: string | null;
+}
+
+const key = ["session"];
+
+export const sessionQuery = queryOptions({
+  queryKey: key,
+  queryFn: async ({ client }): Promise<Session> => {
+    const { profile } = await getFromApi("/session", sessionSchema);
+    // The key of a session that is over opens nothing any more.
+    if (!profile) await safeStore.write("session", null);
+    return profile ? { profile, farewell: null } : ended(client.getQueryData<Session>(key));
+  },
+  staleTime: 60_000,
+});
+
+/** A demo ends by itself, so a visitor needs to hear why the page has changed. */
+const ended = (before: Session | undefined): Session => ({
+  profile: null,
+  farewell: before?.farewell ?? (before?.profile?.demo ? accountTexts.demoOver : null),
+});
+
+/** Keeps what the API gives after every way to log in. A demo gives no `deviceToken`, so the one before stays. */
+export async function startSession(queryClient: QueryClient, { token, deviceToken }: SignedIn): Promise<void> {
+  await safeStore.write("session", token);
+  if (deviceToken) await safeStore.write("device", deviceToken);
+  queryClient.clear();
+}
+
+/** Forgets everything that belongs to the person before. */
+export async function endSession(queryClient: QueryClient, farewell?: string): Promise<void> {
+  await safeStore.write("session", null);
+  // The next person on this phone may like another theme.
+  showTheme("system");
+  removeExports();
+  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== key[0] });
+  queryClient.setQueryData<Session>(key, (before) => (farewell ? { profile: null, farewell } : ended(before)));
+}
+
+export function saveProfile(queryClient: QueryClient, profile: Profile): void {
+  queryClient.setQueryData<Session>(key, { profile, farewell: null });
+}

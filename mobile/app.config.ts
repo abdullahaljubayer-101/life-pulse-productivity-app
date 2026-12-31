@@ -8,6 +8,11 @@ const blue = "#8fc7ff";
 // Android refuses unencrypted addresses. Only a test build talks to an API on the same computer, so only it may use one.
 const usesPlainHttp = process.env.EXPO_PUBLIC_API_URL?.startsWith("http://") ?? false;
 
+const callPermissions = {
+  cameraPermission: "Life Pulse uses the camera only in your video calls.",
+  microphonePermission: "Life Pulse uses the microphone only in your calls.",
+};
+
 const config: ExpoConfig = {
   name,
   slug: "life-pulse",
@@ -54,14 +59,15 @@ const config: ExpoConfig = {
         },
       },
     ],
-    "@livekit/react-native-expo-plugin",
+    // Photos come from the photo picker of the phone, which needs no permission. An iPhone wants the sentence anyway.
+    // The two others are the ones of the calls: "false" would take the camera and the microphone from them too.
     [
-      "@config-plugins/react-native-webrtc",
-      {
-        cameraPermission: "Life Pulse uses the camera only in your video calls.",
-        microphonePermission: "Life Pulse uses the microphone only in your calls.",
-      },
+      "expo-image-picker",
+      { photosPermission: "Life Pulse uses the photo that you choose for your profile.", ...callPermissions },
     ],
+    ["expo-secure-store", { faceIDPermission: false }],
+    "@livekit/react-native-expo-plugin",
+    ["@config-plugins/react-native-webrtc", callPermissions],
   ],
 };
 

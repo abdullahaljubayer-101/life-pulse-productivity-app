@@ -8,6 +8,7 @@ import { Page } from "../components/page.tsx";
 import { TextLink } from "../components/text-link.tsx";
 import { callsWorkHere } from "../features/calls/calls.ts";
 import { sendTestReminder } from "../features/notifications/reminders.ts";
+import { ServerBlock } from "../features/server/server-block.tsx";
 import { usePushState, type PushState } from "../features/notifications/use-push-state.ts";
 import { appVersion, buildKey } from "../version.ts";
 
@@ -21,7 +22,8 @@ export default function PhoneScreen() {
   };
 
   return (
-    <Page header={<PageHeader title="What works on this phone" color="habits" withBack />}>
+    <Page header={<PageHeader title="What works on this phone" color="habits" withBack backTo="/" />}>
+      <ServerBlock />
       <Part title="Reminders" text={reminderMessages[reminder]}>
         {reminder === "not-allowed" ? (
           <Button title="Open the phone settings" onPress={() => void Linking.openSettings()} className="self-start" />

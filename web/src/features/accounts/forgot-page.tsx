@@ -64,7 +64,7 @@ function ResetForm({ waiting, onDone }: { waiting: WaitingCode; onDone: () => vo
         error={errors.password}
       />
       <p className="text-sm text-quiet-text">
-        The new password counts everywhere. {accountTexts.sharedLogin} You are logged out of Life Pulse on all other devices.
+        {accountTexts.newPasswordCounts} You are logged out of Life Pulse on all other devices.
       </p>
       <FormEnd button="Save and log in" message={message} isSending={isSending} />
     </form>

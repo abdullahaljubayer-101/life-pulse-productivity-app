@@ -1,27 +1,40 @@
-import { greetingAt, longDate, sections, type SectionKey } from "@life-pulse/shared";
+import { greetingAt, hourOf, longDate, sections, type SectionKey } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AppText } from "../../components/app-text.tsx";
-import { blockColors, iconOn, textOn } from "../../components/block-colors.ts";
-import { Icon } from "../../components/icon.tsx";
-import { sectionIcons } from "../../components/section-icons.ts";
-import { SideBySide } from "../../components/side-by-side.tsx";
-import { TextLink } from "../../components/text-link.tsx";
-import { ServerBlock } from "../../features/server/server-block.tsx";
+import { AppText } from "../../../components/app-text.tsx";
+import { Avatar } from "../../../components/avatar.tsx";
+import { blockColors, iconOn, textOn } from "../../../components/block-colors.ts";
+import { Icon } from "../../../components/icon.tsx";
+import { sectionIcons } from "../../../components/section-icons.ts";
+import { SideBySide } from "../../../components/side-by-side.tsx";
+import { TextLink } from "../../../components/text-link.tsx";
+import { useProfile } from "../../../features/session/use-session.ts";
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const { name, photoUrl, timeZone } = useProfile();
   const now = new Date();
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-background">
       <ScrollView contentContainerClassName="gap-2.5 p-3.5 pb-8">
-        <View className="px-1.5 pt-3 pb-1.5">
-          <AppText accessibilityRole="header" weight="semibold" className="text-3xl">
-            {greetingAt(now.getHours())}
-          </AppText>
-          <AppText color="quiet">{longDate(now)}</AppText>
+        <View className="flex-row items-start gap-4 px-1.5 pt-3 pb-1.5">
+          <View className="flex-1">
+            <AppText accessibilityRole="header" weight="semibold" className="text-3xl">
+              {`${greetingAt(hourOf(now, timeZone))}, ${name}`}
+            </AppText>
+            <AppText color="quiet">{longDate(now, timeZone)}</AppText>
+          </View>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Settings"
+            testID="open-settings"
+            onPress={() => router.push("/settings")}
+            className="active:opacity-80"
+          >
+            <Avatar name={name} photoUrl={photoUrl} size={48} />
+          </Pressable>
         </View>
-        <ServerBlock />
         <Tile section="todos" className="min-h-44" />
         <SideBySide>
           <Tile section="habits" className="min-h-36" />

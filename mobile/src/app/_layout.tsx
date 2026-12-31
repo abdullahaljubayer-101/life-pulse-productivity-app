@@ -1,12 +1,15 @@
-import { isWorthAnotherTry } from "@life-pulse/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { isRunningInExpoGo } from "expo";
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { LogBox, Platform } from "react-native";
-import { DarkClocks } from "../components/dark-clock.ts";
+import { LogBox } from "react-native";
+import { createQueryClient } from "../api/query-client.ts";
+import { ClockStyle, DarkClocks, usePageOptions } from "../components/dark-clock.ts";
 import { prepareReminders } from "../features/notifications/reminders.ts";
+import { startSafeStore } from "../features/session/safe-store.ts";
+import { showLastTheme } from "../features/session/theme.ts";
+import { removeExports } from "../features/settings/export-file.ts";
 import { useAppFonts } from "../fonts.ts";
 import "../global.css";
 
@@ -16,33 +19,39 @@ void SplashScreen.preventAutoHideAsync();
 // The package tells in a yellow box that push messages do not work in Expo Go. The app says so itself, where it matters.
 if (isRunningInExpoGo()) LogBox.ignoreLogs([/expo-notifications/]);
 
-/**
- * In the installed iPhone app, the pages of the stack decide about the clock, and `StatusBar` changes nothing.
- * Everywhere else it is the other way round, and in Expo Go on an iPhone this setting of a page even stops the app.
- */
-const pagesDecideAboutClock = Platform.OS === "ios" && !isRunningInExpoGo();
-
 export default function RootLayout() {
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: isWorthAnotherTry, staleTime: 30_000 } } }));
+  const [queryClient] = useState(createQueryClient);
   const [darkClocks, setDarkClocks] = useState(0);
+  const [storeIsReady, setStoreIsReady] = useState(false);
   const clock = darkClocks > 0 ? "dark" : "auto";
-  const fontsAreReady = useAppFonts();
+  const isReady = useAppFonts() && storeIsReady;
 
   useEffect(() => {
     prepareReminders().catch((error: unknown) => console.warn("The channel for reminders could not be made", error));
+    startSafeStore()
+      .then(() => {
+        showLastTheme();
+        removeExports();
+      })
+      .catch((error: unknown) => console.warn("The safe store of the phone does not work", error))
+      .finally(() => setStoreIsReady(true));
   }, []);
 
   useEffect(() => {
-    if (fontsAreReady) SplashScreen.hide();
-  }, [fontsAreReady]);
+    if (isReady) SplashScreen.hide();
+  }, [isReady]);
 
-  if (!fontsAreReady) return null;
+  if (!isReady) return null;
   return (
     <QueryClientProvider client={queryClient}>
       <DarkClocks value={setDarkClocks}>
-        <StatusBar style={clock} />
-        <Stack screenOptions={{ headerShown: false, ...(pagesDecideAboutClock && { statusBarStyle: clock }) }} />
+        <ClockStyle value={clock}>
+          <StatusBar style={clock} />
+          <Pages />
+        </ClockStyle>
       </DarkClocks>
     </QueryClientProvider>
   );
 }
+
+const Pages = () => <Stack screenOptions={usePageOptions()} />;

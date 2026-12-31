@@ -17,7 +17,7 @@ export function PasswordPage() {
     send: (input) => sendToApi("PUT", "/me/password", doneSchema, input),
     onDone: () =>
       navigate("/settings", {
-        state: { notice: "Your password is changed. All other devices are logged out." } satisfies PageState,
+        state: { notice: accountTexts.passwordChanged } satisfies PageState,
       }),
   });
 
@@ -28,7 +28,7 @@ export function PasswordPage() {
         <p className="px-1">{accountTexts.demoAccount}</p>
       ) : (
         <form {...form} className="flex max-w-md flex-col gap-5 px-1">
-          <p>The new password counts everywhere. {accountTexts.sharedLogin}</p>
+          <p>{accountTexts.newPasswordCounts}</p>
           <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
           <TextField
             label="Password now"

@@ -1,9 +1,72 @@
+import type { Profile } from "@life-pulse/shared";
+import { File, Paths } from "expo-file-system";
 import { renderRouter } from "expo-router/testing-library";
 
-/** Opens the whole app at one address, with an API that answers like this. Without an answer, the API is still starting. */
-export async function openApp(path: string, answer: () => Promise<Response> = () => new Promise(() => undefined)) {
-  const ask = jest.fn<Promise<Response>, [string, RequestInit?]>(() => answer());
-  globalThis.fetch = ask as unknown as typeof fetch;
+export const safePlace = (globalThis as unknown as { safePlace: Map<string, string> }).safePlace;
+
+export const tisha: Profile = {
+  id: "4c1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f",
+  name: "Tisha",
+  email: "tisha@example.com",
+  photoUrl: null,
+  timeZone: "Asia/Dhaka",
+  currency: "BDT",
+  theme: "system",
+  createdAt: "2026-12-30T12:00:00.000Z",
+  demo: null,
+};
+export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: "2026-12-31T12:40:00.000Z" } };
+
+type Answer = (body: unknown) => Promise<Response>;
+
+const json = (body: object, status = 200) =>
+  Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response);
+export const ok = (body: object) => () => json(body);
+export const refused =
+  (status: number, code: string, message: string, fields: Record<string, string> = {}): Answer =>
+  () =>
+    json({ error: { code, message, fields, requestId: "1" } }, status);
+export const never: Answer = () => new Promise(() => undefined);
+
+/** An API that knows one person at a time, by the token that it gave. Each route can be changed during a test. */
+export function fakeApi(profile: Profile | null) {
+  const token = "token-of-this-session";
+  const api = {
+    profile,
+    routes: {} as Record<string, Answer>,
+    sent: [] as { route: string; address: string; body: unknown; headers: Record<string, string> }[],
+    /** An answer to a log-in: from then on, this person is logged in. */
+    letIn:
+      (person: Profile, isNew = false): Answer =>
+      () => {
+        api.profile = person;
+        return json({ next: "signed_in", isNew, token, deviceToken: person.demo ? null : "token-of-this-phone" });
+      },
+  };
+  safePlace.clear();
+  if (profile) safePlace.set("session", token);
+
+  api.routes["GET /health"] = ok({ status: "ok", database: "postgres", uptimeSeconds: 1 });
+  api.routes["GET /session"] = () =>
+    json({ profile: api.sent.at(-1)!.headers.Authorization === `Bearer ${token}` ? api.profile : null });
+  api.routes["PATCH /me"] = (change) => json((api.profile = { ...api.profile!, ...(change as object) }));
+  api.routes["POST /auth/sign-out"] = ok({ done: true });
+
+  globalThis.fetch = ((address: string, { method, body, headers }: RequestInit) => {
+    const route = `${method} ${address.split("/api")[1]}`;
+    const content: unknown = typeof body === "string" ? JSON.parse(body) : body;
+    api.sent.push({ route, address, body: content, headers: headers as Record<string, string> });
+    const answer = api.routes[route];
+    if (!answer) throw new Error(`The test has no answer for ${route}`);
+    return answer(content);
+  }) as typeof fetch;
+  return api;
+}
+
+/** Opens the whole app at one address. The app was started on this phone before, except in a test about the first start. */
+export async function openApp(path: string, { isFirstStart = false } = {}) {
+  const mark = new File(Paths.document, "installed");
+  if (isFirstStart && mark.exists) mark.delete();
+  if (!isFirstStart && !mark.exists) mark.create();
   await renderRouter("./src/app", { initialUrl: path });
-  return ask;
 }

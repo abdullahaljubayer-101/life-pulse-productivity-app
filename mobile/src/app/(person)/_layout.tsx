@@ -1,0 +1,42 @@
+import { accountTexts } from "@life-pulse/shared";
+import { Redirect, Stack } from "expo-router";
+import { CloudOff } from "lucide-react-native";
+import { useEffect } from "react";
+import { View } from "react-native";
+import { Button } from "../../components/button.tsx";
+import { Loading } from "../../components/loading.tsx";
+import { StateMessage } from "../../components/state-message.tsx";
+import { usePageOptions } from "../../components/dark-clock.ts";
+import { showTheme } from "../../features/session/theme.ts";
+import { ProfileContext, useSession } from "../../features/session/use-session.ts";
+
+/** Holds every page that belongs to a person, and sends everybody else away. */
+export default function PersonLayout() {
+  const { data, error, isFetching, refetch } = useSession();
+  const pageOptions = usePageOptions();
+  const theme = data?.profile?.theme;
+  useEffect(() => {
+    if (theme) showTheme(theme);
+  }, [theme]);
+
+  if (data?.profile) {
+    return (
+      <ProfileContext value={data.profile}>
+        <Stack screenOptions={pageOptions} />
+      </ProfileContext>
+    );
+  }
+  if (data) return <Redirect href={data.farewell ? "/" : "/login"} />;
+  return (
+    <View className="flex-1 items-center justify-center bg-background p-4">
+      {/* Shows at once that something is going on, because the API needs up to 3 seconds when it has to start first. */}
+      {isFetching || !error ? (
+        <Loading text={accountTexts.wakingUp} />
+      ) : (
+        <StateMessage icon={CloudOff} title="Life Pulse cannot open" text={error.message}>
+          <Button title="Try again" onPress={() => void refetch()} />
+        </StateMessage>
+      )}
+    </View>
+  );
+}

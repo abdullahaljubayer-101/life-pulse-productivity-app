@@ -2,10 +2,12 @@ import { registerGlobals } from "@livekit/react-native";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import { channels, permissions, pushTokens, reminders } from "./native-parts.ts";
-import { openApp } from "./open-app.ts";
+import { fakeApi, openApp } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
 jest.mock("@livekit/react-native", () => ({ registerGlobals: jest.fn() }));
+
+beforeEach(() => void fakeApi(null));
 
 describe(`in the installed app on ${Platform.OS}`, () => {
   it("starts LiveKit when somebody opens the calls", async () => {

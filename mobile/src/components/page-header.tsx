@@ -1,4 +1,4 @@
-import { useIsFocused, useRouter } from "expo-router";
+import { useIsFocused, useRouter, type Href } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -13,11 +13,13 @@ interface PageHeaderProps {
   color: BlockColor;
   /** For pages that open on top of another one. */
   withBack?: boolean;
+  /** Where "Back" goes when there is nothing before this page. */
+  backTo?: Href;
   children?: ReactNode;
 }
 
 /** The coloured top of a page. It reaches behind the clock of the phone and stays when the page scrolls. */
-export function PageHeader({ title, color, withBack = false, children }: PageHeaderProps) {
+export function PageHeader({ title, color, withBack = false, backTo = "/home", children }: PageHeaderProps) {
   const { top } = useSafeAreaInsets();
   const isFocused = useIsFocused();
   useDarkClock(isFocused && color !== "quietSurface");
@@ -25,7 +27,7 @@ export function PageHeader({ title, color, withBack = false, children }: PageHea
   return (
     <View className={`gap-4 rounded-b-block px-5 pb-5 ${blockColors[color]}`} style={{ paddingTop: top + 20 }}>
       <View className="flex-row items-center gap-1">
-        {withBack && <BackButton color={color} />}
+        {withBack && <BackButton color={color} to={backTo} />}
         <AppText accessibilityRole="header" weight="semibold" color={textOn(color)} className="shrink text-3xl">
           {title}
         </AppText>
@@ -35,14 +37,14 @@ export function PageHeader({ title, color, withBack = false, children }: PageHea
   );
 }
 
-function BackButton({ color }: { color: BlockColor }) {
+function BackButton({ color, to }: { color: BlockColor; to: Href }) {
   const router = useRouter();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Back"
       // A link from outside can open this page first. Then there is nothing to go back to.
-      onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
+      onPress={() => (router.canGoBack() ? router.back() : router.replace(to))}
       className="-ml-3 size-11 items-center justify-center active:opacity-70"
     >
       <Icon icon={ChevronLeft} size={28} color={iconOn(color)} />

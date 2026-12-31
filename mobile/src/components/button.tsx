@@ -10,15 +10,23 @@ const looks = {
   /** Next to a primary button. */
   outline: { box: "border-2 border-text", text: "text", icon: "text" },
   quiet: { box: "bg-quiet-surface", text: "text", icon: "text" },
+  /** Pink, for signing up. */
+  groups: { box: "bg-groups", text: "block", icon: "onBlock" },
+  /** For something that nobody can undo. */
+  danger: { box: "bg-error", text: "inverse", icon: "background" },
+  /** On the bar of the demo, which has the colour of the text. */
+  inverted: { box: "border-2 border-background", text: "inverse", icon: "background" },
   /** The same two on a coloured block, where text is dark in both themes. */
   "block-primary": { box: "bg-on-block", text: "white", icon: "white" },
   "block-outline": { box: "border-2 border-on-block", text: "block", icon: "onBlock" },
 } satisfies Record<string, { box: string; text: TextColor; icon: IconColor }>;
 
+export type ButtonLook = keyof typeof looks;
+
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  look?: keyof typeof looks;
+  look?: ButtonLook;
   icon?: LucideIcon;
   disabled?: boolean;
   /** `link` when it opens another page, so a screen reader says so. */
