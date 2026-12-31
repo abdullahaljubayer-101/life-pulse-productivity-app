@@ -24,7 +24,8 @@ export function TextField({ label, hint, error, ...props }: TextFieldProps) {
         accessibilityLabel={label}
         accessibilityHint={about}
         placeholderTextColor={colors.quietText}
-        className={`min-h-12 rounded-full border-2 px-5 font-sans text-[16px] text-text ${error ? "border-error" : "border-quiet-text"}`}
+        textAlignVertical={props.multiline ? "top" : "center"}
+        className={`border-2 px-5 font-sans text-[16px] text-text ${props.multiline ? "min-h-24 rounded-block py-3" : "min-h-12 rounded-full"} ${error ? "border-error" : "border-quiet-text"}`}
       />
       {about && (
         <AppText color={error ? "error" : "quiet"} className="px-5 text-sm">

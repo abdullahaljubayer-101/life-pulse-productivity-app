@@ -135,6 +135,9 @@ describe(`the settings on ${Platform.OS}`, () => {
       exportedAt: "2026-12-31T06:00:00.000Z",
       profile: { ...tisha },
       photo: null,
+      todos: [],
+      projects: [],
+      categories: [],
     });
     await press("Save my data");
     await waitFor(() => expect(shareAsync).toHaveBeenCalled());

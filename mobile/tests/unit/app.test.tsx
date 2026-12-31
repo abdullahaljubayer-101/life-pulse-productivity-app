@@ -1,3 +1,4 @@
+import { dayIn, monthText } from "@life-pulse/shared";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Platform, useColorScheme } from "react-native";
 import { fakeApi, nadia, never, ok, openApp, refused, tisha } from "./open-app.ts";
@@ -81,8 +82,13 @@ describe(`the app on ${Platform.OS}`, () => {
   });
 
   it.each([
-    ["/calendar", "Calendar"],
+    ["/todos", "To-dos"],
+    ["/todos/new", "New to-do"],
+    ["/calendar", monthText(dayIn(tisha.timeZone, new Date()))],
     ["/projects", "Projects"],
+    ["/projects/new", "New project"],
+    ["/habits", "Habits"],
+    ["/search", "Search"],
     ["/design", "Building blocks"],
     ["/settings", "Settings"],
     ["/settings/password", "Change password"],
@@ -90,6 +96,7 @@ describe(`the app on ${Platform.OS}`, () => {
     ["/settings/currency", "Currency"],
     ["/settings/time-zone", "Time zone"],
     ["/settings/emails", "Emails"],
+    ["/settings/categories", "Categories"],
   ])("%s is only for somebody who is logged in: %s", async (path, name) => {
     fakeApi(tisha).routes["GET /demo/emails"] = ok({ emails: [] });
     await openApp(path);

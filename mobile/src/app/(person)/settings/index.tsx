@@ -4,12 +4,12 @@ import {
   currencies,
   doneSchema,
   nameSchema,
+  planTexts,
   profileSchema,
   type Theme,
 } from "@life-pulse/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { ReactNode } from "react";
 import { View } from "react-native";
 import { z } from "zod";
 import { sendToApi } from "../../../api/client.ts";
@@ -21,6 +21,7 @@ import { inputs } from "../../../components/inputs.ts";
 import { Notice } from "../../../components/notice.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
+import { Part } from "../../../components/part.tsx";
 import { TextField } from "../../../components/text-field.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { useForm } from "../../../components/use-form.ts";
@@ -29,6 +30,7 @@ import { saveProfile } from "../../../features/session/session.ts";
 import { useLeave, useProfile } from "../../../features/session/use-session.ts";
 import { ExportButton } from "../../../features/settings/export-button.tsx";
 import { PhotoPart } from "../../../features/settings/photo-part.tsx";
+import { SamplesPart } from "../../../features/settings/samples-part.tsx";
 import { SettingRow } from "../../../features/settings/setting-row.tsx";
 import { useChangeProfile } from "../../../features/settings/use-change-profile.ts";
 
@@ -53,8 +55,13 @@ export default function SettingsScreen() {
         <NameForm />
       </Part>
       <LooksPart />
-      <Part title="Notifications">
-        <AppText color="quiet">{accountTexts.notYet}</AppText>
+      <Part title="Categories">
+        <AppText color="quiet">{planTexts.categories}</AppText>
+        <TextLink href="/settings/categories" title="Change the categories" />
+      </Part>
+      <SamplesPart />
+      <Part title="Reminders">
+        <AppText color="quiet">{accountTexts.reminders}</AppText>
       </Part>
       <Part title="My data">
         <AppText color="quiet">{accountTexts.exportHint}</AppText>
@@ -144,16 +151,5 @@ function AccountPart() {
       </View>
       {logOutEverywhere.error && <ErrorText>{logOutEverywhere.error.message}</ErrorText>}
     </Part>
-  );
-}
-
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View className="gap-3 border-b border-line pt-2 pb-5">
-      <AppText accessibilityRole="header" weight="semibold" className="text-xl">
-        {title}
-      </AppText>
-      {children}
-    </View>
   );
 }

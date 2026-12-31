@@ -17,6 +17,8 @@ interface PageHeaderProps {
   backTo?: Href;
   /** One or two sentences about the page. */
   about?: string;
+  /** One small button next to the title. */
+  action?: ReactNode;
   children?: ReactNode;
 }
 
@@ -24,7 +26,7 @@ interface PageHeaderProps {
  * The coloured top of a page. It reaches behind the clock of the phone and stays when the page scrolls.
  * So with very big letters its texts grow less than the page, or they would leave no room to read the rest.
  */
-export function PageHeader({ title, color, withBack = false, backTo = "/home", about, children }: PageHeaderProps) {
+export function PageHeader({ title, color, withBack = false, backTo = "/home", about, action, children }: PageHeaderProps) {
   const { top } = useSafeAreaInsets();
   const isFocused = useIsFocused();
   useDarkClock(isFocused && color !== "quietSurface");
@@ -42,6 +44,7 @@ export function PageHeader({ title, color, withBack = false, backTo = "/home", a
         >
           {title}
         </AppText>
+        {action && <View className="ml-auto">{action}</View>}
       </View>
       {about && (
         <AppText maxFontSizeMultiplier={1.6} color={textOn(color)}>

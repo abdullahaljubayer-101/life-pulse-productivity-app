@@ -6,14 +6,15 @@ import { PageHeader } from "./page-header.tsx";
 import { Page } from "./page.tsx";
 import { StateMessage } from "./state-message.tsx";
 
-const withTabs: SectionKey[] = ["todos", "calendar", "projects", "habits"];
+/** The parts that have no pages yet. */
+type NotBuilt = Extract<SectionKey, "habits" | "groups" | "money">;
 
 /** Holds the place of a part that is not built yet, and says so. */
-export function SectionScreen({ section, children }: { section: SectionKey; children?: ReactNode }) {
+export function SectionScreen({ section, children }: { section: NotBuilt; children?: ReactNode }) {
   const { name, color, soon } = sections[section];
   const header = (
     <PageHeader title={name} color={color}>
-      {withTabs.includes(section) && <DayTabs on={color === "quietSurface" ? "quiet" : "block"} />}
+      {section === "habits" && <DayTabs on="block" />}
     </PageHeader>
   );
   return (

@@ -12,6 +12,8 @@ const looks = {
   quiet: { box: "bg-quiet-surface", text: "text", icon: "text" },
   /** Pink, for signing up. */
   groups: { box: "bg-groups", text: "block", icon: "onBlock" },
+  /** Leads to something that nobody can undo, and asks first. */
+  "quiet-danger": { box: "bg-quiet-surface", text: "error", icon: "error" },
   /** For something that nobody can undo. */
   danger: { box: "bg-error", text: "inverse", icon: "background" },
   /** On the bar of the demo, which has the colour of the text. */
@@ -25,6 +27,8 @@ export type ButtonLook = keyof typeof looks;
 
 interface ButtonProps {
   title: string;
+  /** For a screen reader, when the title alone does not say what it is about. */
+  label?: string;
   onPress: () => void;
   look?: ButtonLook;
   icon?: LucideIcon;
@@ -34,11 +38,12 @@ interface ButtonProps {
   className?: string;
 }
 
-export function Button({ title, onPress, look = "primary", icon, disabled = false, role = "button", className = "" }: ButtonProps) {
+export function Button({ title, label, onPress, look = "primary", icon, disabled = false, role = "button", className = "" }: ButtonProps) {
   const { box, text, icon: iconColor } = looks[look];
   return (
     <Pressable
       accessibilityRole={role}
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
