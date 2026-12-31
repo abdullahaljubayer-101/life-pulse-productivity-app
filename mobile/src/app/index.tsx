@@ -41,7 +41,7 @@ export default function WelcomeScreen() {
         </View>
         <View className="gap-3 px-2 pt-3">
           {farewell && <Notice>{farewell}</Notice>}
-          <AppText accessibilityRole="header" weight="semibold" className="text-5xl">
+          <AppText maxFontSizeMultiplier={1.6} accessibilityRole="header" weight="semibold" className="text-5xl">
             Life Pulse
           </AppText>
           <AppText color="quiet" className="text-lg">

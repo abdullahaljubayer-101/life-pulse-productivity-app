@@ -27,9 +27,12 @@ export default function DesignScreen() {
   const count = () => setTaps((before) => before + 1);
 
   const header = (
-    <PageHeader title="Building blocks" color="projects" withBack>
-      <AppText color="block">The pieces that every page is made of. Everything here is an example and not your data.</AppText>
-    </PageHeader>
+    <PageHeader
+      title="Building blocks"
+      color="projects"
+      withBack
+      about="The pieces that every page is made of. Everything here is an example and not your data."
+    />
   );
   return (
     <Page header={header}>

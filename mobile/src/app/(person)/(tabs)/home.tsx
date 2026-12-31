@@ -20,7 +20,7 @@ export default function HomeScreen() {
       <ScrollView contentContainerClassName="gap-2.5 p-3.5 pb-8">
         <View className="flex-row items-start gap-4 px-1.5 pt-3 pb-1.5">
           <View className="flex-1">
-            <AppText accessibilityRole="header" weight="semibold" className="text-3xl">
+            <AppText maxFontSizeMultiplier={1.6} accessibilityRole="header" weight="semibold" className="text-3xl">
               {`${greetingAt(hourOf(now, timeZone))}, ${name}`}
             </AppText>
             <AppText color="quiet">{longDate(now, timeZone)}</AppText>

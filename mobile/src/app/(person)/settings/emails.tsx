@@ -16,9 +16,7 @@ export default function EmailsScreen() {
     staleTime: Infinity,
   });
   const header = (
-    <PageHeader title="Emails" color="quietSurface" withBack backTo="/settings">
-      <AppText>{accountTexts.emailPreviews}</AppText>
-    </PageHeader>
+    <PageHeader title="Emails" color="quietSurface" withBack backTo="/settings" about={accountTexts.emailPreviews} />
   );
   return (
     <Page header={header}>

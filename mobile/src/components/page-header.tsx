@@ -15,11 +15,16 @@ interface PageHeaderProps {
   withBack?: boolean;
   /** Where "Back" goes when there is nothing before this page. */
   backTo?: Href;
+  /** One or two sentences about the page. */
+  about?: string;
   children?: ReactNode;
 }
 
-/** The coloured top of a page. It reaches behind the clock of the phone and stays when the page scrolls. */
-export function PageHeader({ title, color, withBack = false, backTo = "/home", children }: PageHeaderProps) {
+/**
+ * The coloured top of a page. It reaches behind the clock of the phone and stays when the page scrolls.
+ * So with very big letters its texts grow less than the page, or they would leave no room to read the rest.
+ */
+export function PageHeader({ title, color, withBack = false, backTo = "/home", about, children }: PageHeaderProps) {
   const { top } = useSafeAreaInsets();
   const isFocused = useIsFocused();
   useDarkClock(isFocused && color !== "quietSurface");
@@ -28,10 +33,21 @@ export function PageHeader({ title, color, withBack = false, backTo = "/home", c
     <View className={`gap-4 rounded-b-block px-5 pb-5 ${blockColors[color]}`} style={{ paddingTop: top + 20 }}>
       <View className="flex-row items-center gap-1">
         {withBack && <BackButton color={color} to={backTo} />}
-        <AppText accessibilityRole="header" weight="semibold" color={textOn(color)} className="shrink text-3xl">
+        <AppText
+          maxFontSizeMultiplier={1.6}
+          accessibilityRole="header"
+          weight="semibold"
+          color={textOn(color)}
+          className="shrink text-3xl"
+        >
           {title}
         </AppText>
       </View>
+      {about && (
+        <AppText maxFontSizeMultiplier={1.6} color={textOn(color)}>
+          {about}
+        </AppText>
+      )}
       {children}
     </View>
   );

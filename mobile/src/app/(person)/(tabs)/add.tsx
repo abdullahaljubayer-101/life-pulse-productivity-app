@@ -20,9 +20,7 @@ const kinds: { key: SectionKey; name: string }[] = [
 export default function AddScreen() {
   const router = useRouter();
   const header = (
-    <PageHeader title="Add" color="quietSurface">
-      <AppText>You cannot add anything yet. Choose a part to see what it will do.</AppText>
-    </PageHeader>
+    <PageHeader title="Add" color="quietSurface" about="You cannot add anything yet. Choose a part to see what it will do." />
   );
   return (
     <Page header={header}>

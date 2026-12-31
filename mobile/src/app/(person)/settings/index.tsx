@@ -43,9 +43,7 @@ export default function SettingsScreen() {
   const { isNew } = useLocalSearchParams();
 
   const header = (
-    <PageHeader title="Settings" color="quietSurface" withBack>
-      <AppText>{profile.demo ? accountTexts.demoPerson : profile.email}</AppText>
-    </PageHeader>
+    <PageHeader title="Settings" color="quietSurface" withBack about={profile.demo ? accountTexts.demoPerson : profile.email} />
   );
   return (
     <Page header={header}>
