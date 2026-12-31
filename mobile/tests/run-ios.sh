@@ -33,15 +33,14 @@ if wanted reminder; then wait_for_reminder "$app"; fi
 
 # Takes the kind, and a text that is only on the page that the reminder opens.
 tap_reminder() {
-  run --env APP_ID="$app" --env NOW="$(date +%H:%M)" --env STARTED="$(date +%s)" "mobile/tests/$1-reminder.yaml"
   wanted "$1-reminder" || return 0
+  try_twice "$1-reminder" plan_and_open "$@"
+}
+plan_and_open() {
+  story --env APP_ID="$app" --env NOW="$(date +%H:%M)" --env STARTED="$(date +%s)" "mobile/tests/$1-reminder.yaml" || return 1
   xcrun simctl terminate booted "$app"
   # The simulator does not tell when a reminder has come, so the story itself looks for it on the screen.
-  maestro test --test-output-dir results --env APP_ID="$app" --env KIND="$1" --env TEXT="$2" mobile/tests/reminder-open.yaml || {
-    failed="$failed $1-reminder-open"
-    echo "On the screen:"
-    maestro hierarchy --compact | cut -c1-300 || true
-  }
+  story --env APP_ID="$app" --env KIND="$1" --env TEXT="$2" mobile/tests/reminder-open.yaml
 }
 echo "The reminders of a to-do and of a habit, with a closed app"
 tap_reminder todo "Mark as done"

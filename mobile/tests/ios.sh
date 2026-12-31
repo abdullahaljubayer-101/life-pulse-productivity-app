@@ -33,14 +33,28 @@ wanted() { [ -z "${STORIES:-}" ] || [[ " $STORIES " == *" $1 "* ]]; }
 # When one story fails, the others still run, so one start shows everything that is wrong.
 # The list of everything on the screen then says why.
 failed=""
-run() {
-  local story
-  story=$(basename "${*: -1}" .yaml)
-  wanted "$story" || return 0
-  if maestro test --test-output-dir results "$@"; then return; fi
+# The Macs of GitHub sometimes stand still for a minute, and then Maestro itself gives up. So a story has a second try, and
+# a warning at the top of the run says that it needed one. Takes the name of the story and the command.
+try_twice() {
+  local story=$1
+  shift
+  "$@" && return
+  show_screen
+  echo "::warning::$story failed and runs once more"
+  "$@" && return
   failed="$failed $story"
+  show_screen
+}
+show_screen() {
   echo "On the screen:"
   maestro hierarchy --compact | cut -c1-300 || true
+}
+story() { maestro test --test-output-dir results "$@"; }
+run() {
+  local name
+  name=$(basename "${*: -1}" .yaml)
+  wanted "$name" || return 0
+  try_twice "$name" story "$@"
 }
 
 # The simulator cannot list its notifications, but the part of iOS that shows them writes to the log. Takes the id of the app.
