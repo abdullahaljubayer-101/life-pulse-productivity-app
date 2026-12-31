@@ -11,7 +11,7 @@ What I decided and why, by topic.
 | TypeScript 6.0 and not 7.1 | The lint tools support only versions below 6.1 today, and Expo SDK 58 uses 6.0 too |
 | `shared/` has no build step. Vite, Metro and Node.js 24 read its TypeScript directly | Fewer steps, and nobody works with an old build by mistake |
 | `overrides` in `package.json` gives two build tools (`@nestjs/cli`, `@expo/fingerprint`) a newer `minimatch` | `npm audit` warns about the older one, and both tools work with the new one |
-| Two groups of warnings of `npm audit` stay for now: `css-select` below `react-native-svg`, and `glob` below Jest | Both need a new version from their makers first. `css-select` belongs to a part of `react-native-svg` that I never load, and a search in the finished phone app finds nothing of it. Jest only runs in tests, with patterns that I wrote. `npm audit fix` would only put older test tools in |
+| Two groups of warnings of `npm audit` stay for now: `css-select` below `react-native-svg`, and `glob`, `minimatch` and `parse5` below Jest | Both need a new version from their makers first. `css-select` belongs to a part of `react-native-svg` that I never load, and a search in the finished phone app finds nothing of it. Jest only runs in tests, with patterns that I wrote. `npm audit fix` would only put older test tools in |
 | One Tailwind plugin in `shared/` gives colours and sizes to both apps | NativeWind 4 needs Tailwind 3, and the web app uses Tailwind 4. Both understand the same plugin, so a colour is written down once |
 
 ## API
