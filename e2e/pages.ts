@@ -1,16 +1,69 @@
+import type { Page } from "@playwright/test";
+import type { savedAs } from "./people.ts";
+
+interface PageToCheck {
+  path: string;
+  /** Nobody is logged in when it is left out. */
+  as?: keyof typeof savedAs;
+  /** Brings the page into the state to look at. */
+  prepare?: (page: Page) => Promise<void>;
+}
+
+const waitingCode = { codeId: "0b8f7c0e-2f0a-4c11-9a51-7d1f6f1f0a11", email: "tisha.karim.with.a.long.name@example.com", name: "Tisha" };
+
+/** Opens a sign-up or a forgotten password in the step where it waits for the code. */
+const waitForCode = (purpose: "sign-up" | "reset") => async (page: Page) => {
+  await page.evaluate(
+    ([key, value]) => sessionStorage.setItem(key!, value!),
+    [`waiting-code:${purpose}`, JSON.stringify(waitingCode)],
+  );
+  await page.reload();
+  await page.getByLabel("Code from the email").waitFor();
+};
+
 /** Every page of the web app. A new page only needs a line here to get all checks and pictures. */
-export const pages = {
-  welcome: "/",
-  home: "/home",
-  todos: "/todos",
-  calendar: "/calendar",
-  projects: "/projects",
-  habits: "/habits",
-  groups: "/groups",
-  money: "/money",
-  add: "/add",
-  design: "/design",
-  "not-found": "/not/a/page",
+export const pages: Record<string, PageToCheck> = {
+  welcome: { path: "/" },
+  "welcome-again": { path: "/", as: "visitor" },
+  signup: { path: "/signup" },
+  "signup-errors": {
+    path: "/signup",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Send the code" }).click();
+      await page.getByText("Please enter your name.").waitFor();
+    },
+  },
+  "signup-code": { path: "/signup", prepare: waitForCode("sign-up") },
+  "signup-password": {
+    path: "/signup",
+    prepare: async (page) => {
+      await page.route("**/sign-up/confirm", (route) => route.fulfill({ json: { next: "choose_password" } }));
+      await waitForCode("sign-up")(page);
+      await page.getByLabel("Code from the email").fill("123456");
+      await page.getByRole("button", { name: "Go on" }).click();
+      await page.getByText("Now choose a password.").waitFor();
+    },
+  },
+  login: { path: "/login" },
+  "login-needed": { path: "/home", prepare: (page) => page.getByText("Please log in first.").waitFor() },
+  forgot: { path: "/forgot" },
+  "forgot-code": { path: "/forgot", prepare: waitForCode("reset") },
+  home: { path: "/home", as: "visitor" },
+  "home-account": { path: "/home", as: "person" },
+  todos: { path: "/todos", as: "visitor" },
+  calendar: { path: "/calendar", as: "visitor" },
+  projects: { path: "/projects", as: "visitor" },
+  habits: { path: "/habits", as: "visitor" },
+  groups: { path: "/groups", as: "visitor" },
+  money: { path: "/money", as: "visitor" },
+  add: { path: "/add", as: "visitor" },
+  design: { path: "/design", as: "visitor" },
+  "settings-demo": { path: "/settings", as: "visitor" },
+  "settings-emails": { path: "/settings/emails", as: "visitor", prepare: (page) => page.getByText("You sign up", { exact: true }).waitFor() },
+  "settings-account": { path: "/settings", as: "person" },
+  "settings-password": { path: "/settings/password", as: "person" },
+  "settings-delete": { path: "/settings/delete", as: "person" },
+  "not-found": { path: "/not/a/page" },
 };
 
 /** A small phone, an iPhone, a bigger iPhone, a tablet and a computer. */

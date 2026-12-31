@@ -1,15 +1,19 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { heightFor, pages, pictureWidths, themes, widths } from "../pages.ts";
+import { savedAs } from "../people.ts";
 
 for (const theme of themes) {
-  for (const [name, path] of Object.entries(pages)) {
-    test(`${name}, ${theme}: fits every width and is accessible`, async ({ page, browserName }) => {
+  for (const [name, { path, as, prepare }] of Object.entries(pages)) {
+    test(`${name}, ${theme}: fits every width and is accessible`, async ({ browser, browserName }) => {
+      const context = await browser.newContext({ storageState: as && savedAs[as] });
+      const page = await context.newPage();
       const problems = collectProblems(page);
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      if (name === "home") await expect(page.getByText(/The server is ready/)).toBeVisible();
+      await expect(page.getByText("Waking up the server.")).toBeHidden();
+      await prepare?.(page);
       await page.evaluate(() => document.fonts.ready);
 
       for (const width of widths) {
@@ -30,6 +34,7 @@ for (const theme of themes) {
       expect(await tooWide(page), "sideways scrolling with big text").toEqual([]);
 
       expect(problems).toEqual([]);
+      await context.close();
     });
   }
 }

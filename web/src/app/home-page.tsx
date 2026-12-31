@@ -1,9 +1,10 @@
-import { greetingAt, longDate, sections, type SectionKey } from "@life-pulse/shared";
+import { greetingAt, hourOf, longDate, sections, type SectionKey } from "@life-pulse/shared";
 import { Link } from "react-router";
+import { Avatar } from "../components/avatar.tsx";
 import { blockColors } from "../components/block-colors.ts";
 import { ButtonLink } from "../components/button.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
-import { ServerBlock } from "../features/server/server-block.tsx";
+import { useProfile } from "../features/session/use-session.ts";
 import { usePageTitle } from "./use-page-title.ts";
 
 const tiles: { key: SectionKey; place: string }[] = [
@@ -16,21 +17,25 @@ const tiles: { key: SectionKey; place: string }[] = [
 
 export function HomePage() {
   usePageTitle("Home");
+  const { name, photoUrl, timeZone } = useProfile();
   const now = new Date();
 
   return (
     <>
       <header className="flex items-start justify-between gap-4 px-1 pt-4 md:pt-0">
-        <div>
-          <h1 className="text-3xl font-semibold md:text-4xl">{greetingAt(now.getHours())}</h1>
-          <p className="text-quiet-text">{longDate(now)}</p>
+        <div className="min-w-0 wrap-anywhere">
+          <h1 className="text-3xl font-semibold md:text-4xl">{`${greetingAt(hourOf(now, timeZone))}, ${name}`}</h1>
+          <p className="text-quiet-text">{longDate(now, timeZone)}</p>
         </div>
         {/* On a phone, the round button in the bottom bar does the same. */}
         <div className="hidden shrink-0 md:block">
           <ButtonLink to="/add">Add new</ButtonLink>
         </div>
+        {/* On a computer, the settings are in the side menu. */}
+        <Link to="/settings" aria-label="Settings" className="shrink-0 rounded-full md:hidden">
+          <Avatar name={name} photoUrl={photoUrl} size={48} />
+        </Link>
       </header>
-      <ServerBlock />
       <ul className="grid grid-pair gap-2.5 lg:grid-cols-4">
         {tiles.map(({ key, place }) => {
           const Icon = sectionIcons[key];

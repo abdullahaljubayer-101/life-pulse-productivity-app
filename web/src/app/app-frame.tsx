@@ -2,8 +2,11 @@ import { sections } from "@life-pulse/shared";
 import { House, Plus, type LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { Avatar } from "../components/avatar.tsx";
 import { Logo } from "../components/logo.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
+import { DemoBar } from "../features/session/demo-bar.tsx";
+import { useProfile } from "../features/session/use-session.ts";
 
 interface Place {
   to: string;
@@ -37,6 +40,7 @@ export function AppFrame() {
       </a>
       <SideMenu />
       <main ref={content} id="content" tabIndex={-1} className="outline-none flex min-w-0 grow flex-col gap-4 p-4 pb-28 md:py-6 md:pr-6 md:pb-6">
+        <DemoBar />
         <Outlet />
       </main>
       <BottomBar />
@@ -46,10 +50,11 @@ export function AppFrame() {
 }
 
 function SideMenu() {
+  const { name, photoUrl } = useProfile();
   const places = [home, place("todos"), place("calendar"), place("projects"), place("habits"), place("groups"), place("money")];
   return (
     <header className="sticky top-0 hidden h-dvh w-54 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex">
-      <Link to="/" className="flex min-h-touch items-center gap-3 px-1 text-2xl font-semibold">
+      <Link to="/home" className="flex min-h-touch items-center gap-3 px-1 text-2xl font-semibold">
         <Logo height={32} />
         Life Pulse
       </Link>
@@ -68,6 +73,16 @@ function SideMenu() {
           ))}
         </ul>
       </nav>
+      <NavLink
+        to="/settings"
+        className="mt-auto flex min-h-14 items-center gap-3 rounded-full px-2 font-medium hover:bg-quiet-surface aria-[current=page]:bg-text aria-[current=page]:text-background"
+      >
+        <Avatar name={name} photoUrl={photoUrl} size={40} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{name}</span>
+          <span className="text-sm">Settings</span>
+        </span>
+      </NavLink>
     </header>
   );
 }

@@ -14,7 +14,10 @@ function liveHeaders(): Record<string, string> {
   const { headers } = JSON.parse(readFileSync(`${import.meta.dirname}/../vercel.json`, "utf8")) as VercelSettings;
   const all = headers.flatMap((group) => group.headers).map(({ key, value }) => [key, value] as const);
   // A computer has no certificate, so this one would lock the browser out.
-  return Object.fromEntries(all.filter(([key]) => key !== "Strict-Transport-Security"));
+  const local = Object.fromEntries(all.filter(([key]) => key !== "Strict-Transport-Security"));
+  // Without Supabase, the API keeps photos in memory and writes them into the address itself.
+  local["Content-Security-Policy"] = local["Content-Security-Policy"]!.replace("img-src ", "img-src data: ");
+  return local;
 }
 
 export default defineConfig({

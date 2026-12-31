@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@plugin "@life-pulse/shared/tailwind";
+@plugin "@life-pulse/shared/tailwind-web";
 
 /* Outfit with a Taka sign, see shared/fonts/build.py. The files are part of the app, nothing is loaded from Google. */
 @font-face {
@@ -39,6 +39,8 @@
 body {
   background: var(--background);
   color: var(--text);
+  /* A long name or email address goes on in the next line. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 

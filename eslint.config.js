@@ -40,6 +40,10 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
+    files: ["web/public/*.js"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ["mobile/src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat["recommended-latest"]],
     rules: {

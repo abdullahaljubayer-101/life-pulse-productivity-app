@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { savedAs } from "../people.ts";
+
+test.use({ storageState: savedAs.visitor });
 
 test("a phone has the bottom bar, and To-dos holds calendar, projects and habits", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
-  await page.getByRole("link", { name: "Look around" }).click();
+  await page.getByRole("link", { name: "Open Life Pulse" }).click();
 
   const bar = page.getByRole("navigation", { name: "Main" });
   await expect(bar.getByRole("link")).toHaveText(["Home", "To-dos", "", "Groups", "Money"]);
@@ -36,8 +39,9 @@ for (const width of [768, 1280]) {
 test("the keyboard reaches the content without going through the menu", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "Safari only stops at links after a change in its settings");
   await page.goto("/home");
+  await expect(page.getByRole("heading", { level: 1, name: /Nadia$/ })).toBeVisible();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("main").getByRole("link").first()).toBeFocused();
+  await expect(page.getByRole("main").locator("a, button").first()).toBeFocused();
 });

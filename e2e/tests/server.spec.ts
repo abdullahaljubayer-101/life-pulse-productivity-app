@@ -1,23 +1,25 @@
 import { expect, test } from "@playwright/test";
+import { savedAs } from "../people.ts";
+
+test.use({ storageState: savedAs.visitor });
 
 test("a slow start of the server is explained at once", async ({ page }) => {
-  await page.route("**/api/health", async (route) => {
+  await page.route("**/api/session", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     await route.continue();
   });
   await page.goto("/home");
   await expect(page.getByText("Waking up the server.")).toBeVisible({ timeout: 1_000 });
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("The server is ready.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Nadia$/ })).toBeVisible();
 });
 
 test("without the server, the page says so and can try again", async ({ page }) => {
-  await page.route("**/api/health", (route) => route.abort());
+  await page.route("**/api/session", (route) => route.abort());
   await page.goto("/home");
-  await expect(page.getByRole("alert")).toContainText("cannot be reached", { timeout: 10_000 });
-  await page.unroute("**/api/health");
+  await expect(page.getByText(/cannot be reached/)).toBeVisible({ timeout: 10_000 });
+  await page.unroute("**/api/session");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("The server is ready.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Nadia$/ })).toBeVisible();
 });
 
 test("the reference of the API is there with its styles", async ({ page }) => {

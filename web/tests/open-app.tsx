@@ -1,18 +1,75 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import type { Profile } from "@life-pulse/shared";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { vi } from "vitest";
+import { createQueryClient } from "../src/api/query-client.ts";
 import { routes } from "../src/app/routes.tsx";
 
-/** Opens the whole web app at one address, with an API that answers like this. */
-export function openApp(path: string, answer: () => Promise<Response> = () => new Promise(() => undefined)) {
-  vi.stubGlobal("fetch", vi.fn(answer));
+export const tisha: Profile = {
+  id: "4c1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f",
+  name: "Tisha",
+  email: "tisha@example.com",
+  photoUrl: null,
+  timeZone: "Asia/Dhaka",
+  currency: "BDT",
+  theme: "system",
+  createdAt: "2026-12-30T12:00:00.000Z",
+  demo: null,
+};
+export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: "2026-12-31T12:40:00.000Z" } };
+
+export type Answer = (body: unknown) => Response | Promise<Response>;
+
+export const ok = (body: object) => () => Response.json(body);
+export const signedIn = (isNew = false) => ok({ next: "signed_in", isNew, token: null, deviceToken: null });
+export const refused =
+  (status: number, code: string, message: string, fields: Record<string, string> = {}): Answer =>
+  () =>
+    Response.json({ error: { code, message, fields, requestId: "1" } }, { status });
+export const never: Answer = () => new Promise(() => undefined);
+
+/** An API that knows one person at a time. Each route can be changed during a test, like `api.routes["POST /demo"] = ...`. */
+export function fakeApi(profile: Profile | null) {
+  const api = {
+    profile,
+    routes: {} as Record<string, Answer>,
+    /** Everything that was sent, except the question who this is. */
+    sent: [] as { route: string; body: unknown; headers: Record<string, string> }[],
+  };
+  api.routes["GET /session"] = () => Response.json({ profile: api.profile });
+  api.routes["PATCH /me"] = (change) => Response.json((api.profile = { ...api.profile!, ...(change as object) }));
+  api.routes["POST /auth/sign-out"] = () => {
+    api.profile = null;
+    return Response.json({ done: true });
+  };
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (address: string, options: RequestInit = {}) => {
+      const route = `${options.method ?? "GET"} ${address.replace("/api", "")}`;
+      const body: unknown = typeof options.body === "string" ? JSON.parse(options.body) : options.body;
+      if (route !== "GET /session") api.sent.push({ route, body, headers: options.headers as Record<string, string> });
+      const answer = api.routes[route];
+      if (!answer) throw new Error(`The test has no answer for ${route}`);
+      return await answer(body);
+    }),
+  );
+  return api;
+}
+
+/** Opens the whole web app at one address, like after loading the page again. */
+export function openApp(path: string) {
+  cleanup();
   vi.stubGlobal("scrollTo", vi.fn());
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false } });
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { pathNow: () => router.state.location.pathname };
 }

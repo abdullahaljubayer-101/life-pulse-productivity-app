@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./tailwind": "./src/tailwind.ts",
+    "./tailwind-web": "./src/tailwind-web.ts",
     "./fonts/*": "./fonts/*"
   },
   "scripts": {

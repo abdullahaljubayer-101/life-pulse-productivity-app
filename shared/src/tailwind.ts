@@ -1,11 +1,11 @@
 import { colors, sizes, textOnBlock, type ColorName } from "./tokens.ts";
 
-type Rules = Record<string, Record<string, string | Record<string, string>>>;
+export type Rules = Record<string, Record<string, string | Record<string, string>>>;
 
 const names = Object.keys(colors.light) as ColorName[];
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
-function variables(theme: keyof typeof colors): Record<string, string> {
+export function themeVariables(theme: keyof typeof colors): Record<string, string> {
   return Object.fromEntries(names.map((name) => [`--${kebab(name)}`, colors[theme][name]]));
 }
 
@@ -16,8 +16,8 @@ function variables(theme: keyof typeof colors): Record<string, string> {
 const blocksTheme = {
   handler: ({ addBase }: { addBase: (rules: Rules) => void }) => {
     addBase({
-      ":root": variables("light"),
-      "@media (prefers-color-scheme: dark)": { ":root": variables("dark") },
+      ":root": themeVariables("light"),
+      "@media (prefers-color-scheme: dark)": { ":root": themeVariables("dark") },
     });
   },
   config: {

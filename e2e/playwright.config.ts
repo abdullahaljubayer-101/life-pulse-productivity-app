@@ -9,12 +9,14 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  globalTimeout: 8 * 60_000,
+  workers: "100%",
+  globalTimeout: 12 * 60_000,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [
-    { name: "chrome", use: { ...devices["Desktop Chrome"] } },
-    { name: "safari", use: { ...devices["Desktop Safari"] } },
+    { name: "people", testMatch: "people.setup.ts" },
+    { name: "chrome", use: { ...devices["Desktop Chrome"] }, dependencies: ["people"] },
+    { name: "safari", use: { ...devices["Desktop Safari"] }, dependencies: ["people"] },
   ],
   webServer: [
     {

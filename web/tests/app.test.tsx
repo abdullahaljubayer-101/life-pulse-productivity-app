@@ -1,45 +1,51 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openApp } from "./open-app.tsx";
+import { heading, press } from "./helpers.ts";
+import { fakeApi, nadia, never, ok, openApp, refused, tisha } from "./open-app.tsx";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-const healthy = () => Promise.resolve(Response.json({ status: "ok", database: "postgres", uptimeSeconds: 1 }));
-const refused = (code: string, message: string) => () =>
-  Promise.resolve(Response.json({ error: { code, message, fields: {}, requestId: "1" } }, { status: 503 }));
-
-describe("the server on Home", () => {
-  it("shows at once that it is being asked, and never an empty place", () => {
+describe("the start", () => {
+  it("shows at once that the server is being asked, and never an empty page", () => {
+    fakeApi(tisha).routes["GET /session"] = never;
     openApp("/home");
     expect(screen.getByRole("status").textContent).toBe("Waking up the server. This can take a few seconds.");
   });
 
-  it("is ready when the API answers", async () => {
-    openApp("/home", healthy);
-    expect(await screen.findByText("The server is ready.")).toBeTruthy();
-    expect(vi.mocked(fetch).mock.calls.map(([address]) => address)).toEqual(["/api/health"]);
-  });
-
   it.each([
     ["without internet", () => Promise.reject(new TypeError("Failed to fetch")), /cannot be reached/],
-    ["when the database is not ready", refused("unavailable", "The database is not ready."), /database is not ready/],
-    ["when the server before the API fails", () => Promise.resolve(new Response("A server error", { status: 500 })), /has a problem/],
-  ])("explains it %s, and can be asked again", async (_name, answer, message) => {
-    openApp("/home", answer);
-    expect((await screen.findByRole("alert")).textContent).toMatch(message);
+    ["when the database is not ready", refused(503, "unavailable", "The database is not ready."), /database is not ready/],
+    ["when the server before the API fails", () => new Response("A server error", { status: 500 }), /has a problem/],
+  ])("explains it %s, and can be tried again", async (_name, answer, message) => {
+    const api = fakeApi(tisha);
+    const works = api.routes["GET /session"]!;
+    api.routes["GET /session"] = answer;
+    openApp("/home");
+    expect(await screen.findByText(message)).toBeTruthy();
 
-    vi.mocked(fetch).mockImplementation(healthy);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("The server is ready.")).toBeTruthy();
+    api.routes["GET /session"] = works;
+    press("Try again");
+    await heading(/, Tisha$/);
   });
 });
 
 describe("the pages", () => {
   it.each([
     ["/", "Life Pulse"],
+    ["/signup", "Sign up"],
+    ["/login", "Log in"],
+    ["/forgot", "New password"],
+    ["/some/other/page", "Not found"],
+  ])("%s has one clear heading for everybody: %s", (path, title) => {
+    fakeApi(null);
+    openApp(path);
+    expect(screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent)).toEqual([title]);
+  });
+
+  it.each([
     ["/todos", "To-dos"],
     ["/calendar", "Calendar"],
     ["/projects", "Projects"],
@@ -48,36 +54,53 @@ describe("the pages", () => {
     ["/money", "Money"],
     ["/add", "Add"],
     ["/design", "Building blocks"],
-    ["/some/other/page", "Not found"],
-  ])("%s has one clear heading: %s", (path, heading) => {
+    ["/settings", "Settings"],
+    ["/settings/password", "Change password"],
+    ["/settings/delete", "Delete account"],
+    ["/settings/emails", "Emails"],
+  ])("%s has one clear heading after the log-in: %s", async (path, title) => {
+    fakeApi(tisha).routes["GET /demo/emails"] = ok({ emails: [] });
     openApp(path);
-    expect(screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent)).toEqual([heading]);
+    await heading(title);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("say so when a part is not built yet", () => {
+  it("say so when a part is not built yet", async () => {
+    fakeApi(tisha);
     openApp("/money");
-    expect(screen.getByRole("heading", { name: "Not built yet" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Not built yet" })).toBeTruthy();
   });
 
   it("move the focus when somebody goes to another one, so a screen reader reads it", async () => {
+    fakeApi(tisha);
     openApp("/home");
+    await heading(/Tisha/);
     fireEvent.click(within(screen.getAllByRole("navigation", { name: "Main" })[0]!).getByRole("link", { name: "Money" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Money" })).toBeTruthy();
+    await heading("Money");
     expect(document.activeElement).toBe(screen.getByRole("main"));
   });
 });
 
-it("every link leads to a page that exists", () => {
-  const [open, seen] = [["/"], new Set<string>()];
+const publicPages = ["/", "/forgot", "/login", "/signup"];
+const privatePages = ["/add", "/calendar", "/design", "/groups", "/habits", "/home", "/money", "/projects", "/settings", "/todos"];
+
+it.each([
+  ["a visitor", null, publicPages],
+  ["a visitor of the demo", nadia, [...privatePages, "/settings/emails", ...publicPages]],
+  ["a person", tisha, [...privatePages, "/settings/delete", "/settings/password", "/"]],
+])("every link that %s sees leads to a page that exists", async (_name, profile, pages) => {
+  fakeApi(profile).routes["GET /demo/emails"] = ok({ emails: [] });
+  const [open, seen] = [["/", ...(profile ? ["/home"] : [])], new Set<string>()];
   while (open.length > 0) {
     const path = open.pop()!;
     if (seen.has(path)) continue;
     seen.add(path);
-    openApp(path, healthy);
+    openApp(path);
+    if (!publicPages.includes(path)) await screen.findAllByRole("navigation", { name: "Main" });
+    if (profile && path === "/") await screen.findByRole("link", { name: "Open Life Pulse" });
     expect(screen.queryByText("This page does not exist")).toBeNull();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href")!);
     open.push(...links.filter((link) => link.startsWith("/")));
-    cleanup();
   }
-  expect([...seen].sort()).toEqual(["/", "/add", "/calendar", "/design", "/groups", "/habits", "/home", "/money", "/projects", "/todos"]);
+  expect([...seen].sort()).toEqual([...pages].sort());
 });

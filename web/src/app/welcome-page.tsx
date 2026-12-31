@@ -1,33 +1,46 @@
-import { Flame } from "lucide-react";
-import { Block } from "../components/block.tsx";
+import { accountTexts } from "@life-pulse/shared";
+import { useLocation } from "react-router";
 import { ButtonLink } from "../components/button.tsx";
-import { Logo } from "../components/logo.tsx";
+import { Notice } from "../components/notice.tsx";
+import { WelcomeArt } from "../components/welcome-art.tsx";
+import { TryDemo } from "../features/session/try-demo.tsx";
+import { useSession, type PageState } from "../features/session/use-session.ts";
 import { usePageTitle } from "./use-page-title.ts";
 
 export function WelcomePage() {
   usePageTitle("Welcome");
+  const { notice } = (useLocation().state ?? {}) as PageState;
+  const profile = useSession().data?.profile;
+
   return (
-    <main className="mx-auto grid min-h-dvh max-w-5xl gap-6 p-4 md:grid-cols-2 md:items-center md:gap-12 md:p-8">
-      <div aria-hidden className="grid grid-cols-2 gap-2.5">
-        <Block color="todos" className="col-span-2 flex h-72 items-center justify-center">
-          <Logo height={140} on="block" />
-        </Block>
-        <Block color="habits" className="flex h-32 items-center justify-center">
-          <Flame size={44} strokeWidth={2.2} />
-        </Block>
-        <Block color="money" className="flex h-32 items-center justify-center text-6xl font-semibold">
-          ৳
-        </Block>
-      </div>
-      <div className="flex flex-col gap-4 px-2 pb-4">
+    <main className="mx-auto grid min-h-dvh max-w-5xl grid-cols-1 gap-6 p-4 md:grid-cols-2 md:items-center md:gap-12 md:p-8">
+      <WelcomeArt />
+      <div className="flex min-w-0 flex-col gap-4 px-2 pb-4">
+        {notice && !profile && <Notice>{notice}</Notice>}
         <h1 className="text-5xl font-semibold tracking-tight">Life Pulse</h1>
-        <p className="text-lg text-quiet-text">To-dos, money, habits and group plans in one app.</p>
-        <ButtonLink to="/home" className="mt-2 min-h-14 text-lg">
-          Look around
-        </ButtonLink>
-        <p className="text-balance text-center text-sm text-quiet-text">
-          The new version is being built. Accounts and the demo are not ready yet.
-        </p>
+        <p className="text-lg text-quiet-text">{accountTexts.tagline}</p>
+        {profile ? (
+          <>
+            <ButtonLink to="/home" className="mt-2 min-h-14 text-lg">
+              Open Life Pulse
+            </ButtonLink>
+            <p className="text-center text-sm text-quiet-text">
+              {profile.demo ? "Your demo is still open." : `You are logged in as ${profile.name}.`}
+            </p>
+          </>
+        ) : (
+          <>
+            <TryDemo />
+            <div className="grid grid-pair gap-2.5">
+              <ButtonLink to="/signup" look="groups" className="min-h-14">
+                Sign up
+              </ButtonLink>
+              <ButtonLink to="/login" look="quiet" className="min-h-14">
+                Log in
+              </ButtonLink>
+            </div>
+          </>
+        )}
       </div>
     </main>
   );
