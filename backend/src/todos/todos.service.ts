@@ -142,7 +142,7 @@ export class TodosService {
   private async requireOwn({ id }: User, { projectId, categoryId }: Pick<ChangeTodo, "projectId" | "categoryId">): Promise<void> {
     const { projects, categories } = this.database.repositories;
     if (projectId && !(await projects.find(id, projectId))) throw fieldError("projectId", "This project is not here any more.");
-    if (categoryId && !(await categories.find(id, categoryId))) throw fieldError("categoryId", "This category is not here any more.");
+    if (categoryId && (await categories.find(id, categoryId))?.kind !== "todo") throw fieldError("categoryId", "This category is not here any more.");
   }
 }
 

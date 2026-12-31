@@ -1,6 +1,8 @@
 import type { CategoryRepository } from "./category-repository.ts";
 import type { EmailCodeRepository } from "./email-code-repository.ts";
 import type { FileRepository } from "./file-repository.ts";
+import type { HabitRepository } from "./habit-repository.ts";
+import type { MoneyRepository } from "./money-repository.ts";
 import type { ProjectRepository } from "./project-repository.ts";
 import type { RateLimitRepository } from "./rate-limit-repository.ts";
 import type { SessionRepository } from "./session-repository.ts";
@@ -21,6 +23,8 @@ export interface Repositories {
   categories: CategoryRepository;
   projects: ProjectRepository;
   todos: TodoRepository;
+  habits: HabitRepository;
+  money: MoneyRepository;
 }
 
 export interface Database {

@@ -126,11 +126,23 @@ export const projectSchema = z.object({
 export const projectsSchema = z.object({ projects: z.array(projectSchema) });
 export const projectPageSchema = z.object({ project: projectSchema, todos: z.array(todoSchema) });
 
-export const newCategorySchema = z.object({ name: textSchema(maxLengths.categoryName, "Please write a name.") });
+/** To-dos, spending and income have categories of their own. */
+export const categoryKinds = ["todo", "spending", "income"] as const;
+export type CategoryKind = (typeof categoryKinds)[number];
+
+const categoryName = textSchema(maxLengths.categoryName, "Please write a name.");
+export const newCategorySchema = z.object({ name: categoryName, kind: z.enum(categoryKinds).default("todo") });
+export const renameCategorySchema = z.object({ name: categoryName });
 export const categorySchema = named;
-export const categoriesSchema = z.object({ categories: z.array(categorySchema) });
-/** Every account starts with these. */
-export const firstCategories = ["Home", "Work", "Health", "Study"] as const;
+export const moneyCategorySchema = named.extend({ kind: z.enum(["spending", "income"]) });
+/** The ones of to-dos have a list of their own, so phone apps from before the money part still get what they know. */
+export const categoriesSchema = z.object({ categories: z.array(categorySchema), money: z.array(moneyCategorySchema) });
+/** Every account starts with these. The migration "0004-habits-money" gives the same to older accounts. */
+export const firstCategories: Record<CategoryKind, readonly string[]> = {
+  todo: ["Home", "Work", "Health", "Study"],
+  spending: ["Food", "Rent", "Transport", "Fun", "Phone and internet"],
+  income: ["Salary"],
+};
 
 /** At most this many days at once. A page of the calendar has one month. */
 export const longestCalendar = 62;
@@ -154,4 +166,7 @@ export type Project = z.infer<typeof projectSchema>;
 export type NewProject = z.infer<typeof newProjectSchema>;
 export type ChangeProject = z.infer<typeof changeProjectSchema>;
 export type Category = z.infer<typeof categorySchema>;
+export type NewCategory = z.infer<typeof newCategorySchema>;
+export type MoneyCategory = z.infer<typeof moneyCategorySchema>;
+export type Categories = z.infer<typeof categoriesSchema>;
 export type Samples = z.infer<typeof samplesSchema>;

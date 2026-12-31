@@ -29,6 +29,19 @@ export function describeTodos(database: () => Database) {
       expect(await categories.find(tisha.id, home.id)).toEqual({ ...home, name: "HOME" });
     });
 
+    it("can have the same name for to-dos, spending and income", async () => {
+      const tisha = await addPerson();
+      const { categories } = repositories();
+      const gifts = [aCategory(tisha, "Gifts"), aCategory(tisha, "Gifts", "spending"), aCategory(tisha, "gifts", "income")];
+      const other = aCategory(tisha, "Other", "spending");
+      await categories.add([...gifts, other]);
+      await categories.add([aCategory(tisha, "GIFTS", "income")]);
+      const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+      expect((await categories.list(tisha.id)).sort(byId)).toEqual([...gifts, other].sort(byId));
+      expect(await categories.rename(tisha.id, other.id, "gifts")).toBe(false);
+      expect(await categories.rename(tisha.id, gifts[0]!.id, "Other")).toBe(true);
+    });
+
     it("belong to one person", async () => {
       const [tisha, rafi] = [await addPerson(), await addPerson()];
       const { categories } = repositories();

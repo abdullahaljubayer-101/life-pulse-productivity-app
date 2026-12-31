@@ -71,7 +71,8 @@ describe("the pages", () => {
   ])("%s has one clear heading for everybody: %s", async (path, title) => {
     fakeApi(null);
     await openApp(path);
-    expect(screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent)).toEqual([title]);
+    await heading(title);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it.each([

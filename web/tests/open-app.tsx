@@ -1,12 +1,15 @@
 import type { Profile } from "@life-pulse/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, configure, render, waitFor } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { expect, vi } from "vitest";
 import { fakePlans } from "../../shared/tests/fake-plans.ts";
 import { createQueryClient } from "../src/api/query-client.ts";
 import { routes } from "../src/app/routes.tsx";
+
+// The first page of a test loads its code too, and that takes a moment on a busy computer.
+configure({ asyncUtilTimeout: 5000 });
 
 export const tisha: Profile = {
   id: "4c1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f",

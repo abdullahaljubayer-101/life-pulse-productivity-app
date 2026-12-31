@@ -1,4 +1,7 @@
-import { nextAfterFinishing, ruleFrom, type Category, type Entry, type Habit, type Project, type RepeatChoice, type Step, type Todo } from "../src/index.ts";
+import {
+  firstCategories, nextAfterFinishing, ruleFrom, type Category, type CategoryKind, type Entry, type Habit, type MoneyCategory, type Project,
+  type RepeatChoice, type Step, type Todo,
+} from "../src/index.ts";
 
 // To-dos, projects and categories as the API answers them, for the tests of both apps. The real rules are tested in the API.
 
@@ -73,6 +76,9 @@ export function fakePlans() {
     todos: [] as Todo[],
     projects: [] as Project[],
     categories: ["Health", "Home", "Study", "Work"].map((name): Category => ({ id: newId(), name })),
+    moneyCategories: (["spending", "income"] as const).flatMap((kind) =>
+      firstCategories[kind].map((name): MoneyCategory => ({ id: newId(), name, kind })),
+    ),
     /** How many samples the API says were changed. */
     changedSamples: 0,
     answer,
@@ -162,17 +168,21 @@ export function fakePlans() {
       }
 
       case "GET categories":
-        return { categories: plans.categories };
+        return { categories: plans.categories, money: plans.moneyCategories };
       case "POST categories": {
         const category = { id: newId(), name: input.name as string };
-        plans.categories.push(category);
+        const kind = input.kind as CategoryKind | undefined;
+        if (kind === "spending" || kind === "income") plans.moneyCategories.push({ ...category, kind });
+        else plans.categories.push(category);
         return category;
       }
-      case "PATCH categories":
-        plans.categories = plans.categories.map((one) => (one.id === id ? { id, name: input.name as string } : one));
-        return plans.categories.find((one) => one.id === id);
+      case "PATCH categories": {
+        for (const one of [...plans.categories, ...plans.moneyCategories]) if (one.id === id) one.name = input.name as string;
+        return [...plans.categories, ...plans.moneyCategories].find((one) => one.id === id);
+      }
       case "DELETE categories":
         plans.categories = plans.categories.filter((one) => one.id !== id);
+        plans.moneyCategories = plans.moneyCategories.filter((one) => one.id !== id);
         return null;
 
       case "GET calendar":

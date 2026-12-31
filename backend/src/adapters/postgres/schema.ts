@@ -1,4 +1,4 @@
-import type { Currency, Priority, RepeatRule, Theme } from "@life-pulse/shared";
+import type { CategoryKind, Currency, EntryKind, Priority, RepeatRule, Theme } from "@life-pulse/shared";
 import type { ColumnType } from "kysely";
 
 /** The Postgres schema that holds every table of this app. My other apps have their own, and nothing here touches them. */
@@ -17,6 +17,10 @@ export interface Tables {
   projects: ProjectTable;
   todos: TodoTable;
   todo_steps: TodoStepTable;
+  habits: HabitTable;
+  habit_days: HabitDayTable;
+  money_entries: MoneyEntryTable;
+  budgets: BudgetTable;
 }
 
 interface VisitTable {
@@ -93,6 +97,7 @@ interface TaskRunTable {
 export interface CategoryTable {
   id: string;
   owner_id: string;
+  kind: CategoryKind;
   name: string;
   created_at: Date;
 }
@@ -140,4 +145,53 @@ export interface TodoStepTable {
   position: number;
   title: string;
   is_done: boolean;
+}
+
+export interface HabitTable {
+  id: string;
+  owner_id: string;
+  name: string;
+  goal: number;
+  unit: string;
+  reminder_time: DayColumn;
+  round: number;
+  stopped_at: Date | null;
+  created_at: Date;
+  is_sample: boolean;
+  changed_at: Date | null;
+}
+
+export interface HabitDayTable {
+  habit_id: string;
+  day: string;
+  count: number;
+  goal: number;
+  round: number;
+  tap_ids: string[];
+}
+
+/** Comes as text, because it can be bigger than a number of JavaScript. */
+type BigintColumn<Empty = never> = ColumnType<string | Empty, number | Empty, number | Empty>;
+
+export interface MoneyEntryTable {
+  id: string;
+  owner_id: string;
+  kind: EntryKind;
+  amount: BigintColumn;
+  currency: Currency;
+  category_id: string | null;
+  note: string;
+  day: string;
+  time: DayColumn;
+  created_at: Date;
+  is_sample: boolean;
+  changed_at: Date | null;
+}
+
+export interface BudgetTable {
+  owner_id: string;
+  currency: Currency;
+  month: string;
+  amount: BigintColumn<null>;
+  is_sample: boolean;
 }

@@ -8,7 +8,7 @@ export function createCategoryRepository(db: Kysely<Tables>): CategoryRepository
       if (categories.length === 0) return;
       await db
         .insertInto("categories")
-        .values(categories.map(({ id, ownerId, name, createdAt }) => ({ id, owner_id: ownerId, name, created_at: createdAt })))
+        .values(categories.map(({ id, ownerId, kind, name, createdAt }) => ({ id, owner_id: ownerId, kind, name, created_at: createdAt })))
         .onConflict((conflict) => conflict.doNothing())
         .execute();
     },
@@ -33,6 +33,7 @@ export function createCategoryRepository(db: Kysely<Tables>): CategoryRepository
         .selectFrom("categories")
         .select("id")
         .where("owner_id", "=", ownerId)
+        .where("kind", "=", (own) => own.selectFrom("categories as own").select("own.kind").where("own.id", "=", id).where("own.owner_id", "=", ownerId))
         .where("id", "!=", id)
         .where(sql`lower(name)`, "=", sql`lower(${name})`)
         .executeTakeFirst();
@@ -55,6 +56,7 @@ export function createCategoryRepository(db: Kysely<Tables>): CategoryRepository
 const toCategory = (row: Selectable<CategoryTable>): StoredCategory => ({
   id: row.id,
   ownerId: row.owner_id,
+  kind: row.kind,
   name: row.name,
   createdAt: row.created_at,
 });

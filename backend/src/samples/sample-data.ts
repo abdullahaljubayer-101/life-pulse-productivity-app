@@ -90,7 +90,7 @@ export function sampleData(owner: User, categories: StoredCategory[], now: Date)
     id: randomUUID(),
     ownerId: owner.id,
     projectId,
-    categoryId: categories.find(({ name }) => name === sample.category)?.id ?? null,
+    categoryId: categories.find(({ kind, name }) => kind === "todo" && name === sample.category)?.id ?? null,
     title: sample.title,
     notes: sample.notes ?? "",
     priority: sample.priority ?? "normal",

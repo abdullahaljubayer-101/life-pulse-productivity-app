@@ -112,7 +112,7 @@ describe("the nightly cleanup", () => {
     const before = await everything();
     expect([before.visits!.length, before.users!.length, before.photos!.length]).toEqual([3, 5, 5]);
     // Each of the five has the samples, an own to-do and the one that comes after it.
-    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 5]);
+    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 11]);
     // Limits that are over may go too.
     const now = new Date();
     const isOver = (row: string) => {

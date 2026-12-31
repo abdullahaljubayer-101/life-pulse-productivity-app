@@ -1,12 +1,18 @@
 import { randomUUID } from "node:crypto";
-import type { Step } from "@life-pulse/shared";
+import type { CategoryKind, Step } from "@life-pulse/shared";
 import type { StoredCategory } from "../../src/ports/category-repository.ts";
 import type { StoredProject } from "../../src/ports/project-repository.ts";
 import type { StoredTodo } from "../../src/ports/todo-repository.ts";
 import type { User } from "../../src/ports/user-repository.ts";
 import { noon } from "./people.ts";
 
-export const aCategory = (owner: User, name: string): StoredCategory => ({ id: randomUUID(), ownerId: owner.id, name, createdAt: noon });
+export const aCategory = (owner: User, name: string, kind: CategoryKind = "todo"): StoredCategory => ({
+  id: randomUUID(),
+  ownerId: owner.id,
+  kind,
+  name,
+  createdAt: noon,
+});
 
 export const aProject = (owner: User, change: Partial<StoredProject> = {}): StoredProject => ({
   id: randomUUID(),

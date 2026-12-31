@@ -66,7 +66,7 @@ export const limits = {
 
 export const newThingsOf = ({ kind }: User): Limit => (kind === "demo" ? limits.newThingsOfVisit : limits.newThingsOfPerson);
 
-/** How much one person can have at the same time. All open to-dos go to the apps in one answer. */
+/** How much one person can have at the same time. All open to-dos go to the apps in one answer. Money has as many categories as to-dos. */
 export const room = { todos: 5000, openTodos: 500, projects: 100, categories: 30 } as const;
 
 /** A code of 6 digits has a million possibilities, and this many tries. */

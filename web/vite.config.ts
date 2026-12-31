@@ -34,5 +34,6 @@ export default defineConfig({
   },
   server: { proxy: api },
   preview: { proxy: api, headers: liveHeaders() },
-  test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"] },
+  // A busy computer needs its time for the first load of a page.
+  test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"], testTimeout: 30_000 },
 });

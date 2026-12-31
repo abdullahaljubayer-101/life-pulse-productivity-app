@@ -58,6 +58,10 @@ function addressWith(url: string, change: { database: string; user?: string; pas
 const allTables = Object.keys({
   todo_steps: true,
   todos: true,
+  habit_days: true,
+  habits: true,
+  money_entries: true,
+  budgets: true,
   projects: true,
   categories: true,
   file_removals: true,

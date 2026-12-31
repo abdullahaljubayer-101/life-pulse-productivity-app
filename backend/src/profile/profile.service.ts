@@ -105,7 +105,7 @@ export class ProfileService {
       photo: photo && { type: photo.type, base64: Buffer.from(photo.bytes).toString("base64") },
       todos: (await todos.listAll(user.id)).map(toTodo),
       projects: (await projects.list(user.id)).map(toProject),
-      categories: (await categories.list(user.id)).map(({ name }) => name),
+      categories: (await categories.list(user.id)).flatMap(({ kind, name }) => (kind === "todo" ? [name] : [])),
     };
   }
 
