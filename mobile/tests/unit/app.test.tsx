@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { Platform, useColorScheme } from "react-native";
 import { fakeApi, nadia, never, ok, openApp, refused, tisha } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
@@ -53,15 +53,17 @@ describe(`the app on ${Platform.OS}`, () => {
 
   // On Android another part does this. The pictures from the emulator show it.
   if (Platform.OS === "ios") {
-    it("has a clock that can be read on a coloured block, also in the dark theme", async () => {
+    it.each([["light", "dark"], ["dark", "light"]] as const)("has a clock that can be read, in the %s theme", async (theme, letters) => {
+      jest.mocked(useColorScheme).mockReturnValue(theme);
       fakeApi(tisha);
       await openApp("/calendar");
       const projects = await screen.findByRole("tab", { name: "Projects" });
-      expect(clockOnIphone()).toBe("auto");
+      expect(clockOnIphone()).toBe(letters);
       await fireEvent.press(projects);
       expect(clockOnIphone()).toBe("dark");
       await fireEvent.press(screen.getByRole("tab", { name: "Calendar" }));
-      expect(clockOnIphone()).toBe("auto");
+      expect(clockOnIphone()).toBe(letters);
+      jest.mocked(useColorScheme).mockReturnValue("light");
     });
   }
 

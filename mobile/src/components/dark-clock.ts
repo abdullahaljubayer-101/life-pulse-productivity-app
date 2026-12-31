@@ -1,6 +1,6 @@
 import { isRunningInExpoGo } from "expo";
 import { createContext, useContext, useEffect, type Dispatch, type SetStateAction } from "react";
-import { Platform } from "react-native";
+import { Platform, useColorScheme } from "react-native";
 
 /** Counts the pages on the screen that need a dark clock. The first layout has the number. */
 export const DarkClocks = createContext<Dispatch<SetStateAction<number>>>(() => undefined);
@@ -12,10 +12,15 @@ export const ClockStyle = createContext<"dark" | "auto">("auto");
  */
 const pagesDecideAboutClock = Platform.OS === "ios" && !isRunningInExpoGo();
 
-/** For every stack of pages. */
+/**
+ * For every stack of pages. It names the colour of the letters and does not say "auto", because an iPhone
+ * works that out only once, and the letters would stay dark when somebody chooses the dark theme in the settings.
+ */
 export function usePageOptions() {
   const clock = useContext(ClockStyle);
-  return { headerShown: false, ...(pagesDecideAboutClock && { statusBarStyle: clock }) };
+  const isDarkTheme = useColorScheme() === "dark";
+  const statusBarStyle = clock === "auto" && isDarkTheme ? ("light" as const) : ("dark" as const);
+  return { headerShown: false, ...(pagesDecideAboutClock && { statusBarStyle }) };
 }
 
 /**
