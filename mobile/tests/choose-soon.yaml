@@ -1,0 +1,16 @@
+# Chooses the time that soon.js has found, in an open field for a time. Needs: PICTURE, a name.
+appId: ${APP_ID}
+---
+- tapOn: ${output.half}
+- tapOn: ${output.hour}
+- scrollUntilVisible:
+    element: ${output.minute}
+    centerElement: true
+    timeout: 60000
+- tapOn: ${output.minute}
+- takeScreenshot: ${PICTURE}
+- scrollUntilVisible:
+    element: "Use this time"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Use this time"

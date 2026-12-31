@@ -1,0 +1,48 @@
+# Adds a habit that reminds in a few minutes, as somebody who was never asked for permission. The scripts wait for it.
+# Needs: APP_ID and NOW, the time on the phone like "23:41".
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    permissions: { all: unset }
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Try the demo"
+- extendedWaitUntil:
+    visible: "Good .*, Nadia"
+    timeout: 60000
+- tapOn: { id: "place-To-dos" }
+- tapOn: { id: "view-Habits" }
+- extendedWaitUntil:
+    visible: "Read 20 minutes, .*"
+    timeout: 60000
+- assertNotVisible: "Allow"
+- tapOn: "Add a habit"
+- tapOn: "What do you want to do every day?"
+- inputText: "Stretch"
+- pressKey: Enter
+- runScript:
+    file: soon.js
+    env: { NOW: "${NOW}" }
+- scrollUntilVisible:
+    element: "Reminder, No reminder"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Reminder, No reminder"
+- runFlow:
+    file: choose-soon.yaml
+    env: { PICTURE: habit-reminder-1-time }
+- scrollUntilVisible:
+    element: "Add the habit"
+    timeout: 60000
+- tapOn: "Add the habit"
+- extendedWaitUntil:
+    visible: "Allow"
+    timeout: 60000
+- takeScreenshot: habit-reminder-3-permission
+- tapOn: "Allow"
+- scrollUntilVisible:
+    element: "Stretch, No streak yet"
+    timeout: 60000
+- takeScreenshot: habit-reminder-4-planned

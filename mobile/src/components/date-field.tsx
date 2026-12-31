@@ -13,11 +13,15 @@ interface DateFieldProps {
   error?: string;
   /** An empty text means that there is no date. */
   value: Day;
+  /** Later days cannot be chosen. */
+  last?: Day;
+  /** Then there is no button to have no date. */
+  isRequired?: boolean;
   onChange: (day: Day) => void;
 }
 
 /** Shows the date, and opens a month to choose another one. The same on both systems, without a native package. */
-export function DateField({ label, hint, error, value, onChange }: DateFieldProps) {
+export function DateField({ label, hint, error, value, last, isRequired = false, onChange }: DateFieldProps) {
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
   const [isOpen, setIsOpen] = useState(false);
@@ -34,9 +38,9 @@ export function DateField({ label, hint, error, value, onChange }: DateFieldProp
   return (
     <FieldBox label={label} hint={hint} error={error} value={value ? longDayText(value, today) : "No date"} icon={CalendarDays} isOpen={isOpen} onPress={toggle}>
       <View className="rounded-block border-2 border-line p-3">
-        <MonthChooser month={month} onChange={setMonth} />
-        <MonthGrid month={month} chosen={value || null} today={today} onChoose={choose} />
-        {value !== "" && <Button title="No date" look="quiet" onPress={() => choose("")} className="mt-2 self-start" />}
+        <MonthChooser month={month} last={last} onChange={setMonth} />
+        <MonthGrid month={month} chosen={value || null} today={today} last={last} onChoose={choose} />
+        {value !== "" && !isRequired && <Button title="No date" look="quiet" onPress={() => choose("")} className="mt-2 self-start" />}
       </View>
     </FieldBox>
   );

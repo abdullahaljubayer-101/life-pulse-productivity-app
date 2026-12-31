@@ -14,12 +14,12 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { todoQuery, useRefreshPlans } from "../../../features/plans/plans.ts";
 import { useLeavePage } from "../../../features/plans/use-leave-page.ts";
-import { useTick, useTodos } from "../../../features/plans/use-todos.ts";
+import { useTick, usePlans } from "../../../features/plans/use-plans.ts";
 import { TodoForm } from "../../../features/todos/todo-form.tsx";
 
 export default function TodoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const question = useTodos(todoQuery(id));
+  const question = usePlans(todoQuery(id));
   const todo = question.data?.todos[0];
   return (
     <Page header={todo ? <TodoHeader todo={todo} /> : <PageHeader title="To-do" color="todos" withBack backTo="/todos" />}>

@@ -15,7 +15,7 @@ import { PageHeader } from "../../../../components/page-header.tsx";
 import { Page } from "../../../../components/page.tsx";
 import { StateMessage } from "../../../../components/state-message.tsx";
 import { projectQuery, useRefreshPlans } from "../../../../features/plans/plans.ts";
-import { useCalmTodos, useTodos } from "../../../../features/plans/use-todos.ts";
+import { useCalmTodos, usePlans } from "../../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../../features/session/use-session.ts";
 import { TodoList } from "../../../../features/todos/todo-list.tsx";
 
@@ -26,7 +26,7 @@ interface Loaded {
 
 export default function ProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const question = useTodos(projectQuery(id));
+  const question = usePlans(projectQuery(id));
   const header = question.data ? (
     <ProjectHeader {...question.data} />
   ) : (

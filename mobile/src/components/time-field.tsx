@@ -9,9 +9,12 @@ import { FieldBox } from "./field-box.tsx";
 
 interface TimeFieldProps {
   label: string;
+  hint?: string;
   error?: string;
   /** An empty text means that there is no time. */
   value: Time;
+  /** What stands there without a time. */
+  without?: string;
   onChange: (time: Time) => void;
 }
 
@@ -22,7 +25,7 @@ const pad = (number: number) => String(number).padStart(2, "0");
 const start = "09:00";
 
 /** Shows the time, and opens the hours and minutes to choose another one. */
-export function TimeField({ label, error, value, onChange }: TimeFieldProps) {
+export function TimeField({ label, hint, error, value, without = "Any time", onChange }: TimeFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [hour = 0, minute = 0] = (value || start).split(":").map(Number);
   const isAfternoon = hour >= 12;
@@ -30,7 +33,7 @@ export function TimeField({ label, error, value, onChange }: TimeFieldProps) {
   const isOn = value !== "";
 
   return (
-    <FieldBox label={label} error={error} value={isOn ? timeText(value) : "Any time"} icon={Clock} isOpen={isOpen} onPress={() => setIsOpen(!isOpen)}>
+    <FieldBox label={label} hint={hint} error={error} value={isOn ? timeText(value) : without} icon={Clock} isOpen={isOpen} onPress={() => setIsOpen(!isOpen)}>
       <View className="gap-3 rounded-block border-2 border-line p-3">
         <View accessibilityRole="radiogroup" className="flex-row gap-2">
           <Chip title="am" isOn={isOn && !isAfternoon} onPress={() => set(hour % 12, minute)} />
@@ -50,7 +53,7 @@ export function TimeField({ label, error, value, onChange }: TimeFieldProps) {
         <View className="flex-row flex-wrap gap-2">
           <Button title="Use this time" disabled={!isOn} onPress={() => setIsOpen(false)} />
           <Button
-            title="Any time"
+            title={without}
             look="quiet"
             onPress={() => {
               onChange("");

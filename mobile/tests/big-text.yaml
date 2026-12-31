@@ -24,9 +24,12 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Good .*, Nadia"
     timeout: 60000
+- extendedWaitUntil:
+    visible: "To-dos today, .*"
+    timeout: 60000
 - takeScreenshot: big-text-2-home
 - scrollUntilVisible:
-    element: "Money"
+    element: "Left to spend, .*"
     centerElement: true
     timeout: 60000
 - takeScreenshot: big-text-3-home-below
@@ -41,15 +44,28 @@ appId: ${APP_ID}
 - tapOn: "Back"
 - tapOn: { id: "view-Calendar" }
 - takeScreenshot: big-text-4-calendar
-- tapOn: { id: "place-Home" }
+- tapOn: { id: "view-Habits" }
+- extendedWaitUntil:
+    visible: "Read 20 minutes, .*"
+    timeout: 60000
+- takeScreenshot: big-text-4-habits
+- tapOn: "Read 20 minutes, .*"
+- extendedWaitUntil:
+    visible: "12 days in a row"
+    timeout: 60000
+- takeScreenshot: big-text-4-habit
+- tapOn: "Back"
+- tapOn: { id: "place-Money" }
+- extendedWaitUntil:
+    visible: "Add spending or income"
+    timeout: 60000
+- takeScreenshot: big-text-4-money
 - scrollUntilVisible:
-    element: "Look at the building blocks"
+    element: "Spent in six months"
     centerElement: true
     timeout: 60000
-- tapOn: "Look at the building blocks"
-- assertVisible: "Building blocks"
-- takeScreenshot: big-text-5-design
-- tapOn: "Back"
+- takeScreenshot: big-text-4-money-below
+- tapOn: { id: "place-Home" }
 - scrollUntilVisible:
     element: { id: "open-settings" }
     direction: UP
@@ -61,3 +77,9 @@ appId: ${APP_ID}
     centerElement: true
     timeout: 60000
 - takeScreenshot: big-text-7-settings-below
+- scrollUntilVisible:
+    element: "Look at the building blocks"
+    timeout: 60000
+- tapOn: "Look at the building blocks"
+- assertVisible: "Building blocks"
+- takeScreenshot: big-text-5-design

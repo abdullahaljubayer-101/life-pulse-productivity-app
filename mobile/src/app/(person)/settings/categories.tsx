@@ -1,4 +1,6 @@
-import { categorySchema, maxLengths, newCategorySchema, nothingSchema, planTexts, type Category } from "@life-pulse/shared";
+import {
+  categorySchema, maxLengths, nothingSchema, planTexts, renameCategorySchema, type Categories, type Category, type CategoryKind,
+} from "@life-pulse/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
@@ -9,24 +11,50 @@ import { Button } from "../../../components/button.tsx";
 import { ErrorText } from "../../../components/error-text.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
+import { Part } from "../../../components/part.tsx";
 import { TextField } from "../../../components/text-field.tsx";
 import { useSend } from "../../../components/use-form.ts";
 import { categoriesQuery, useRefreshPlans } from "../../../features/plans/plans.ts";
 
 export default function CategoriesScreen() {
+  return (
+    <Page header={<PageHeader title="Categories" color="quietSurface" withBack backTo="/settings" />}>
+      <AppText color="quiet">{planTexts.categories}</AppText>
+      <Answer question={useQuery(categoriesQuery)}>
+        {(categories) => kinds.map((kind) => <KindPart key={kind.kind} {...kind} categories={kind.of(categories)} />)}
+      </Answer>
+    </Page>
+  );
+}
+
+interface Kind {
+  kind: CategoryKind;
+  name: string;
+  /** The name of the input, because there are three of them on this page. */
+  add: string;
+  of: (all: Categories) => Category[];
+}
+const kinds: Kind[] = [
+  { kind: "todo", name: "For to-dos", add: "New category for to-dos", of: ({ categories }) => categories },
+  { kind: "spending", name: "For spending", add: "New category for spending", of: ({ money }) => money.filter(({ kind }) => kind === "spending") },
+  { kind: "income", name: "For income", add: "New category for income", of: ({ money }) => money.filter(({ kind }) => kind === "income") },
+];
+
+function KindPart({ kind, name, add, categories }: Kind & { categories: Category[] }) {
   const refresh = useRefreshPlans();
   return (
-    <Page header={<PageHeader title="Categories" color="quietSurface" withBack backTo="/settings" about={planTexts.categories} />}>
-      <Answer question={useQuery(categoriesQuery)}>
-        {({ categories }) => categories.map((category) => <CategoryRow key={category.id} category={category} />)}
-      </Answer>
+    <Part title={name}>
+      {categories.map((category) => (
+        <CategoryRow key={category.id} category={category} />
+      ))}
       <NameForm
-        label="New category"
+        label={add}
         button="Add"
-        send={(input) => sendToApi("POST", "/categories", categorySchema, input)}
+        buttonLabel={`Add a category ${name.toLowerCase()}`}
+        send={(input) => sendToApi("POST", "/categories", categorySchema, { ...input, kind })}
         onDone={() => refresh()}
       />
-    </Page>
+    </Part>
   );
 }
 
@@ -69,15 +97,17 @@ interface NameFormProps {
   label: string;
   first?: string;
   button: string;
+  /** For a screen reader, because there are three buttons with the same name. */
+  buttonLabel?: string;
   send: (input: { name: string }) => Promise<Category>;
   onDone: () => unknown;
 }
 
-function NameForm({ label, first = "", button, send, onDone }: NameFormProps) {
+function NameForm({ label, first = "", button, buttonLabel, send, onDone }: NameFormProps) {
   const [name, setName] = useState(first);
   const { errors, submit, message, isSending } = useSend({
     names: ["name"],
-    schema: newCategorySchema,
+    schema: renameCategorySchema,
     send,
     onDone: async () => {
       await onDone();
@@ -88,7 +118,7 @@ function NameForm({ label, first = "", button, send, onDone }: NameFormProps) {
     <View className="gap-3 pt-1">
       <TextField label={label} maxLength={maxLengths.categoryName} value={name} error={errors.name} onChangeText={setName} />
       {message && <ErrorText>{message}</ErrorText>}
-      <Button title={button} disabled={isSending} onPress={() => submit({ name })} className="self-start" />
+      <Button title={button} label={buttonLabel} disabled={isSending} onPress={() => submit({ name })} className="self-start" />
     </View>
   );
 }

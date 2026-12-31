@@ -1,0 +1,156 @@
+# Habits, money and Home in one story, the same for Android and iPhone.
+# Needs: APP_ID and THEME (light or dark).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Try the demo"
+- extendedWaitUntil:
+    visible: "To-dos today, .*"
+    timeout: 60000
+- tapOn: { id: "tick-next" }
+- takeScreenshot: ${THEME}-70-home-ticked
+
+# A habit that is counted.
+- tapOn: { id: "place-add" }
+- tapOn: "Habit"
+- extendedWaitUntil:
+    visible: "New habit"
+    timeout: 60000
+- tapOn: "What do you want to do every day?"
+- inputText: "Stretch"
+- pressKey: Enter
+- tapOn: { id: "choice-counted" }
+- tapOn: "How many times a day?"
+- eraseText: 3
+- inputText: "3"
+# A tap next to an input closes the keyboard. The one with only numbers has no other way on an iPhone.
+- tapOn: "How often?"
+- scrollUntilVisible:
+    element: "What do you count?"
+    centerElement: true
+    timeout: 60000
+- tapOn: "What do you count?"
+- inputText: "times"
+- pressKey: Enter
+- takeScreenshot: ${THEME}-71-habit-new
+- scrollUntilVisible:
+    element: "Add the habit"
+    timeout: 60000
+- tapOn: "Add the habit"
+- scrollUntilVisible:
+    element: "Add one, Stretch"
+    centerElement: true
+    timeout: 60000
+# Fast taps all count.
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          text: "Add one, Stretch"
+          waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    visible: "Stretch, 3 of 3 times today, 1 day in a row"
+    timeout: 60000
+- takeScreenshot: ${THEME}-72-habit-counted
+- tapOn: "Stretch, .*"
+- extendedWaitUntil:
+    visible: "Longest streak: 1 day in a row"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "One more, Yesterday"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: ${THEME}-73-habit
+- scrollUntilVisible:
+    element: "Stop the habit"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: ${THEME}-74-habit-below
+- tapOn: "Stop the habit"
+- extendedWaitUntil:
+    visible: "Start the habit again"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "This habit is stopped.*"
+    direction: UP
+    timeout: 60000
+- takeScreenshot: ${THEME}-75-habit-stopped
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Stretch, Stopped"
+    timeout: 60000
+- takeScreenshot: ${THEME}-76-habits-stopped
+
+# Something that was bought.
+- tapOn: { id: "place-Money" }
+- tapOn: "Add spending or income"
+- extendedWaitUntil:
+    visible: "Spending or income"
+    timeout: 60000
+- tapOn: "Amount .*"
+- inputText: "250"
+- tapOn: "What is it?"
+- scrollUntilVisible:
+    element: "Category, No category"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Category, No category"
+- takeScreenshot: ${THEME}-77-money-category
+- tapOn: "Food"
+- scrollUntilVisible:
+    element: "Date, .*"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: ${THEME}-78-money-new
+- scrollUntilVisible:
+    element: "Add it"
+    timeout: 60000
+- tapOn: "Add it"
+- extendedWaitUntil:
+    visible: ".*14,600 spent"
+    timeout: 60000
+
+- tapOn: "Change the budget"
+- extendedWaitUntil:
+    visible: "Save the budget"
+    timeout: 60000
+- tapOn: "Budget for .*"
+- eraseText: 8
+- inputText: "14000"
+- takeScreenshot: ${THEME}-79-budget
+- tapOn: "Save the budget"
+- extendedWaitUntil:
+    visible: ".*600 over budget.*"
+    timeout: 60000
+- takeScreenshot: ${THEME}-80-over-budget
+- scrollUntilVisible:
+    element: "Spent in six months"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: ${THEME}-81-money-chart
+- scrollUntilVisible:
+    element: "Food, .*250"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: ${THEME}-82-money-entries
+- tapOn: "Food, .*250"
+- extendedWaitUntil:
+    visible: "Income"
+    timeout: 60000
+- takeScreenshot: ${THEME}-83-money-entry
+- tapOn: "Back"
+- tapOn: "Month before"
+- extendedWaitUntil:
+    visible: ".*20,000 budget"
+    timeout: 60000
+- takeScreenshot: ${THEME}-84-month-before
+
+- tapOn: { id: "place-Home" }
+- extendedWaitUntil:
+    visible: "Too much spent, .*600 over budget, .*14,600 spent"
+    timeout: 60000
+- takeScreenshot: ${THEME}-85-home-over-budget

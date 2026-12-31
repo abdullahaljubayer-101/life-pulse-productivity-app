@@ -1,9 +1,9 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { isRunningInExpoGo } from "expo";
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { LogBox } from "react-native";
+import { AppState, LogBox } from "react-native";
 import { createQueryClient } from "../api/query-client.ts";
 import { ClockStyle, DarkClocks, usePageOptions } from "../components/dark-clock.ts";
 import { prepareReminders } from "../features/notifications/reminders.ts";
@@ -35,6 +35,12 @@ export default function RootLayout() {
       })
       .catch((error: unknown) => console.warn("The safe store of the phone does not work", error))
       .finally(() => setStoreIsReady(true));
+  }, []);
+
+  useEffect(() => {
+    // Somebody who comes back to the app sees what was changed on another device, and the numbers of the new day.
+    const subscription = AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {

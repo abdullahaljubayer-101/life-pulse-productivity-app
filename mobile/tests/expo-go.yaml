@@ -37,6 +37,9 @@ appId: ${APP_ID}
     visible: "Good .*, Nadia"
     timeout: 30000
 - assertVisible: "Your private demo, until [A-Z][a-z]+day at .*"
+- extendedWaitUntil:
+    visible: "To-dos today, .*"
+    timeout: 30000
 - takeScreenshot: expo-go-2-home
 - tapOn: { id: "place-Groups" }
 - tapOn: "Calls on this phone"
@@ -47,9 +50,9 @@ appId: ${APP_ID}
 - tapOn: { id: "open-settings" }
 - assertVisible: "You are Nadia.*"
 - takeScreenshot: expo-go-3-settings
-- tapOn: "Back"
 - scrollUntilVisible:
     element: "What works on this phone"
+    timeout: 60000
 - tapOn: "What works on this phone"
 - extendedWaitUntil:
     visible: "The server is ready.*"

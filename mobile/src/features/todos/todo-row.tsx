@@ -5,7 +5,7 @@ import { Pressable, View } from "react-native";
 import { AppText } from "../../components/app-text.tsx";
 import { Icon } from "../../components/icon.tsx";
 import { Tag } from "../../components/tag.tsx";
-import { useTick } from "../plans/use-todos.ts";
+import { useTick } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 
 interface TodoRowProps {

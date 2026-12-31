@@ -13,8 +13,8 @@ import { sectionIcons } from "../../../components/section-icons.ts";
 const kinds: { key: SectionKey; name: string; form?: Href }[] = [
   { key: "todos", name: "To-do", form: "/todos/new" },
   { key: "projects", name: "Project", form: "/projects/new" },
-  { key: "habits", name: "Habit" },
-  { key: "money", name: "Income or spending" },
+  { key: "habits", name: "Habit", form: "/habits/new" },
+  { key: "money", name: "Income or spending", form: "/money/new" },
   { key: "groups", name: "Group" },
 ];
 

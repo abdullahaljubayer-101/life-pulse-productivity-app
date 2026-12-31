@@ -24,19 +24,9 @@ appId: ${APP_ID}
     env: { NOW: "${NOW}" }
 - tapOn: ${output.day}
 - tapOn: "Time, Any time"
-- tapOn: ${output.half}
-- tapOn: ${output.hour}
-- scrollUntilVisible:
-    element: ${output.minute}
-    centerElement: true
-    timeout: 60000
-- tapOn: ${output.minute}
-- takeScreenshot: todo-reminder-1-time
-- scrollUntilVisible:
-    element: "Use this time"
-    centerElement: true
-    timeout: 60000
-- tapOn: "Use this time"
+- runFlow:
+    file: choose-soon.yaml
+    env: { PICTURE: todo-reminder-1-time }
 - scrollUntilVisible:
     element: "Reminder, No reminder"
     centerElement: true

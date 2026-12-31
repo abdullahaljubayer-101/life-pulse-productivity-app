@@ -16,7 +16,7 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { MonthArrows, MonthGrid } from "../../../features/calendar/month-grid.tsx";
 import { calendarQuery } from "../../../features/plans/plans.ts";
-import { useTodos } from "../../../features/plans/use-todos.ts";
+import { usePlans } from "../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 
 export default function CalendarScreen() {
@@ -28,7 +28,7 @@ export default function CalendarScreen() {
 
   const { year, month } = partsOfDay(day);
   const [from, to] = [dayFrom(year, month, 1), dayFrom(year, month, daysInMonth(year, month))];
-  const { data, ...question } = useTodos(calendarQuery(from, to));
+  const { data, ...question } = usePlans(calendarQuery(from, to));
   const items = useMemo(() => data && calendarItems(data, { from, to, today }), [data, from, to, today]);
 
   const header = (

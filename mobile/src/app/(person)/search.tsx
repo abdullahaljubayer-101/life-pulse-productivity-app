@@ -1,4 +1,4 @@
-import { dayIn, daysLeftText, maxLengths, planTexts, type Project, type Todo } from "@life-pulse/shared";
+import { dayIn, daysLeftText, maxLengths, planTexts, sections, type Day, type Found, type Project } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -9,8 +9,10 @@ import { PageHeader } from "../../components/page-header.tsx";
 import { Page } from "../../components/page.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { TextField } from "../../components/text-field.tsx";
+import { HabitRows } from "../../features/habits/habit-rows.tsx";
+import { EntryRow } from "../../features/money/entry-row.tsx";
 import { searchQuery } from "../../features/plans/plans.ts";
-import { useTodos } from "../../features/plans/use-todos.ts";
+import { usePlans } from "../../features/plans/use-plans.ts";
 import { useProfile } from "../../features/session/use-session.ts";
 import { TodoList } from "../../features/todos/todo-list.tsx";
 
@@ -43,51 +45,66 @@ export default function SearchScreen() {
 
 function Results({ text }: { text: string }) {
   return (
-    <Answer question={useTodos(searchQuery(text))}>
-      {({ todos, projects }) =>
-        todos.length + projects.length === 0 ? (
+    <Answer question={usePlans(searchQuery(text))}>
+      {(found) =>
+        Object.values(found).every((list) => list.length === 0) ? (
           <StateMessage icon={SearchX} title="Nothing found" text={planTexts.nothingFound} />
         ) : (
-          <Found todos={todos} projects={projects} />
+          <Lists found={found} />
         )
       }
     </Answer>
   );
 }
 
-function Found({ todos, projects }: { todos: Todo[]; projects: Project[] }) {
-  const router = useRouter();
+function Lists({ found: { todos, projects, habits, entries } }: { found: Found }) {
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
   return (
     <>
-      <TodoList name="To-dos" todos={todos} now={todos} />
-      {projects.length > 0 && (
+      <TodoList name={sections.todos.name} todos={todos} now={todos} />
+      {projects.length > 0 && <ProjectRows projects={projects} today={today} />}
+      <HabitRows name={sections.habits.name} habits={habits} />
+      {entries.length > 0 && (
         <View className="px-1">
           <AppText accessibilityRole="header" weight="semibold" className="pb-1 text-xl">
-            Projects
+            {sections.money.name}
           </AppText>
-          {projects.map(({ id, name, deadline, finishedAt }) => {
-            const detail = finishedAt ? "Finished" : deadline && daysLeftText(deadline, today);
-            return (
-              <Pressable
-                key={id}
-                accessibilityRole="link"
-                accessibilityLabel={detail ? `${name}, ${detail}` : name}
-                onPress={() => router.push(`/projects/${id}`)}
-                className="min-h-14 justify-center border-b border-line py-2 active:opacity-70"
-              >
-                <AppText weight="medium">{name}</AppText>
-                {detail && (
-                  <AppText color="quiet" className="text-sm">
-                    {detail}
-                  </AppText>
-                )}
-              </Pressable>
-            );
-          })}
+          {entries.map((entry) => (
+            <EntryRow key={entry.id} entry={entry} today={today} />
+          ))}
         </View>
       )}
     </>
+  );
+}
+
+function ProjectRows({ projects, today }: { projects: Project[]; today: Day }) {
+  const router = useRouter();
+  return (
+    <View className="px-1 pb-3">
+      <AppText accessibilityRole="header" weight="semibold" className="pb-1 text-xl">
+        {sections.projects.name}
+      </AppText>
+      {projects.map(({ id, name, deadline, finishedAt }) => {
+        const detail = finishedAt ? "Finished" : deadline && daysLeftText(deadline, today);
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="link"
+            accessibilityLabel={detail ? `${name}, ${detail}` : name}
+            onPress={() => router.push(`/projects/${id}`)}
+            className="min-h-14 justify-center border-b border-line py-2 active:opacity-70"
+          >
+            <AppText weight="medium">{name}</AppText>
+            {detail && (
+              <AppText color="quiet" className="text-sm">
+                {detail}
+              </AppText>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

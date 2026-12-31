@@ -1,13 +1,17 @@
-import { greetingAt, hourOf, longDate, sections, type SectionKey } from "@life-pulse/shared";
+import { greetingAt, homeTexts, hourOf, longDate, sections, type Home } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Answer } from "../../../components/answer.tsx";
 import { AppText } from "../../../components/app-text.tsx";
-import { blockColors, iconOn, textOn } from "../../../components/block-colors.ts";
-import { Icon } from "../../../components/icon.tsx";
-import { sectionIcons } from "../../../components/section-icons.ts";
 import { SideBySide } from "../../../components/side-by-side.tsx";
-import { TextLink } from "../../../components/text-link.tsx";
+import { HabitTile } from "../../../features/home/habit-tile.tsx";
+import { HomeTile, TileText } from "../../../features/home/home-tile.tsx";
+import { MoneyTile } from "../../../features/home/money-tile.tsx";
+import { ProjectTile } from "../../../features/home/project-tile.tsx";
+import { TodosTile } from "../../../features/home/todos-tile.tsx";
+import { homeQuery } from "../../../features/plans/plans.ts";
+import { usePlans } from "../../../features/plans/use-plans.ts";
 import { MyAvatar } from "../../../features/session/my-avatar.tsx";
 import { useProfile } from "../../../features/session/use-session.ts";
 
@@ -35,37 +39,24 @@ export default function HomeScreen() {
             <MyAvatar size={48} />
           </Pressable>
         </View>
-        <Tile section="todos" className="min-h-44" />
-        <SideBySide>
-          <Tile section="habits" className="min-h-36" />
-          <Tile section="money" className="min-h-36" />
-        </SideBySide>
-        <Tile section="groups" className="min-h-24" />
-        <Tile section="projects" className="min-h-24" />
-        <View className="px-1.5 pt-2">
-          <AppText color="quiet">These parts are built one after the other.</AppText>
-          <TextLink href="/design" title="Look at the building blocks" />
-          <TextLink href="/phone" title="What works on this phone" />
-        </View>
+        <Answer question={usePlans(homeQuery)}>{(home) => <Tiles home={home} />}</Answer>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Tile({ section, className }: { section: SectionKey; className: string }) {
-  const router = useRouter();
-  const { name, color } = sections[section];
+function Tiles({ home: { todos, habits, money, project } }: { home: Home }) {
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={name}
-      onPress={() => router.navigate(`/${section}`)}
-      className={`justify-between gap-4 rounded-block p-5 active:opacity-90 ${blockColors[color]} ${className}`}
-    >
-      <Icon icon={sectionIcons[section]} size={28} color={iconOn(color)} />
-      <AppText weight="semibold" color={textOn(color)} className="text-2xl">
-        {name}
-      </AppText>
-    </Pressable>
+    <>
+      <TodosTile todos={todos} />
+      <SideBySide>
+        <HabitTile habits={habits} />
+        <MoneyTile money={money} />
+      </SideBySide>
+      <HomeTile section="groups" name={sections.groups.name} label={homeTexts.notBuilt}>
+        <TileText>{homeTexts.notBuilt}</TileText>
+      </HomeTile>
+      <ProjectTile project={project} />
+    </>
   );
 }

@@ -1,6 +1,11 @@
 import {
   calendarSchema,
   categoriesSchema,
+  entrySchema,
+  habitSchema,
+  habitsSchema,
+  homeSchema,
+  moneyMonthSchema,
   projectPageSchema,
   projectsSchema,
   samplesSchema,
@@ -8,16 +13,23 @@ import {
   todoSchema,
   todosSchema,
   type Day,
+  type Habit,
+  type Month,
   type Todo,
 } from "@life-pulse/shared";
 import { queryOptions, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { getFromApi } from "../../api/client.ts";
 
-// Everything that the app asks about to-dos, projects and the calendar. All of it hangs together: one to-do can be in a
-// list, in a project and in the calendar. So the names of these questions all start in the same way.
+// Everything that the app asks about to-dos, projects, habits, money and the calendar. All of it hangs together: one
+// to-do can be in a list, in a project, in the calendar and on Home. So the names of these questions all start in the
+// same way.
 
 export const plansKey = ["plans"];
 
+export const homeQuery = queryOptions({
+  queryKey: [...plansKey, "home"],
+  queryFn: () => getFromApi("/home", homeSchema),
+});
 export const todosQuery = queryOptions({
   queryKey: [...plansKey, "todos"],
   queryFn: () => getFromApi("/todos", todosSchema),
@@ -34,6 +46,20 @@ export const projectsQuery = queryOptions({
 });
 export const projectQuery = (id: string) =>
   queryOptions({ queryKey: [...plansKey, "project", id], queryFn: () => getFromApi(`/projects/${id}`, projectPageSchema) });
+export const habitsQuery = queryOptions({
+  queryKey: [...plansKey, "habits"],
+  queryFn: () => getFromApi("/habits", habitsSchema),
+});
+/** As a list with one habit, like `todoQuery`. */
+export const habitQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...plansKey, "habit", id],
+    queryFn: async () => ({ habits: [await getFromApi(`/habits/${id}`, habitSchema)] }),
+  });
+export const moneyQuery = (month: Month) =>
+  queryOptions({ queryKey: [...plansKey, "money", month], queryFn: () => getFromApi(`/money/months/${month}`, moneyMonthSchema) });
+export const entryQuery = (id: string) =>
+  queryOptions({ queryKey: [...plansKey, "entry", id], queryFn: () => getFromApi(`/money/entries/${id}`, entrySchema) });
 export const calendarQuery = (from: Day, to: Day) =>
   queryOptions({
     queryKey: [...plansKey, "calendar", from, to],
@@ -59,6 +85,15 @@ export function keepTodo(queryClient: QueryClient, saved: Todo): void {
   queryClient.setQueriesData<{ todos?: Todo[] | number }>({ queryKey: plansKey }, (answer) =>
     Array.isArray(answer?.todos)
       ? { ...answer, todos: answer.todos.map((todo) => (todo.id === saved.id ? saved : todo)) }
+      : answer,
+  );
+}
+
+/** The same for a habit. */
+export function keepHabit(queryClient: QueryClient, saved: Habit): void {
+  queryClient.setQueriesData<{ habits?: Habit[] | number }>({ queryKey: plansKey }, (answer) =>
+    Array.isArray(answer?.habits)
+      ? { ...answer, habits: answer.habits.map((habit) => (habit.id === saved.id ? saved : habit)) }
       : answer,
   );
 }

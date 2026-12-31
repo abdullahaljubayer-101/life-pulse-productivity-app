@@ -1,9 +1,9 @@
-import { nextReminders, type Profile, type Reminder, type Todo } from "@life-pulse/shared";
+import { nextReminders, type Habit, type Profile, type Reminder, type Todo } from "@life-pulse/shared";
 import * as Notifications from "expo-notifications";
 import { reminderChannel } from "./reminders.ts";
 
 /** Only these are ours to plan and to cancel. The test reminder has another name. */
-const prefix = "todo ";
+const isOurs = (identifier: string) => identifier.startsWith("todo ") || identifier.startsWith("habit ");
 
 /** One after the other, so two changes at the same moment do not plan the same reminder twice. */
 let lastStep: Promise<unknown> = Promise.resolve();
@@ -14,13 +14,13 @@ function inOrder<T>(step: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Makes the phone remind of these to-dos and of nothing else. The phone keeps the reminders itself, so they also come
+ * Makes the phone remind of these to-dos and habits and of nothing else. The phone keeps the reminders itself, so they also come
  * without internet and when the app is closed.
  */
-export function planReminders(todos: Todo[], { timeZone, demo }: Profile): Promise<void> {
+export function planReminders(plans: { todos: Todo[]; habits: Habit[] }, { timeZone, demo }: Profile): Promise<void> {
   const until = demo ? new Date(demo.endsAt) : undefined;
   return inOrder(async () => {
-    const wanted = new Map(nextReminders({ todos, habits: [] }, { timeZone, now: new Date(), until }).map((one) => [prefix + one.key, one]));
+    const wanted = new Map(nextReminders(plans, { timeZone, now: new Date(), until }).map((one) => [`${one.kind} ${one.key}`, one]));
     const planned = await plannedIds();
     for (const id of planned) if (!wanted.has(id)) await Notifications.cancelScheduledNotificationAsync(id);
     const missing = [...wanted].filter(([id]) => !planned.includes(id));
@@ -38,12 +38,12 @@ export function cancelReminders(): void {
 
 async function plannedIds(): Promise<string[]> {
   const all = await Notifications.getAllScheduledNotificationsAsync();
-  return all.map(({ identifier }) => identifier).filter((id) => id.startsWith(prefix));
+  return all.map(({ identifier }) => identifier).filter(isOurs);
 }
 
 /**
  * Android lets an app ask twice, and does not say if it has asked already. So this app asks once after each start, and
- * not again after each change of a to-do.
+ * not again after each change.
  */
 let hasAsked = false;
 
@@ -61,9 +61,9 @@ export async function areRemindersOff(): Promise<boolean> {
   return !granted && (!canAskAgain || hasAsked);
 }
 
-const plan = (identifier: string, { at, title, body, id }: Reminder) =>
+const plan = (identifier: string, { kind, id, at, title, body }: Reminder) =>
   Notifications.scheduleNotificationAsync({
     identifier,
-    content: { title, body, data: { todoId: id } },
+    content: { title, body, data: kind === "todo" ? { todoId: id } : { habitId: id } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, ...reminderChannel() },
   });

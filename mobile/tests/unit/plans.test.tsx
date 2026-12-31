@@ -297,8 +297,8 @@ describe(`the settings for plans on ${Platform.OS}`, () => {
   it("add, rename and delete categories", async () => {
     const api = await open("/settings/categories");
     await screen.findByText("Study");
-    await type("New category", "Garden");
-    await press("Add");
+    await type("New category for to-dos", "Garden");
+    await press("Add a category for to-dos");
     expect(await screen.findByText("Garden")).toBeTruthy();
     await press("Rename Garden");
     await type("New name for Garden", "Plants");
@@ -307,8 +307,8 @@ describe(`the settings for plans on ${Platform.OS}`, () => {
     await press("Delete Plants");
     await waitFor(() => expect(screen.queryByText("Plants")).toBeNull());
     api.routes["POST /categories"] = refused(400, "invalid_input", "x", { name: "You have a category with this name already." });
-    await type("New category", "home");
-    await press("Add");
+    await type("New category for to-dos", "home");
+    await press("Add a category for to-dos");
     expect(await screen.findByText("You have a category with this name already.")).toBeTruthy();
   });
 

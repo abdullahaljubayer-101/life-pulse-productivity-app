@@ -9,7 +9,7 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { StateMessage } from "../../../components/state-message.tsx";
 import { todosQuery } from "../../../features/plans/plans.ts";
-import { useCalmTodos, useTodos } from "../../../features/plans/use-todos.ts";
+import { useCalmTodos, usePlans } from "../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 import { TodoList } from "../../../features/todos/todo-list.tsx";
 
@@ -24,7 +24,7 @@ export default function TodosScreen() {
   return (
     <Page header={header}>
       <Button title="Add a to-do" icon={Plus} role="link" onPress={() => router.push("/todos/new")} className="mx-1 self-start" />
-      <Answer question={useTodos(todosQuery)}>{({ todos }) => <Lists todos={todos} />}</Answer>
+      <Answer question={usePlans(todosQuery)}>{({ todos }) => <Lists todos={todos} />}</Answer>
     </Page>
   );
 }

@@ -1,36 +1,37 @@
-# Taps the reminder of todo-reminder.yaml, while the app is closed. That opens the to-do. Needs: APP_ID.
+# Taps the reminder "Stretch", while the app is closed. That opens the page of the to-do or of the habit.
+# Needs: APP_ID, KIND (todo or habit) and TEXT, something that is only on this page.
 appId: ${APP_ID}
 ---
 # On Android, the script waits for the reminder and pulls down the list of notifications.
 - extendedWaitUntil:
     visible: ".*Stretch.*"
     timeout: 540000
-- takeScreenshot: todo-reminder-5-shown
+- takeScreenshot: ${KIND}-reminder-5-shown
 - tapOn: ".*Stretch.*"
 - extendedWaitUntil:
-    visible: "Mark as done"
+    visible: "${TEXT}"
     timeout: 60000
     optional: true
 # On an iPhone, it stays at the top only for some seconds. If the tap came too late, it is in the list of notifications.
 - runFlow:
-    when: { platform: iOS, notVisible: "Mark as done" }
+    when: { platform: iOS, notVisible: "${TEXT}" }
     commands:
-      - takeScreenshot: todo-reminder-5-missed
+      - takeScreenshot: ${KIND}-reminder-5-missed
       - swipe:
           start: 25%, 0%
           end: 25%, 80%
       - tapOn: ".*Stretch.*"
       - extendedWaitUntil:
-          visible: "Mark as done"
+          visible: "${TEXT}"
           timeout: 15000
           optional: true
       # When there are several, the first tap only spreads them out.
       - runFlow:
-          when: { notVisible: "Mark as done" }
+          when: { notVisible: "${TEXT}" }
           commands:
             - tapOn: ".*Stretch.*"
 - extendedWaitUntil:
-    visible: "Mark as done"
+    visible: "${TEXT}"
     timeout: 60000
 - assertVisible: "Stretch"
-- takeScreenshot: todo-reminder-6-opened
+- takeScreenshot: ${KIND}-reminder-6-opened

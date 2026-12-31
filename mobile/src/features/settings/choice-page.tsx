@@ -12,6 +12,8 @@ import { useChangeProfile } from "./use-change-profile.ts";
 
 interface ChoicePageProps<Value extends string> {
   title: string;
+  /** What somebody has to know before the change. */
+  about?: string;
   /** The name of the search. Without it, there is none. */
   search?: string;
   choices: { value: Value; name: string }[];
@@ -20,7 +22,7 @@ interface ChoicePageProps<Value extends string> {
 }
 
 /** One long list to choose from. A tap saves the choice and goes back. */
-export function ChoicePage<Value extends string>({ title, search, choices, value, changeFor }: ChoicePageProps<Value>) {
+export function ChoicePage<Value extends string>({ title, about, search, choices, value, changeFor }: ChoicePageProps<Value>) {
   const router = useRouter();
   const save = useChangeProfile();
   const [wanted, setWanted] = useState("");
@@ -31,6 +33,7 @@ export function ChoicePage<Value extends string>({ title, search, choices, value
 
   return (
     <Page header={<PageHeader title={title} color="quietSurface" withBack backTo="/settings" />}>
+      {about && <AppText color="quiet">{about}</AppText>}
       {search && <TextField label={search} autoCorrect={false} value={wanted} onChangeText={setWanted} />}
       <View accessibilityRole="radiogroup">
         {shown.map((choice) => {

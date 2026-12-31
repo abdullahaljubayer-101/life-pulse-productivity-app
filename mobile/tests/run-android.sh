@@ -16,6 +16,7 @@ for theme in light dark; do
   run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$(key x86_64 http://10.0.2.2:3001)" mobile/tests/main.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/accounts.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/plans.yaml
+  run --env APP_ID="$app" --env THEME="$theme" mobile/tests/habits-money.yaml
 done
 set_theme light
 
@@ -41,9 +42,10 @@ if wanted reminder; then
   adb exec-out screencap -p > results/reminder-2-shown.png
 fi
 
-echo "The reminder of a to-do, with a closed app"
-run --env APP_ID="$app" --env NOW="$(adb shell date +%H:%M)" mobile/tests/todo-reminder.yaml
-if wanted todo-reminder; then
+# Takes the kind, and a text that is only on the page that the reminder opens.
+tap_reminder() {
+  run --env APP_ID="$app" --env NOW="$(adb shell date +%H:%M)" "mobile/tests/$1-reminder.yaml"
+  wanted "$1-reminder" || return 0
   adb shell input keyevent KEYCODE_HOME
   adb shell am kill "$app"
   wait_for_reminder Stretch 600
@@ -52,14 +54,17 @@ if wanted todo-reminder; then
   sleep 20
   adb shell cmd statusbar expand-notifications
   sleep 5
-  maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || {
-    failed="$failed todo-reminder-open"
+  maestro test --test-output-dir results --env APP_ID="$app" --env KIND="$1" --env TEXT="$2" mobile/tests/reminder-open.yaml || {
+    failed="$failed $1-reminder-open"
     echo "What Android did after the tap:"
     adb logcat -d -b main,system,events | grep --invert-match UiDevice | grep -E "notification_(clicked|canceled|action)|ActivityTaskManager|$app" \
       | tail -n 60 | cut -c1-400
     adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
   }
-fi
+}
+echo "The reminders of a to-do and of a habit, with a closed app"
+tap_reminder todo "Mark as done"
+tap_reminder habit "Longest streak.*"
 
 echo "App for phones, the file that people install"
 # This emulator can also run the code for ARM phones.

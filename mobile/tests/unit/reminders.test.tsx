@@ -1,7 +1,7 @@
-import { addDays, dayIn, momentOf, type Todo } from "@life-pulse/shared";
+import { addDays, dayIn, momentOf, type Habit, type Todo } from "@life-pulse/shared";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { AppState, Platform } from "react-native";
-import { aTodo } from "../../../shared/tests/fake-plans.ts";
+import { aHabit, aTodo } from "../../../shared/tests/fake-plans.ts";
 import { permissions, reminders, taps, type Planned } from "./native-parts.ts";
 import { fakeApi, nadia, ok, openApp, tisha } from "./open-app.ts";
 
@@ -14,14 +14,20 @@ const at = (time: string) => momentOf(tomorrow, time, "Asia/Dhaka").getTime();
 const walk = (fields: Partial<Todo> = {}) => aTodo({ title: "Walk", dueDay: tomorrow, dueTime: "18:00", reminderMinutes: 10, ...fields });
 const answer = (granted: boolean, canAskAgain: boolean) => ({ granted, canAskAgain, status: granted ? "granted" : "denied" });
 
-async function open(todos: Todo[], path = "/todos") {
+async function open(todos: Todo[], path = "/todos", habits: Habit[] = []) {
   const api = fakeApi(tisha);
   api.plans.todos = todos;
+  api.plans.habits = habits;
   await openApp(path);
   return api;
 }
 
+/** Somebody opens the app again. Everybody who listens for it in this test hears it. */
+const { addEventListener: listens } = AppState as unknown as { addEventListener: jest.Mock<object, [string, (state: string) => void]> };
+const comeBack = () => act(() => listens.mock.calls.forEach(([, listener]) => listener("active")));
+
 beforeEach(() => {
+  listens.mockClear();
   reminders.planned.clear();
   permissions.requestPermissionsAsync.mockClear();
 });
@@ -59,8 +65,7 @@ describe(`the reminders on ${Platform.OS}`, () => {
 
   it("are gone when the session has ended somewhere else, or because the demo day is over", async () => {
     const api = fakeApi(null);
-    const old = { identifier: "todo 1|Walk", content: {} } as Planned;
-    reminders.planned.set(old.identifier, old);
+    for (const identifier of ["todo 1|Walk", "habit 2|Read"]) reminders.planned.set(identifier, { identifier, content: {} } as Planned);
     api.routes["GET /session"] = ok({ profile: null });
     await openApp("/home");
     expect(await screen.findByRole("header", { name: "Log in" })).toBeTruthy();
@@ -85,6 +90,16 @@ describe(`the reminders on ${Platform.OS}`, () => {
     expect(taps.last).toBeNull();
   });
 
+  it("of a habit open the habit", async () => {
+    const habit = aHabit({ reminderTime: "20:00" });
+    await open([], "/todos", [habit]);
+    await waitFor(() => expect([...reminders.planned.values()][0]?.content.data).toEqual({ habitId: habit.id }));
+    const request = { identifier: "1", content: { title: habit.name, dataString: JSON.stringify({ habitId: habit.id }) }, trigger: null };
+    await act(() => taps.emit("onDidReceiveNotificationResponse", { notification: { request, date: 0 }, actionIdentifier: "" }));
+    expect(await screen.findByRole("header", { name: habit.name })).toBeTruthy();
+    expect(screen).toHavePathname(`/habits/${habit.id}`);
+  });
+
   it("ask for nothing while there is nothing to remind of", async () => {
     permissions.getPermissionsAsync.mockResolvedValue(answer(false, true));
     await open([aTodo({ title: "Milk", dueDay: tomorrow })]);
@@ -95,10 +110,8 @@ describe(`the reminders on ${Platform.OS}`, () => {
   it("ask once, and say in the app that they are off when the answer was no", async () => {
     permissions.getPermissionsAsync.mockResolvedValue(answer(false, true));
     permissions.requestPermissionsAsync.mockResolvedValue(answer(false, true));
-    const appState = jest.spyOn(AppState, "addEventListener");
     await open([walk()], "/settings");
     await waitFor(() => expect(permissions.requestPermissionsAsync).toHaveBeenCalledTimes(1));
-    const comeBack = () => act(() => appState.mock.calls.forEach(([, listener]) => (listener as (state: string) => void)("active")));
     await comeBack();
     expect(await screen.findByText("Notifications are off for this app, so no reminder can come.")).toBeTruthy();
     expect(permissions.requestPermissionsAsync).toHaveBeenCalledTimes(1);
@@ -109,6 +122,49 @@ describe(`the reminders on ${Platform.OS}`, () => {
     await comeBack();
     await waitFor(() => expect(planned()).toHaveLength(1));
     expect(screen.queryByText("Open the phone settings")).toBeNull();
-    appState.mockRestore();
+  });
+
+  describe("of 20 habits and many to-dos", () => {
+    const now = momentOf(tomorrow, "07:00", "Asia/Dhaka");
+    const time = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
+    // Two habits in each hour from 8 am to 5 pm, and a to-do in each hour from 6 pm to 11 pm of the next ten days.
+    const habits = () => Array.from({ length: 20 }, (_, index) => aHabit({ name: `Habit ${index}`, reminderTime: time(8 + Math.floor(index / 2)) }));
+    const todos = () =>
+      Array.from({ length: 60 }, (_, index) =>
+        aTodo({ title: `To-do ${index}`, dueDay: addDays(tomorrow, Math.floor(index / 6)), dueTime: time(18 + (index % 6)), reminderMinutes: 0 }),
+      );
+    const last = () => Math.max(...planned().map(({ at: moment }) => moment));
+    const names = () => planned().map(({ title }) => title);
+
+    beforeEach(() => jest.useFakeTimers({ now, doNotFake: ["setTimeout", "setInterval", "setImmediate", "clearTimeout", "clearInterval", "queueMicrotask", "nextTick"] }));
+    afterEach(() => jest.useRealTimers());
+
+    it("are the next 50 of both, and a tick makes room for another one", async () => {
+      await open(todos(), "/habits", habits());
+      await waitFor(() => expect(reminders.planned.size).toBe(50));
+      // 26 of the first day and 24 of the second one: that is about two days ahead.
+      expect(names().filter((name) => name.startsWith("Habit"))).toHaveLength(40);
+      expect(last()).toBe(momentOf(addDays(tomorrow, 1), "21:00", "Asia/Dhaka").getTime());
+
+      await fireEvent.press(await screen.findByRole("button", { name: "Mark done, Habit 0" }));
+      await waitFor(() => expect(names().filter((name) => name === "Habit 0")).toHaveLength(1));
+      await waitFor(() => expect(last()).toBe(momentOf(addDays(tomorrow, 1), "22:00", "Asia/Dhaka").getTime()));
+      expect(reminders.planned.size).toBe(50);
+    });
+
+    it("are filled up again when somebody opens the app", async () => {
+        await open(todos(), "/habits", habits());
+      await waitFor(() => expect(reminders.planned.size).toBe(50));
+      const before = last();
+
+      // The next day. The phone has shown the ones of the first day.
+      const later = now.getTime() + 24 * 60 * 60_000;
+      jest.setSystemTime(later);
+      for (const [identifier, { trigger }] of reminders.planned) if (trigger.timestamp <= later) reminders.planned.delete(identifier);
+      expect(reminders.planned.size).toBe(24);
+      await comeBack();
+      await waitFor(() => expect(reminders.planned.size).toBe(50));
+      expect(last()).toBeGreaterThan(before);
+    });
   });
 });

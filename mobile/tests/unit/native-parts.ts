@@ -2,7 +2,7 @@ type Fake = Record<string, unknown>;
 
 export interface Planned {
   identifier: string;
-  content: { title: string; body: string; data: { todoId?: string } };
+  content: { title: string; body: string; data: { todoId?: string; habitId?: string } };
   trigger: { type: string; timestamp: number; channelId?: string };
 }
 

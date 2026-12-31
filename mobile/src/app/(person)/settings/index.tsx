@@ -70,7 +70,10 @@ export default function SettingsScreen() {
         <ExportButton />
       </Part>
       {profile.demo ? <DemoAccountPart /> : <AccountPart />}
-      <TextLink href="/phone" title="What works on this phone" />
+      <View>
+        <TextLink href="/phone" title="What works on this phone" />
+        <TextLink href="/design" title="Look at the building blocks" />
+      </View>
     </Page>
   );
 }

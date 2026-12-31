@@ -15,6 +15,11 @@ appId: ${APP_ID}
     visible: "Good .*, Nadia"
     timeout: 60000
 - assertVisible: "Your private demo, until [A-Z][a-z]+day at .*"
+- extendedWaitUntil:
+    visible: "To-dos today, .*"
+    timeout: 60000
+- assertVisible: "Read 20 minutes, 12 days in a row"
+- assertVisible: "Left to spend, ৳5,650, ৳14,350 spent"
 - takeScreenshot: ${THEME}-02-home
 
 - tapOn: { id: "place-To-dos" }
@@ -30,13 +35,13 @@ appId: ${APP_ID}
 - assertVisible: "Cox's Bazar trip, 6 of 10 done.*"
 - takeScreenshot: ${THEME}-05-projects
 - tapOn: { id: "view-Habits" }
-- assertVisible: "Here you will tick off each day.*"
+- assertVisible: "Read 20 minutes, 12 days in a row"
 - takeScreenshot: ${THEME}-06-habits
 - tapOn: { id: "place-add" }
 - assertVisible: "What do you want to add.*"
 - takeScreenshot: ${THEME}-07-add
 - tapOn: { id: "place-Money" }
-- assertVisible: "Here you will write down what comes in.*"
+- assertVisible: "Where it went"
 - takeScreenshot: ${THEME}-08-money
 - tapOn: { id: "place-Groups" }
 - assertVisible: "Here you will plan with friends.*"
@@ -50,30 +55,6 @@ appId: ${APP_ID}
 - tapOn: "Back"
 
 - tapOn: { id: "place-Home" }
-- scrollUntilVisible:
-    element: "Look at the building blocks"
-    centerElement: true
-    timeout: 60000
-- tapOn: "Look at the building blocks"
-- assertVisible: "Building blocks"
-- takeScreenshot: ${THEME}-11-design
-- scrollUntilVisible:
-    element: "Tapped 0 times"
-    timeout: 60000
-# The phone decides how far it scrolls, but this button is always close to the text.
-- tapOn: { text: "On a block", index: 0 }
-- assertVisible: "Tapped once"
-- takeScreenshot: ${THEME}-12-design-buttons
-- scrollUntilVisible:
-    element: "Please enter a whole email address."
-    timeout: 60000
-- takeScreenshot: ${THEME}-13-design-inputs
-- scrollUntilVisible:
-    element: "Without internet, the page says so."
-    timeout: 60000
-- takeScreenshot: ${THEME}-14-design-states
-- tapOn: "Back"
-
 - scrollUntilVisible:
     element: { id: "open-settings" }
     direction: UP
@@ -131,6 +112,29 @@ appId: ${APP_ID}
     element: "Version .*, build ${BUILD_KEY}"
     timeout: 60000
 - takeScreenshot: ${THEME}-21-phone
+- tapOn: "Back"
+
+- scrollUntilVisible:
+    element: "Look at the building blocks"
+    timeout: 60000
+- tapOn: "Look at the building blocks"
+- assertVisible: "Building blocks"
+- takeScreenshot: ${THEME}-11-design
+- scrollUntilVisible:
+    element: "Tapped 0 times"
+    timeout: 60000
+# The phone decides how far it scrolls, but this button is always close to the text.
+- tapOn: { text: "On a block", index: 0 }
+- assertVisible: "Tapped once"
+- takeScreenshot: ${THEME}-12-design-buttons
+- scrollUntilVisible:
+    element: "Please enter a whole email address."
+    timeout: 60000
+- takeScreenshot: ${THEME}-13-design-inputs
+- scrollUntilVisible:
+    element: "Without internet, the page says so."
+    timeout: 60000
+- takeScreenshot: ${THEME}-14-design-states
 - tapOn: "Back"
 
 - tapOn: "Back"
