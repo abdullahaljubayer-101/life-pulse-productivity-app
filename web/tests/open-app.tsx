@@ -1,9 +1,9 @@
 import type { Profile } from "@life-pulse/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { fakePlans } from "../../shared/tests/fake-plans.ts";
 import { createQueryClient } from "../src/api/query-client.ts";
 import { routes } from "../src/app/routes.tsx";
@@ -71,8 +71,8 @@ export function held() {
   return { answer, waiting };
 }
 
-/** Opens the whole web app at one address, like after loading the page again. */
-export function openApp(path: string) {
+/** Shows the first moment of the web app at one address, like after loading the page again. */
+export function startApp(path: string) {
   cleanup();
   vi.stubGlobal("scrollTo", vi.fn());
   const queryClient = createQueryClient();
@@ -83,5 +83,12 @@ export function openApp(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { pathNow: () => router.state.location.pathname };
+  return { router, pathNow: () => router.state.location.pathname };
+}
+
+/** The same, and waits until the file of the page is there. */
+export async function openApp(path: string) {
+  const { router, pathNow } = startApp(path);
+  await waitFor(() => expect(router.state.initialized).toBe(true));
+  return { pathNow };
 }

@@ -36,6 +36,16 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr));
 }
 
+/* Shows something only when it takes longer than a moment, so a quick answer does not make the page flicker. */
+@utility animate-late {
+  animation: late 0s 300ms both;
+}
+@keyframes late {
+  from {
+    visibility: hidden;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--text);

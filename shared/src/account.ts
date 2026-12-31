@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { currencyCodes, themes } from "./preferences.ts";
-import { projectSchema, todoSchema } from "./todo.ts";
 
 // What both apps send and get for accounts. The messages stand under the inputs.
 
@@ -116,17 +115,6 @@ export function isTimeZone(name: string): boolean {
 /** The biggest photo that the API takes. Both apps make a photo smaller before they send it. */
 export const maxPhotoSize = 3 * 1024 * 1024;
 
-/** Everything that belongs to one person, to take along. It grows with each part of the app. */
-export const exportSchema = z.object({
-  app: z.literal("Life Pulse"),
-  exportedAt: z.iso.datetime(),
-  profile: profileSchema.pick({ name: true, email: true, timeZone: true, currency: true, theme: true, createdAt: true }),
-  photo: z.object({ type: z.string(), base64: z.string() }).nullable(),
-  todos: z.array(todoSchema),
-  projects: z.array(projectSchema),
-  categories: z.array(z.string()),
-});
-
 /** With the time zone of the device, "today" in the demo is also today for the visitor. */
 export const startDemoSchema = z.object({ timeZone: timeZoneSchema.optional() });
 
@@ -149,6 +137,5 @@ export type SignedIn = z.infer<typeof signedInSchema>;
 export type SignUpConfirmed = z.infer<typeof signUpConfirmedSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 export type ChangeProfile = z.infer<typeof changeProfileSchema>;
-export type Export = z.infer<typeof exportSchema>;
 export type EmailPreview = z.infer<typeof emailPreviewSchema>;
 export type Done = z.infer<typeof doneSchema>;

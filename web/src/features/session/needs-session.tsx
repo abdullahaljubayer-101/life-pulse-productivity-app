@@ -5,6 +5,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { Button } from "../../components/button.tsx";
 import { Loading } from "../../components/loading.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
+import { Waiting } from "../../components/waiting.tsx";
 import { showTheme } from "./theme.ts";
 import { ProfileContext, useSession, type PageState } from "./use-session.ts";
 
@@ -30,8 +31,7 @@ export function NeedsSession() {
     return <Navigate to="/login" replace state={{ notice: accountTexts.sessionOver, from: pathname } satisfies PageState} />;
   }
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center p-4">
-      <h1 className="sr-only">Life Pulse</h1>
+    <Waiting>
       {/* Shows at once that something is going on, because the API needs up to 3 seconds when it has to start first. */}
       {isFetching || !error ? (
         <Loading text={accountTexts.wakingUp} />
@@ -40,6 +40,6 @@ export function NeedsSession() {
           <Button onClick={() => void refetch()}>Try again</Button>
         </StateMessage>
       )}
-    </main>
+    </Waiting>
   );
 }

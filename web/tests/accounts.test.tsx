@@ -19,7 +19,7 @@ describe("the demo", () => {
       api.profile = nadia;
       return signedIn()();
     };
-    openApp("/");
+    await openApp("/");
     press("Try the demo");
     await heading(/, Nadia$/);
     const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
@@ -33,16 +33,16 @@ describe("the demo", () => {
 
   it("says when it is full", async () => {
     fakeApi(null).routes["POST /demo"] = refused(429, "demo_full", "The demo is full right now.");
-    openApp("/");
+    await openApp("/");
     press("Try the demo");
     expect((await screen.findByRole("alert")).textContent).toBe("The demo is full right now.");
   });
 
   it("that is over goes back to the start and says so", async () => {
     const api = fakeApi(nadia);
-    openApp("/settings/emails");
-    api.profile = null;
     api.routes["GET /demo/emails"] = refused(401, "not_signed_in", "Please log in first.");
+    await openApp("/settings/emails");
+    api.profile = null;
     expect(await screen.findByText("Your demo is over and its data is deleted. You can start a new one.")).toBeTruthy();
   });
 });
@@ -50,7 +50,7 @@ describe("the demo", () => {
 describe("a page that needs a log-in", () => {
   it("is not shown to a stranger, and comes back after the log-in", async () => {
     const api = fakeApi(null);
-    const { pathNow } = openApp("/money");
+    const { pathNow } = await openApp("/money");
     await heading("Log in");
     expect(screen.getByRole("status").textContent).toBe("Please log in first.");
     expect(screen.queryByText("Not built yet")).toBeNull();
@@ -72,7 +72,7 @@ describe("a page that needs a log-in", () => {
 
   it("closes as soon as the API says that the session is over", async () => {
     const api = fakeApi(tisha);
-    openApp("/settings");
+    await openApp("/settings");
     await heading("Settings");
     api.profile = null;
     api.routes["GET /me/export"] = refused(401, "not_signed_in", "Please log in first.");
@@ -88,7 +88,7 @@ describe("logging in", () => {
       api.profile = tisha;
       return signedIn(true)();
     };
-    openApp("/login");
+    await openApp("/login");
     type("Email", "tisha@example.com");
     type("Password", "right password 1");
     press("Log in");
@@ -98,16 +98,16 @@ describe("logging in", () => {
 
   it("is not needed twice", async () => {
     fakeApi(tisha);
-    openApp("/login");
+    await openApp("/login");
     expect(await screen.findByRole("heading", { name: "You are logged in as Tisha" })).toBeTruthy();
     expect(screen.queryByLabelText("Password")).toBeNull();
   });
 });
 
 describe("signing up", () => {
-  it("checks the inputs before anything is sent, and goes to the first problem", () => {
+  it("checks the inputs before anything is sent, and goes to the first problem", async () => {
     const api = fakeApi(null);
-    openApp("/signup");
+    await openApp("/signup");
     type("Email", "nadia@example");
     press("Send the code");
     expect(errorOf("Name")).toBe("Please enter your name.");
@@ -119,13 +119,13 @@ describe("signing up", () => {
   it("goes from the code to the password, also after the page was closed in between", async () => {
     const api = fakeApi(null);
     api.routes["POST /auth/sign-up"] = ok({ codeId });
-    openApp("/signup");
+    await openApp("/signup");
     type("Name", " Tisha ");
     type("Email", "Tisha@example.com");
     press("Send the code");
     expect(await screen.findByText(/on its way to tisha@example.com/)).toBeTruthy();
 
-    openApp("/signup");
+    await openApp("/signup");
     api.routes["POST /auth/sign-up/confirm"] = wrongCode;
     type("Code from the email", "111 111");
     press("Go on");
@@ -154,7 +154,7 @@ describe("signing up", () => {
     const api = fakeApi(null);
     sessionStorage.setItem("waiting-code:sign-up", JSON.stringify({ codeId, email: "tisha@example.com", name: "Tisha" }));
     api.routes["POST /auth/sign-up/confirm"] = ok({ next: "choose_password" });
-    openApp("/signup");
+    await openApp("/signup");
     type("Code from the email", "123456");
     press("Go on");
     await screen.findByLabelText("Password");
@@ -176,8 +176,9 @@ describe("signing up", () => {
 it("a forgotten password is replaced with a code", async () => {
   const api = fakeApi(null);
   api.routes["POST /auth/forgot"] = ok({ codeId });
-  openApp("/login");
+  await openApp("/login");
   follow("Forgot your password?");
+  await heading("New password");
   type("Email", "tisha@example.com");
   press("Send the code");
   expect(await screen.findByText(/^If tisha@example.com has a login, a code is on its way/)).toBeTruthy();

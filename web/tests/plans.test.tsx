@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aProject, aStep, aTodo } from "../../shared/tests/fake-plans.ts";
 import { errorOf, follow, heading, press, type } from "./helpers.ts";
-import { fakeApi, held, nadia, ok, openApp, refused, tisha } from "./open-app.tsx";
+import { fakeApi, held, nadia, ok, openApp, refused, tisha, type Answer } from "./open-app.tsx";
 
 const today = dayIn("Asia/Dhaka", new Date());
 
@@ -13,11 +13,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(path: string, { todos = [], projects = [], profile = tisha }: { todos?: Todo[]; projects?: Project[]; profile?: typeof tisha } = {}) {
+interface Given {
+  todos?: Todo[];
+  projects?: Project[];
+  profile?: typeof tisha;
+  routes?: Record<string, Answer>;
+}
+async function open(path: string, { todos = [], projects = [], profile = tisha, routes = {} }: Given = {}) {
   const api = fakeApi(profile);
+  Object.assign(api.routes, routes);
   api.plans.todos = todos;
   api.plans.projects = projects;
-  return { ...openApp(path), api, plans: api.plans };
+  return { ...(await openApp(path)), api, plans: api.plans };
 }
 const box = (name: string) => screen.findByRole<HTMLInputElement>("checkbox", { name });
 const isTicked = async (name: string) => (await box(name)).checked;
@@ -27,7 +34,7 @@ const part = (name: string) => screen.getByRole("heading", { level: 2, name }).p
 describe("ticking off to-dos", () => {
   it("shows at once, moves nothing under the finger, and sorts a moment later", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { api } = open("/todos", { todos: [aTodo({ title: "First", dueDay: today }), aTodo({ title: "Second", dueDay: today })] });
+    const { api } = await open("/todos", { todos: [aTodo({ title: "First", dueDay: today }), aTodo({ title: "Second", dueDay: today })] });
     await tick("First");
     expect(await isTicked("First")).toBe(true);
     expect(within(part("Still to do")).getAllByRole("checkbox")).toHaveLength(2);
@@ -39,7 +46,7 @@ describe("ticking off to-dos", () => {
 
   it("keeps every quick tick, also when the answers come late and in another order", async () => {
     const todos = ["One", "Two", "Three"].map((title) => aTodo({ title, dueDay: today }));
-    const { api } = open("/todos", { todos });
+    const { api } = await open("/todos", { todos });
     const answers = held();
     for (const { id } of todos) api.routes[`PUT /todos/${id}/done`] = answers.answer;
     for (const { title } of todos) await tick(title);
@@ -62,7 +69,7 @@ describe("ticking off to-dos", () => {
 
   it("sends the taps on one to-do and its steps in order, and the last one counts", async () => {
     const todo = aTodo({ title: "Call the landlord", dueDay: today, steps: [aStep("Find the receipt"), aStep("Ask about the tap")] });
-    const { api } = open("/todos", { todos: [todo] });
+    const { api } = await open("/todos", { todos: [todo] });
     await tick("Find the receipt");
     await tick("Ask about the tap");
     await tick("Find the receipt");
@@ -73,7 +80,7 @@ describe("ticking off to-dos", () => {
   });
 
   it("brings the next one of a to-do that repeats", async () => {
-    open("/todos", { todos: [aTodo({ title: "Morning walk", dueDay: today, repeat: { every: "day", until: null } })] });
+    await open("/todos", { todos: [aTodo({ title: "Morning walk", dueDay: today, repeat: { every: "day", until: null } })] });
     await tick("Morning walk");
     await waitFor(() => expect(part("Tomorrow")).toBeTruthy(), { timeout: 3000 });
     expect(within(part("Tomorrow")).getByText("every day")).toBeTruthy();
@@ -81,7 +88,7 @@ describe("ticking off to-dos", () => {
 
   it("moves the number of a project with the first tap", async () => {
     const trip = aProject();
-    open(`/projects/${trip.id}`, { projects: [trip], todos: [aTodo({ title: "Pack", project: trip }), aTodo({ project: trip })] });
+    await open(`/projects/${trip.id}`, { projects: [trip], todos: [aTodo({ title: "Pack", project: trip }), aTodo({ project: trip })] });
     expect(await screen.findByRole("img", { name: "0 of 2 done" })).toBeTruthy();
     await tick("Pack");
     expect(await screen.findByRole("img", { name: "1 of 2 done" })).toBeTruthy();
@@ -90,7 +97,7 @@ describe("ticking off to-dos", () => {
 
 describe("the form for a to-do", () => {
   it("adds one with everything", async () => {
-    const { api, pathNow } = open("/todos/new", { projects: [aProject()] });
+    const { api, pathNow } = await open("/todos/new", { projects: [aProject()] });
     await heading("New to-do");
     await screen.findByRole("option", { name: "Cox's Bazar trip" });
     type("What do you want to do?", "Call the landlord");
@@ -125,7 +132,7 @@ describe("the form for a to-do", () => {
   });
 
   it("asks for a title, and shows problems that only the API can find at their input", async () => {
-    const { api } = open("/todos/new");
+    const { api } = await open("/todos/new");
     await heading("New to-do");
     press("Add the to-do");
     expect(errorOf("What do you want to do?")).toBe("Please write what you want to do.");
@@ -137,7 +144,7 @@ describe("the form for a to-do", () => {
   });
 
   it("starts today, and without a date there is nothing to repeat or to remind of", async () => {
-    open("/todos/new");
+    await open("/todos/new");
     await heading("New to-do");
     expect(screen.getByLabelText<HTMLInputElement>("Date").value).toBe(today);
     press("No date");
@@ -148,7 +155,7 @@ describe("the form for a to-do", () => {
 
   it("sends only what was changed, so nothing of another device is lost", async () => {
     const todo = aTodo({ title: "Walk", dueDay: today, notes: "In the park" });
-    const { api } = open("/todos", { todos: [todo] });
+    const { api } = await open("/todos", { todos: [todo] });
     fireEvent.click(await screen.findByRole("link", { name: /^Walk/ }));
     await heading("Walk");
     type("Notes", "Around the lake");
@@ -159,7 +166,7 @@ describe("the form for a to-do", () => {
 
   it("saves nothing when nothing was changed", async () => {
     const todo = aTodo({ title: "Walk", dueDay: today, repeat: { every: "month", date: 31, until: null } });
-    const { api } = open(`/todos/${todo.id}`, { todos: [todo] });
+    const { api } = await open(`/todos/${todo.id}`, { todos: [todo] });
     await heading("Walk");
     press("Save");
     await heading("To-dos");
@@ -168,7 +175,7 @@ describe("the form for a to-do", () => {
 
   it("deletes only after a question, which says that it will not come again", async () => {
     const todo = aTodo({ title: "Walk", dueDay: today, repeat: { every: "day", until: null } });
-    const { plans } = open(`/todos/${todo.id}`, { todos: [todo] });
+    const { plans } = await open(`/todos/${todo.id}`, { todos: [todo] });
     await heading("Walk");
     press("Delete the to-do");
     expect(screen.getByText(/It will not come again/)).toBeTruthy();
@@ -181,7 +188,7 @@ describe("the form for a to-do", () => {
 
   it("goes back to the page where the to-do was opened", async () => {
     const trip = aProject();
-    const { pathNow } = open(`/projects/${trip.id}`, { projects: [trip], todos: [aTodo({ title: "Pack", project: trip })] });
+    const { pathNow } = await open(`/projects/${trip.id}`, { projects: [trip], todos: [aTodo({ title: "Pack", project: trip })] });
     fireEvent.click(await screen.findByRole("link", { name: "Pack" }));
     await heading("Pack");
     follow("Project");
@@ -190,16 +197,17 @@ describe("the form for a to-do", () => {
   });
 
   it("says so when the to-do is not here any more", async () => {
-    open("/todos/1").api.routes["GET /todos/1"] = refused(404, "not_found", "This to-do is not here any more.");
+    await open("/todos/1", { routes: { "GET /todos/1": refused(404, "not_found", "This to-do is not here any more.") } });
     expect(await screen.findByText("This to-do is not here any more.")).toBeTruthy();
   });
 });
 
 describe("projects", () => {
   it("are added, and get to-dos", async () => {
-    const { plans } = open("/projects");
+    const { plans } = await open("/projects");
     expect(await screen.findByText("No projects yet")).toBeTruthy();
     follow("Add a project");
+    await heading("New project");
     press("Add the project");
     expect(errorOf("Name")).toBe("Please write a name.");
     type("Name", "Move");
@@ -222,7 +230,7 @@ describe("projects", () => {
     ["go too, when somebody chooses that", "Delete 1 to-do too", []],
   ])("are deleted, and their to-dos %s", async (_name, choice, left) => {
     const trip = aProject();
-    const { plans } = open(`/projects/${trip.id}/edit`, { projects: [trip], todos: [aTodo({ title: "Pack", project: trip })] });
+    const { plans } = await open(`/projects/${trip.id}/edit`, { projects: [trip], todos: [aTodo({ title: "Pack", project: trip })] });
     await heading("Edit project");
     press("Delete the project");
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Keep 1 to-do" }).checked).toBe(true);
@@ -235,7 +243,7 @@ describe("projects", () => {
 
   it("are finished and opened again", async () => {
     const trip = aProject();
-    open(`/projects/${trip.id}`, { projects: [trip] });
+    await open(`/projects/${trip.id}`, { projects: [trip] });
     await heading("Cox's Bazar trip");
     press("Finish the project");
     expect(await screen.findByText("Finished")).toBeTruthy();
@@ -250,7 +258,7 @@ describe("the calendar", () => {
       aTodo({ title: "Football", dueDay: "2027-01-13", dueTime: "17:30" }),
       aTodo({ title: "Rent", dueDay: "2026-10-31", repeat: { every: "month", date: 31, until: null } }),
     ];
-    open("/calendar?day=2027-01-13", { todos, projects: [aProject({ deadline: "2027-01-13" })] });
+    await open("/calendar?day=2027-01-13", { todos, projects: [aProject({ deadline: "2027-01-13" })] });
     await heading("January 2027");
     const day = await screen.findByRole("button", { name: /^Wednesday, 13 January.*, 2 things$/ });
     expect(day.getAttribute("aria-pressed")).toBe("true");
@@ -270,7 +278,7 @@ describe("the calendar", () => {
 
 describe("the search", () => {
   it("finds to-dos and projects while somebody types", async () => {
-    open("/todos", { todos: [aTodo({ title: "Pack for the trip" }), aTodo({ title: "Walk" })], projects: [aProject()] });
+    await open("/todos", { todos: [aTodo({ title: "Pack for the trip" }), aTodo({ title: "Walk" })], projects: [aProject()] });
     fireEvent.click((await screen.findAllByRole("link", { name: "Search" }))[0]!);
     await heading("Search");
     // So somebody can type at once.
@@ -286,7 +294,7 @@ describe("the search", () => {
 
 describe("the settings for plans", () => {
   it("add, rename and delete categories", async () => {
-    const { api } = open("/settings/categories");
+    const { api } = await open("/settings/categories");
     await screen.findByText("Study");
     type("New category", "Garden");
     press("Add");
@@ -305,7 +313,7 @@ describe("the settings for plans", () => {
 
   it("say how many samples go and how many of them were changed, before anything is removed", async () => {
     const todos = [aTodo({ isSample: true }), aTodo({ isSample: true }), aTodo({ title: "My own" })];
-    const { plans } = open("/settings", { todos, projects: [aProject({ isSample: true })] });
+    const { plans } = await open("/settings", { todos, projects: [aProject({ isSample: true })] });
     plans.changedSamples = 2;
     expect(await screen.findByText("You have 2 to-dos and 1 project as examples. Your own things stay when you remove them.")).toBeTruthy();
     press("Remove the sample data");
@@ -323,9 +331,9 @@ describe("the settings for plans", () => {
 
   it("mark samples in a real account, and not in the demo", async () => {
     const todos = [aTodo({ title: "Football", isSample: true, dueDay: today })];
-    open("/todos", { todos });
+    await open("/todos", { todos });
     expect(await screen.findByText("Sample")).toBeTruthy();
-    open("/todos", { todos, profile: nadia });
+    await open("/todos", { todos, profile: nadia });
     await box("Football");
     expect(screen.queryByText("Sample")).toBeNull();
   });

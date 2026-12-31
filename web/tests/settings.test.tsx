@@ -13,7 +13,7 @@ afterEach(() => {
 
 async function openSettings(profile = tisha) {
   const api = fakeApi(profile);
-  openApp("/settings");
+  await openApp("/settings");
   await heading("Settings");
   return api;
 }

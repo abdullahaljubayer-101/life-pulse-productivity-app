@@ -22,6 +22,16 @@ function liveHeaders(): Record<string, string> {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // These change only with an update, so a browser keeps them when a new version of the app goes live.
+          groups: [{ name: "libraries", test: /node_modules\/(react|react-dom|react-router|scheduler|zod|@tanstack)\// }],
+        },
+      },
+    },
+  },
   server: { proxy: api },
   preview: { proxy: api, headers: liveHeaders() },
   test: { environment: "jsdom", include: ["tests/**/*.test.{ts,tsx}"] },

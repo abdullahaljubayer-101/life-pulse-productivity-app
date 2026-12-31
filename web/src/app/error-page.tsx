@@ -1,15 +1,40 @@
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, CloudOff } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouteError } from "react-router";
 import { Button } from "../components/button.tsx";
+import { Loading } from "../components/loading.tsx";
 import { StateMessage } from "../components/state-message.tsx";
+import { Waiting } from "../components/waiting.tsx";
+import { loadNewVersion, PageNotLoaded } from "./load-page.ts";
 
-/** For a mistake in our own code, so nobody ever sees an empty page. */
+/** Nobody ever sees an empty page, also after a mistake in our own code. */
 export function ErrorPage() {
+  if (useRouteError() instanceof PageNotLoaded) return <MissingPage />;
   return (
-    <main className="flex min-h-dvh flex-col justify-center">
-      <h1 className="sr-only">Something went wrong</h1>
+    <Waiting>
       <StateMessage icon={CircleAlert} title="Something went wrong" text="This page could not be shown. Loading it again often helps.">
-        <Button onClick={() => window.location.reload()}>Load the page again</Button>
+        <LoadAgain />
       </StateMessage>
-    </main>
+    </Waiting>
   );
 }
+
+function MissingPage() {
+  const [isStuck, setIsStuck] = useState(false);
+  useEffect(() => {
+    void loadNewVersion().then((isComing) => setIsStuck(!isComing));
+  }, []);
+  return (
+    <Waiting>
+      {isStuck ? (
+        <StateMessage icon={CloudOff} title="This page could not be loaded" text="Please check your internet connection, and then load it again." isNews>
+          <LoadAgain />
+        </StateMessage>
+      ) : (
+        <Loading text="Loading" />
+      )}
+    </Waiting>
+  );
+}
+
+const LoadAgain = () => <Button onClick={() => window.location.reload()}>Load the page again</Button>;

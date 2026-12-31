@@ -1,19 +1,24 @@
 import { dayIn } from "@life-pulse/shared";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aProject, aTodo } from "../../shared/tests/fake-plans.ts";
+import { ErrorPage } from "../src/app/error-page.tsx";
+import { pageFrom } from "../src/app/load-page.ts";
 import { heading, press } from "./helpers.ts";
-import { fakeApi, nadia, never, ok, openApp, refused, tisha } from "./open-app.tsx";
+import { fakeApi, nadia, never, ok, openApp, refused, startApp, tisha } from "./open-app.tsx";
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
 describe("the start", () => {
   it("shows at once that the server is being asked, and never an empty page", () => {
     fakeApi(tisha).routes["GET /session"] = never;
-    openApp("/home");
+    startApp("/home");
     expect(screen.getByRole("status").textContent).toBe("Waking up the server. This can take a few seconds.");
   });
 
@@ -25,12 +30,34 @@ describe("the start", () => {
     const api = fakeApi(tisha);
     const works = api.routes["GET /session"]!;
     api.routes["GET /session"] = answer;
-    openApp("/home");
+    await openApp("/home");
     expect(await screen.findByText(message)).toBeTruthy();
 
     api.routes["GET /session"] = works;
     press("Try again");
     await heading(/, Tisha$/);
+  });
+});
+
+describe("the file of a page", () => {
+  const openBroken = () => {
+    const pages = [{ ErrorBoundary: ErrorPage, children: [{ path: "/", lazy: pageFrom(() => Promise.reject(new TypeError("Failed to fetch")), "Page") }] }];
+    render(<RouterProvider router={createMemoryRouter(pages)} />);
+  };
+
+  it("that does not come without internet is explained, and the page is not loaded again by itself", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+    openBroken();
+    expect(await screen.findByRole("heading", { name: "This page could not be loaded" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Load the page again" })).toBeTruthy();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("that never comes does not load the page again and again", async () => {
+    sessionStorage.setItem("reloaded-at", String(Date.now()));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({}))));
+    openBroken();
+    expect(await screen.findByRole("heading", { name: "This page could not be loaded" })).toBeTruthy();
   });
 });
 
@@ -41,9 +68,9 @@ describe("the pages", () => {
     ["/login", "Log in"],
     ["/forgot", "New password"],
     ["/some/other/page", "Not found"],
-  ])("%s has one clear heading for everybody: %s", (path, title) => {
+  ])("%s has one clear heading for everybody: %s", async (path, title) => {
     fakeApi(null);
-    openApp(path);
+    await openApp(path);
     expect(screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent)).toEqual([title]);
   });
 
@@ -66,20 +93,20 @@ describe("the pages", () => {
     ["/settings/emails", "Emails"],
   ])("%s has one clear heading after the log-in: %s", async (path, title) => {
     fakeApi(tisha).routes["GET /demo/emails"] = ok({ emails: [] });
-    openApp(path);
+    await openApp(path);
     await heading(title);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("say so when a part is not built yet", async () => {
     fakeApi(tisha);
-    openApp("/money");
+    await openApp("/money");
     expect(await screen.findByRole("heading", { name: "Not built yet" })).toBeTruthy();
   });
 
   it("move the focus when somebody goes to another one, so a screen reader reads it", async () => {
     fakeApi(tisha);
-    openApp("/home");
+    await openApp("/home");
     await heading(/Tisha/);
     fireEvent.click(within(screen.getAllByRole("navigation", { name: "Main" })[0]!).getByRole("link", { name: "Money" }));
     await heading("Money");
@@ -109,7 +136,7 @@ it.each([
     const path = open.pop()!;
     if (seen.has(path)) continue;
     seen.add(path);
-    openApp(path);
+    await openApp(path);
     if (!publicPages.includes(path)) await screen.findAllByRole("navigation", { name: "Main" });
     // The page with the building blocks shows how loading looks.
     if (profile && ![...publicPages, "/design"].includes(path)) await waitFor(() => expect(screen.queryByText("Loading")).toBeNull());

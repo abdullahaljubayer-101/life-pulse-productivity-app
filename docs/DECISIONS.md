@@ -99,6 +99,15 @@ A theme or a tick shows at once and is saved a moment later. Everything like tha
 | A page "Building blocks" shows all components | I can look at each of them in both themes on every device. It goes away before the release |
 | Both apps ask the server at the start and say what they wait for | The first answer after a quiet time takes 2 to 3 seconds |
 
+## Web app
+
+| Decision | Why |
+|---|---|
+| Each page is in a file of its own, and comes when somebody opens it. Only the first page is in the main file | The first visit needed 542 KB of scripts, and now 478 KB (packed for the way: 166 and 148 KB). 445 KB of that are React and the other libraries, and only 29 KB is my own code. A new page makes the first visit no slower |
+| The libraries have their own file | They change rarely, so a browser keeps this file when a new version of the app goes live |
+| Until the next page is there, the page before stays. After 0.3 seconds a small sign says that it is loading | Nobody sees an empty page, and a quick answer does not flicker |
+| When the file of a page is missing, the app loads itself again, at most once a minute | After a new version went live, the files of the old one are gone, and somebody can still have the old one open. Without internet it does not do that, because then only the error page of the browser would come |
+
 ## Phone app
 
 | Decision | Why |
