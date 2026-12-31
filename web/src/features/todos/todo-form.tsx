@@ -142,6 +142,7 @@ function WhenPart({ inputs, change, errors }: PartProps) {
 function RepeatPart({ inputs, change, errors }: PartProps) {
   const { dueDay, every, weekdays, until } = inputs;
   const choice = repeatOf(inputs);
+  const hasNoDays = every === "week" && weekdays.length === 0;
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <SelectField
@@ -154,6 +155,7 @@ function RepeatPart({ inputs, change, errors }: PartProps) {
       {every === "week" && (
         <WeekdaysField
           value={weekdays}
+          error={hasNoDays ? errors.repeat : undefined}
           hint={startsOnOtherDay(inputs) ? planTexts.otherFirstDay : undefined}
           onChange={(days) => change({ weekdays: days })}
         />
@@ -165,7 +167,7 @@ function RepeatPart({ inputs, change, errors }: PartProps) {
           type="date"
           min={dueDay}
           value={until}
-          error={errors.repeat}
+          error={hasNoDays ? undefined : errors.repeat}
           onChange={(event) => change({ until: event.target.value })}
         />
       )}

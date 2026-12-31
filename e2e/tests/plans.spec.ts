@@ -31,15 +31,15 @@ test("a to-do from the first word to the last tick, with its next day", async ({
   await expect(open.getByRole("link", { name: /^Water the plants/ })).toContainText("11:59 pm, every day, Home");
   await tick(page, "Kitchen");
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: "Kitchen" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Balcony" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Kitchen", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Balcony", exact: true })).not.toBeChecked();
 
   // It moves to "Done today", and tomorrow's one starts with open steps.
   await tick(page, "Water the plants");
   await expect(list(page, "Done today").getByRole("link", { name: /^Water the plants/ })).toBeVisible();
   const tomorrow = list(page, "Tomorrow");
   await expect(tomorrow.getByRole("link", { name: /^Water the plants/ })).toBeVisible();
-  await expect(tomorrow.getByRole("checkbox", { name: "Kitchen" })).not.toBeChecked();
+  await expect(tomorrow.getByRole("checkbox", { name: "Kitchen", exact: true })).not.toBeChecked();
 
   // The search finds it by a step, and deleting ends the row.
   await page.getByRole("link", { name: "Search" }).click();

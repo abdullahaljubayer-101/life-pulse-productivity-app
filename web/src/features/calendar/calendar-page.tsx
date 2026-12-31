@@ -57,7 +57,7 @@ export function CalendarPage() {
 
 function DayPart({ day, today, items }: { day: Day; today: Day; items: CalendarItem[] }) {
   return (
-    <section className="flex flex-col gap-3 px-1">
+    <section className="flex min-w-0 flex-col gap-3 px-1">
       <h2 aria-live="polite" className="text-xl font-semibold">
         {longDayText(day, today)}
       </h2>

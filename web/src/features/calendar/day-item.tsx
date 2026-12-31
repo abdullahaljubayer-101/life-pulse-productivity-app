@@ -13,10 +13,10 @@ export function DayItem({ item }: { item: CalendarItem }) {
     <Link
       to={kind === "todo" ? `/todos/${id}` : `/projects/${id}`}
       state={here}
-      className={`flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2.5 transition-opacity hover:opacity-90 ${blockColors[kind === "todo" ? "todos" : "projects"]}`}
+      className={`flex min-h-12 flex-wrap items-center gap-x-3 rounded-2xl px-4 py-2.5 transition-opacity hover:opacity-90 ${blockColors[kind === "todo" ? "todos" : "projects"]}`}
     >
       <span className="w-18 shrink-0 text-sm">{when(item)}</span>
-      <span className={`min-w-0 grow font-medium wrap-anywhere ${isDone ? "line-through" : ""}`}>{title}</span>
+      <span className={`min-w-0 grow basis-24 font-medium wrap-anywhere ${isDone ? "line-through" : ""}`}>{title}</span>
       {isDone && <span className="shrink-0 text-sm">Done</span>}
     </Link>
   );

@@ -1,13 +1,15 @@
 import { weekdayNames } from "@life-pulse/shared";
+import { ErrorText } from "../../components/error-text.tsx";
 
 interface WeekdaysFieldProps {
   /** 1 is Monday and 7 is Sunday. */
   value: number[];
   hint?: string;
+  error?: string;
   onChange: (days: number[]) => void;
 }
 
-export function WeekdaysField({ value, hint, onChange }: WeekdaysFieldProps) {
+export function WeekdaysField({ value, hint, error, onChange }: WeekdaysFieldProps) {
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5 font-medium">On these days</legend>
@@ -30,6 +32,7 @@ export function WeekdaysField({ value, hint, onChange }: WeekdaysFieldProps) {
           );
         })}
       </div>
+      {error && <ErrorText>{error}</ErrorText>}
       {hint && <p className="px-1 pt-1.5 text-sm text-quiet-text">{hint}</p>}
     </fieldset>
   );

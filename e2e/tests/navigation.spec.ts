@@ -29,9 +29,10 @@ for (const width of [768, 1280]) {
     const menu = page.getByRole("navigation", { name: "Main" });
     await page.getByRole("main").getByRole("link", { name: "Add new" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Add" })).toBeVisible();
-    await expect(menu.getByRole("link")).toHaveText(["Home", "To-dos", "Calendar", "Projects", "Habits", "Groups", "Money"]);
+    await expect(menu.getByRole("link")).toHaveText(["Home", "To-dos", "Calendar", "Projects", "Habits", "Groups", "Money", "Search"]);
     await menu.getByRole("link", { name: "Calendar" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+    await expect(page).toHaveURL("/calendar");
+    await expect(page.getByRole("table")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Views" })).toBeHidden();
   });
 }
