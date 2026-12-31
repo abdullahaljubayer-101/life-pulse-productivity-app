@@ -4,7 +4,8 @@ mkdir -p results
 save_log() {
   xcrun simctl io booted screenshot results/last-moment.png || true
   xcrun simctl spawn booted log show --last 10m --style compact --predicate 'process == "LifePulse" OR process == "Expo Go"' > results/phone-log.txt || true
-  grep --ignore-case --max-count 40 -E "fatal|exception|error:" results/phone-log.txt || true
+  # The lines of the tool that looks at the screen would hide the ones of the app.
+  grep --invert-match "com.apple.dt.xctest" results/phone-log.txt | grep --ignore-case -E "fatal|exception|error" | cut -c1-300 | tail -n 60 || true
   echo "What iOS did with notifications:"
   xcrun simctl spawn booted log show --last 10m --style compact \
     --predicate 'subsystem == "com.apple.UserNotifications" AND (eventMessage CONTAINS "lifepulse" OR eventMessage CONTAINS "Exponent")' > results/notification-log.txt || true
@@ -13,14 +14,31 @@ save_log() {
 finish() {
   local result=$?
   save_log
-  if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi
+  if [ -n "$failed" ]; then
+    echo "The last lines of the API:"
+    tail -n 40 api.log | cut -c1-600 || true
+    echo "::error::Failed:$failed"
+    exit 1
+  fi
   exit "$result"
 }
 trap finish EXIT
 
-# When one story fails, the others still run. So one start shows everything that is wrong.
+# STORIES has the names of the stories to run, like "accounts phone-parts". Without it, all of them run.
+wanted() { [ -z "${STORIES:-}" ] || [[ " $STORIES " == *" $1 "* ]]; }
+
+# When one story fails, the others still run, so one start shows everything that is wrong.
+# The list of everything on the screen then says why.
 failed=""
-run() { maestro test --test-output-dir results "$@" || failed="$failed ${*: -1}"; }
+run() {
+  local story
+  story=$(basename "${*: -1}" .yaml)
+  wanted "$story" || return 0
+  if maestro test --test-output-dir results "$@"; then return; fi
+  failed="$failed $story"
+  echo "On the screen:"
+  maestro hierarchy --compact | cut -c1-300 || true
+}
 
 # The simulator cannot list its notifications, but the part of iOS that shows them writes to the log. Takes the id of the app.
 wait_for_reminder() {

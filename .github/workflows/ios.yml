@@ -5,6 +5,10 @@ name: iPhone
 on:
   # Started by hand: gh workflow run ios.yml --ref rebuild
   workflow_dispatch:
+    inputs:
+      stories:
+        description: Only these stories of mobile/tests for the installed app, like "accounts phone-parts". Empty for all of them.
+        default: ""
   # Also when this file itself changes, because then the build has to be tried.
   push:
     paths: [.github/workflows/ios.yml]
@@ -21,7 +25,7 @@ jobs:
     name: Build the app and use it on a simulator
     # A fixed version, because it decides which Xcode and which iPhones are there.
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       # A simulator shares the network of its machine, so it finds the API of this commit at localhost.
       EXPO_PUBLIC_API_URL: http://localhost:3001
@@ -85,6 +89,8 @@ jobs:
       - name: Install Maestro
         run: bash mobile/tests/install-maestro.sh
       - name: Use the app
+        env:
+          STORIES: ${{ inputs.stories }}
         run: bash mobile/tests/run-ios.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

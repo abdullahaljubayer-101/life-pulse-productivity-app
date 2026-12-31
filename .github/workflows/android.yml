@@ -6,6 +6,10 @@ on:
   # Started by hand, for example at the end of a bigger piece of work: gh workflow run android.yml --ref rebuild
   # The "Run workflow" button on GitHub only shows up once this file is on the main branch.
   workflow_dispatch:
+    inputs:
+      stories:
+        description: Only these stories of mobile/tests for the installed app, like "accounts phone-parts". Empty for all of them.
+        default: ""
   # Also when this file itself changes, because then the build has to be tried.
   push:
     paths: [.github/workflows/android.yml]
@@ -152,6 +156,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Use the app
+        env:
+          STORIES: ${{ matrix.app == 'the installed app' && inputs.stories || '' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

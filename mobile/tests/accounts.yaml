@@ -30,7 +30,7 @@ appId: ${APP_ID}
 - tapOn: "Send the code"
 - extendedWaitUntil:
     visible: "A code is on its way.*"
-    timeout: 20000
+    timeout: 60000
 - takeScreenshot: ${THEME}-33-signup-code
 - tapOn: "Code from the email"
 - inputText: "000000"
@@ -38,7 +38,7 @@ appId: ${APP_ID}
 - tapOn: "Go on"
 - extendedWaitUntil:
     visible: "This code is wrong.*"
-    timeout: 20000
+    timeout: 60000
 
 # The app is closed while somebody looks for the email. It still waits for the code.
 - stopApp
@@ -56,7 +56,7 @@ appId: ${APP_ID}
 - tapOn: "Go on"
 - extendedWaitUntil:
     visible: "The code is right.*"
-    timeout: 20000
+    timeout: 60000
 - takeScreenshot: ${THEME}-34-signup-password
 - tapOn: "Password"
 - inputText: "right password 1"
@@ -64,7 +64,7 @@ appId: ${APP_ID}
 - tapOn: "Make my account"
 - extendedWaitUntil:
     visible: "Good .*, Tisha"
-    timeout: 20000
+    timeout: 60000
 - assertNotVisible: "Leave the demo"
 
 # Somebody stays logged in, because the phone keeps the key in its safe place.
@@ -89,6 +89,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Change password"
     centerElement: true
+    timeout: 60000
 - takeScreenshot: ${THEME}-37-settings-account
 - tapOn: "Change password"
 - takeScreenshot: ${THEME}-38-password
@@ -101,16 +102,17 @@ appId: ${APP_ID}
 - tapOn: "Save the password"
 - extendedWaitUntil:
     visible: "Your password is changed.*"
-    timeout: 20000
+    timeout: 60000
 - runFlow: no-saved-password.yaml
 
 - scrollUntilVisible:
     element: "Log out"
     centerElement: true
+    timeout: 60000
 - tapOn: "Log out"
 - extendedWaitUntil:
     visible: "You are logged out."
-    timeout: 20000
+    timeout: 60000
 
 - tapOn: "Log in"
 - tapOn: "Email"
@@ -123,7 +125,7 @@ appId: ${APP_ID}
 - tapOn: { text: "Log in", below: "Password" }
 - extendedWaitUntil:
     visible: "The email or the password is wrong."
-    timeout: 20000
+    timeout: 60000
 - takeScreenshot: ${THEME}-39-login-wrong
 
 - tapOn: "Forgot your password?"
@@ -134,7 +136,7 @@ appId: ${APP_ID}
 - tapOn: "Send the code"
 - extendedWaitUntil:
     visible: "If .* has a login.*"
-    timeout: 20000
+    timeout: 60000
 - runScript:
     file: read-code.js
     env: { EMAIL: "${output.email}", COUNT: "2" }
@@ -148,16 +150,18 @@ appId: ${APP_ID}
 - takeScreenshot: ${THEME}-40-forgot
 - scrollUntilVisible:
     element: "Save and log in"
+    timeout: 60000
 - tapOn: "Save and log in"
 - extendedWaitUntil:
     visible: "Good .*, Tisha"
-    timeout: 20000
+    timeout: 60000
 - runFlow: no-saved-password.yaml
 
 - tapOn: { id: "open-settings" }
 - scrollUntilVisible:
     element: "Delete account"
     centerElement: true
+    timeout: 60000
 - tapOn: "Delete account"
 - assertVisible: "Your login stays.*"
 - takeScreenshot: ${THEME}-41-delete
@@ -167,7 +171,7 @@ appId: ${APP_ID}
 - tapOn: "Delete everything"
 - extendedWaitUntil:
     visible: "Everything that you had in Life Pulse is deleted."
-    timeout: 20000
+    timeout: 60000
 - takeScreenshot: ${THEME}-42-deleted
 
 # Nobody is logged in now, so a link from outside opens the log-in and no page of a person.

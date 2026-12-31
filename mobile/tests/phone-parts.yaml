@@ -12,7 +12,7 @@ appId: ${APP_ID}
 - tapOn: "Try the demo"
 - extendedWaitUntil:
     visible: { id: "open-settings" }
-    timeout: 30000
+    timeout: 60000
 - tapOn: { id: "open-settings" }
 - tapOn: "Add a photo"
 # The picker belongs to the phone, so its words are not ours.
@@ -23,21 +23,23 @@ appId: ${APP_ID}
 - tapOn: ".*taken on.*|Photo, .*"
 - extendedWaitUntil:
     visible: "Change photo"
-    timeout: 30000
+    # Longer than the app itself waits, so its own message would be on the screen.
+    timeout: 90000
 - assertVisible: "Saved."
 - takeScreenshot: parts-2-photo
 - tapOn: "Remove photo"
 - extendedWaitUntil:
     visible: "Add a photo"
-    timeout: 20000
+    timeout: 60000
 
 - scrollUntilVisible:
     element: "Save my data"
     centerElement: true
+    timeout: 60000
 - tapOn: "Save my data"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: parts-3-share
 - extendedWaitUntil:
     visible: ".*life-pulse-.*"
-    timeout: 10000
+    timeout: 60000

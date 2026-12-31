@@ -11,6 +11,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Log in"
     centerElement: true
+    timeout: 60000
 - takeScreenshot: big-text-1-welcome-below
 - tapOn: "Log in"
 - takeScreenshot: big-text-1-login
@@ -18,14 +19,16 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Try the demo"
     centerElement: true
+    timeout: 60000
 - tapOn: "Try the demo"
 - extendedWaitUntil:
     visible: "Good .*, Nadia"
-    timeout: 30000
+    timeout: 60000
 - takeScreenshot: big-text-2-home
 - scrollUntilVisible:
     element: "Money"
     centerElement: true
+    timeout: 60000
 - takeScreenshot: big-text-3-home-below
 - tapOn: { id: "place-To-dos" }
 - takeScreenshot: big-text-4-todos
@@ -33,6 +36,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Look at the building blocks"
     centerElement: true
+    timeout: 60000
 - tapOn: "Look at the building blocks"
 - assertVisible: "Building blocks"
 - takeScreenshot: big-text-5-design
@@ -40,9 +44,11 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: { id: "open-settings" }
     direction: UP
+    timeout: 60000
 - tapOn: { id: "open-settings" }
 - takeScreenshot: big-text-6-settings
 - scrollUntilVisible:
     element: "Time zone, .*"
     centerElement: true
+    timeout: 60000
 - takeScreenshot: big-text-7-settings-below

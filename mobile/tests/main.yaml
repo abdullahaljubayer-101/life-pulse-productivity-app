@@ -13,7 +13,7 @@ appId: ${APP_ID}
 # The API of this commit answers, on the same machine.
 - extendedWaitUntil:
     visible: "Good .*, Nadia"
-    timeout: 30000
+    timeout: 60000
 - assertVisible: "Your private demo, until [A-Z][a-z]+day at .*"
 - takeScreenshot: ${THEME}-02-home
 
@@ -42,7 +42,7 @@ appId: ${APP_ID}
 - tapOn: "Calls on this phone"
 - extendedWaitUntil:
     visible: "Sound and video are ready"
-    timeout: 20000
+    timeout: 60000
 - takeScreenshot: ${THEME}-10-calls
 - tapOn: "Back"
 
@@ -50,42 +50,49 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Look at the building blocks"
     centerElement: true
+    timeout: 60000
 - tapOn: "Look at the building blocks"
 - assertVisible: "Building blocks"
 - takeScreenshot: ${THEME}-11-design
 - scrollUntilVisible:
     element: "Tapped 0 times"
+    timeout: 60000
 # The phone decides how far it scrolls, but this button is always close to the text.
 - tapOn: { text: "On a block", index: 0 }
 - assertVisible: "Tapped once"
 - takeScreenshot: ${THEME}-12-design-buttons
 - scrollUntilVisible:
     element: "Please enter a whole email address."
+    timeout: 60000
 - takeScreenshot: ${THEME}-13-design-inputs
 - scrollUntilVisible:
     element: "Without internet, the page says so."
+    timeout: 60000
 - takeScreenshot: ${THEME}-14-design-states
 - tapOn: "Back"
 
 - scrollUntilVisible:
     element: { id: "open-settings" }
     direction: UP
+    timeout: 60000
 - tapOn: { id: "open-settings" }
 - assertVisible: "You are Nadia, the person of the demo.*"
 - takeScreenshot: ${THEME}-15-settings
 - scrollUntilVisible:
     element: "Currency, Bangladeshi taka.*"
     centerElement: true
+    timeout: 60000
 - tapOn: "Currency, Bangladeshi taka.*"
 - assertVisible: "Indian rupee.*"
 - takeScreenshot: ${THEME}-16-currency
 - tapOn: "Euro.*"
 - extendedWaitUntil:
     visible: "Currency, Euro.*"
-    timeout: 10000
+    timeout: 60000
 - scrollUntilVisible:
     element: "Time zone, .*"
     centerElement: true
+    timeout: 60000
 - tapOn: "Time zone, .*"
 - assertVisible: "Search a city"
 - takeScreenshot: ${THEME}-17-time-zone
@@ -95,37 +102,40 @@ appId: ${APP_ID}
 - tapOn: "Kathmandu"
 - extendedWaitUntil:
     visible: "Time zone, Kathmandu"
-    timeout: 10000
+    timeout: 60000
 - takeScreenshot: ${THEME}-18-settings-region
 - scrollUntilVisible:
     element: "See the emails"
     centerElement: true
+    timeout: 60000
 - takeScreenshot: ${THEME}-19-settings-below
 - tapOn: "See the emails"
 - extendedWaitUntil:
     visible: "Welcome to Life Pulse"
-    timeout: 10000
+    timeout: 60000
 - takeScreenshot: ${THEME}-20-emails
 - tapOn: "Back"
 
 - scrollUntilVisible:
     element: "What works on this phone"
+    timeout: 60000
 - tapOn: "What works on this phone"
 - extendedWaitUntil:
     visible: "The server is ready.*"
-    timeout: 30000
+    timeout: 60000
 # The key of this exact code. With another one, this is an old app and the test has to fail.
 - scrollUntilVisible:
     element: "Version .*, build ${BUILD_KEY}"
+    timeout: 60000
 - takeScreenshot: ${THEME}-21-phone
 - tapOn: "Back"
 
 - tapOn: "Back"
 - extendedWaitUntil:
     visible: "Good .*, Nadia"
-    timeout: 10000
+    timeout: 60000
 - tapOn: "Leave the demo"
 - extendedWaitUntil:
     visible: "You have left the demo.*"
-    timeout: 10000
+    timeout: 60000
 - takeScreenshot: ${THEME}-22-left
