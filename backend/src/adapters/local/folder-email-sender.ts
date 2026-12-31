@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assertOneReceiver, type Email, type EmailSender } from "../../ports/email-sender.ts";
 
@@ -19,6 +19,8 @@ export class FolderEmailSender implements EmailSender {
     await mkdir(this.folder, { recursive: true });
     const name = join(this.folder, `${new Date().toISOString().replaceAll(":", "-")}-${randomUUID().slice(0, 8)}`);
     await writeFile(`${name}.html`, email.html);
-    await writeFile(`${name}.json`, JSON.stringify(email, null, 2));
+    // With its last name only at the end, so a test never reads half of it.
+    await writeFile(`${name}.part`, JSON.stringify(email, null, 2));
+    await rename(`${name}.part`, `${name}.json`);
   }
 }

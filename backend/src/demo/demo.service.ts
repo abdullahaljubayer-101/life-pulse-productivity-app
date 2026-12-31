@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { firstPreferences } from "@life-pulse/shared";
+import { clockTime, firstPreferences } from "@life-pulse/shared";
 import { AppError } from "../common/errors/app-error.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits, maxOpenVisits } from "../limits/limits.ts";
@@ -56,7 +56,7 @@ export class DemoService {
     if (count < maxOpenVisits || !firstEnd) return;
     const nextPlace = new Date(Math.ceil(firstEnd.getTime() / minute) * minute);
     // It is less than a day away, so the time alone is clear.
-    const time = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone }).format(nextPlace);
+    const time = clockTime(nextPlace, timeZone);
     throw new AppError(
       "demo_full",
       `The demo is full right now. The next place is free at ${time} at the latest. You can also make an account.`,

@@ -51,7 +51,7 @@ export const limits = {
   changes: { name: "changes:person", max: 120, seconds: minutes(1) },
   exports: { name: "exports:person", max: 10, seconds: hours(1), reason: "You have downloaded your data many times." },
 
-  visitsOfNetwork: { name: "visits:network", max: 30, seconds: day, reason: "The demo was opened many times from your network today." },
+  visitsOfNetwork: { name: "visits:network", max: 100, seconds: day, reason: "The demo was opened many times from your network today." },
 
   photosOfPerson: { name: "photos:person", max: 30, seconds: day, reason: "You have added many photos today." },
   photosOfVisit: { name: "photos:visit", max: 10, seconds: day, reason: "A demo visit has room for 10 photos." },

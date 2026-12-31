@@ -4,9 +4,33 @@ export function greetingAt(hour: number): string {
   return "Good evening";
 }
 
-/** Like "Wednesday, 30 December", in the time zone of the device. */
-export function longDate(date: Date): string {
-  const parts = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).formatToParts(date);
-  const part = (type: string) => parts.find((one) => one.type === type)?.value ?? "";
+// These read the single parts, because phones and browsers put them together in different ways.
+
+function partsOf(date: Date, format: Intl.DateTimeFormatOptions, timeZone?: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", { ...format, timeZone }).formatToParts(date);
+  return (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
+}
+
+/** Like "Wednesday, 30 December". Without a time zone, it is the one of the device. */
+export function longDate(date: Date, timeZone?: string): string {
+  const part = partsOf(date, { weekday: "long", day: "numeric", month: "long" }, timeZone);
   return `${part("weekday")}, ${part("day")} ${part("month")}`;
+}
+
+/** The hour from 0 to 23. */
+export function hourOf(date: Date, timeZone?: string): number {
+  // Some phones write midnight as 24.
+  return Number(partsOf(date, { hour: "2-digit", hourCycle: "h23" }, timeZone)("hour")) % 24;
+}
+
+/** Like "5:30 pm". */
+export function clockTime(date: Date, timeZone?: string): string {
+  const minutes = partsOf(date, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, timeZone)("minute");
+  const hour = hourOf(date, timeZone);
+  return `${hour % 12 || 12}:${minutes.padStart(2, "0")} ${hour < 12 ? "am" : "pm"}`;
+}
+
+/** Like "Thursday at 5:30 pm". */
+export function dayAndTime(date: Date, timeZone?: string): string {
+  return `${partsOf(date, { weekday: "long" }, timeZone)("weekday")} at ${clockTime(date, timeZone)}`;
 }

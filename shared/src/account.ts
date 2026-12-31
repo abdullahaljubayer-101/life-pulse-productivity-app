@@ -92,6 +92,9 @@ export const profileSchema = z.object({
 
 const timeZoneSchema = z.string().max(60).refine(isTimeZone, "Please choose a time zone from the list.");
 
+/** `null` when nobody is logged in. That is a normal answer and not an error. */
+export const sessionSchema = z.object({ profile: profileSchema.nullable() });
+
 export const changeProfileSchema = z
   .object({
     name: nameSchema,

@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import { Logger, type INestApplication } from "@nestjs/common";
-import { exportSchema, maxPhotoSize, profileSchema } from "@life-pulse/shared";
+import { exportSchema, maxPhotoSize, profileSchema, sessionSchema } from "@life-pulse/shared";
 import type { Response } from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
@@ -55,6 +55,16 @@ describe("the profile", () => {
       photoUrl: null,
       demo: null,
     });
+  });
+
+  it("comes with the first question of both apps, which is no error for somebody new", async () => {
+    const browser = openBrowser(app);
+    const ask = async () => sessionSchema.parse((await browser.send("get", "/session")).body).profile;
+    expect(await ask()).toBeNull();
+    await signIn("tisha", browser);
+    expect(await ask()).toEqual(await show(browser));
+    await browser.send("post", "/auth/sign-out");
+    expect(await ask()).toBeNull();
   });
 
   it("can be changed in parts, and other devices see it", async () => {

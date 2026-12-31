@@ -4,6 +4,11 @@ import { EmailsModule } from "../emails/emails.module.ts";
 import { FilesModule } from "../files/files.module.ts";
 import { ProfileController } from "./profile.controller.ts";
 import { ProfileService } from "./profile.service.ts";
+import { SessionController } from "./session.controller.ts";
 
-@Module({ imports: [AuthModule, EmailsModule, FilesModule], controllers: [ProfileController], providers: [ProfileService] })
+@Module({
+  imports: [AuthModule, EmailsModule, FilesModule],
+  controllers: [ProfileController, SessionController],
+  providers: [ProfileService],
+})
 export class ProfileModule {}

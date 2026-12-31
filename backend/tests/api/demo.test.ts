@@ -109,11 +109,11 @@ describe.each([
 });
 
 describe("the limits of the demo", () => {
-  it("are 30 visits a day for one network, and other networks go on", async () => {
+  it("are 100 visits a day for one network, and other networks go on", async () => {
     // Only Vercel says from which network a request comes.
     await app.close();
     app = await startApp({ settings: { isOnVercel: true } });
-    for (let count = 0; count < 30; count++) expect((await tryDemo(openBrowser(app, "203.0.113.1"))).status).toBe(200);
+    for (let count = 0; count < 100; count++) expect((await tryDemo(openBrowser(app, "203.0.113.1"))).status).toBe(200);
     expect(refusalOf(await tryDemo(openBrowser(app, "203.0.113.1"))).message).toMatch(
       /^The demo was opened many times from your network today. Please try again in \d+ hours\.$/,
     );
@@ -127,12 +127,12 @@ describe("the limits of the demo", () => {
     await tryDemo(last);
 
     const refused = await tryDemo(openPhone(app), "Asia/Dhaka");
-    // 13:00 in London is 19:00 in Dhaka.
+    // 1 pm in London is 7 pm in Dhaka.
     expect(refused.status).toBe(429);
     expect(refused.headers["retry-after"]).toBe("3600");
     expect(errorSchema.parse(refused.body).error).toMatchObject({
       code: "demo_full",
-      message: "The demo is full right now. The next place is free at 19:00 at the latest. You can also make an account.",
+      message: "The demo is full right now. The next place is free at 7:00 pm at the latest. You can also make an account.",
     });
 
     await last.send("post", "/auth/sign-out");

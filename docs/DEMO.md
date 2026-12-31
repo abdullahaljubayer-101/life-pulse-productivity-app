@@ -21,11 +21,11 @@ One tap on "Try the demo" opens a filled app, on the phone and on the web. No ac
 
 ## Limits
 
-Approved on 30 December 2026. All limits are counted in the database. The page says in one line why something is limited, and when it works again.
+Approved on 30 and 31 December 2026. All limits are counted in the database. The page says in one line why something is limited, and when it works again.
 
 | What | One visit | One network (IP) | The whole app |
 |---|---|---|---|
-| New visits | | 30 a day | 300 open at once |
+| New visits | | 100 a day | 300 open at once |
 | Messages | 200 | 600 a day | 5,000 a day |
 | Live deliveries, see below | 2,000 | 6,000 a day | 40,000 a day |
 | Photos | 10, up to 3 MB each | 30 a day | 300 MB together, for the demo and real accounts |
@@ -46,7 +46,7 @@ A real account has: 500 messages, 4,000 live deliveries, 30 photos and 90 partic
 
 One full call (6 people, 15 minutes) uses 90 participant minutes, so the app allows about one full call a day, or 10 calls with one other person for 7 minutes.
 
-At the limit for visits the page says: "The demo is full right now. The next place is free at 18:40 at the latest. You can also make an account." The time is the end of the oldest open visit. If somebody else takes that place first, the page shows the next time.
+At the limit for visits the page says: "The demo is full right now. The next place is free at 6:40 pm at the latest. You can also make an account." The time is the end of the oldest open visit. If somebody else takes that place first, the page shows the next time.
 
 ## Cleanup
 
