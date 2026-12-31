@@ -178,8 +178,8 @@ appId: ${APP_ID}
     element: "Go back"
     centerElement: true
     timeout: 60000
-# The to-do that was ticked off, and the ones that have lost their project.
-- assertVisible: "You have changed or ticked off .* of them.*"
+# That is the to-do that was ticked off in the project.
+- assertVisible: "You have changed or ticked off 1 of them. It is deleted too."
 - takeScreenshot: ${THEME}-64-samples
 - tapOn: "Remove [0-9]+ samples"
 - extendedWaitUntil:

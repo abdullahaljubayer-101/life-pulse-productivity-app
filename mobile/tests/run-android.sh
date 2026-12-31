@@ -50,7 +50,7 @@ if wanted todo-reminder; then
   maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || {
     failed="$failed todo-reminder-open"
     echo "What Android did after the tap:"
-    adb logcat -d | grep -E "ActivityTaskManager|expo-notifications|$app" | tail -n 40 | cut -c1-300
+    adb logcat -d | grep --invert-match UiDevice | grep -E "ActivityTaskManager|ActivityStarter|Notif|$app" | tail -n 80 | cut -c1-400
     adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
   }
 fi

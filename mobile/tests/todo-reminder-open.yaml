@@ -13,6 +13,15 @@ appId: ${APP_ID}
     timeout: 30000
 - takeScreenshot: todo-reminder-5-shown
 - tapOn: ".*Stretch.*"
+# When there are several, the first tap only spreads them out.
+- extendedWaitUntil:
+    visible: "Mark as done"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when: { platform: iOS, notVisible: "Mark as done" }
+    commands:
+      - tapOn: ".*Stretch.*"
 - extendedWaitUntil:
     visible: "Mark as done"
     timeout: 120000
