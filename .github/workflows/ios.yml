@@ -105,6 +105,8 @@ jobs:
 
   expo-go:
     name: Use the app in Expo Go on a simulator
+    # There are few free machines with macOS, so single stories leave this one to others.
+    if: ${{ !inputs.stories }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
