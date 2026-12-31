@@ -1,4 +1,5 @@
-import type { Currency, Theme } from "@life-pulse/shared";
+import type { Currency, Priority, RepeatRule, Theme } from "@life-pulse/shared";
+import type { ColumnType } from "kysely";
 
 /** The Postgres schema that holds every table of this app. My other apps have their own, and nothing here touches them. */
 export const schemaName = "life_pulse";
@@ -12,6 +13,10 @@ export interface Tables {
   file_removals: FileRemovalTable;
   rate_limits: RateLimitTable;
   task_runs: TaskRunTable;
+  categories: CategoryTable;
+  projects: ProjectTable;
+  todos: TodoTable;
+  todo_steps: TodoStepTable;
 }
 
 interface VisitTable {
@@ -83,4 +88,56 @@ interface TaskRunTable {
   run_key: string;
   started_at: Date;
   finished_at: Date | null;
+}
+
+export interface CategoryTable {
+  id: string;
+  owner_id: string;
+  name: string;
+  created_at: Date;
+}
+
+/**
+ * Always read them with the functions in `repositories/days.ts`. Without them, a plain date comes as a moment in the time
+ * zone of the computer, and can become the day before.
+ */
+type DayColumn = string | null;
+
+export interface ProjectTable {
+  id: string;
+  owner_id: string;
+  name: string;
+  deadline: DayColumn;
+  finished_at: Date | null;
+  created_at: Date;
+  is_sample: boolean;
+  changed_at: Date | null;
+}
+
+export interface TodoTable {
+  id: string;
+  owner_id: string;
+  project_id: string | null;
+  category_id: string | null;
+  title: string;
+  notes: string;
+  due_day: DayColumn;
+  due_time: DayColumn;
+  priority: Priority;
+  /** Written as JSON text. */
+  repeat_rule: ColumnType<RepeatRule | null, string | null, string | null>;
+  reminder_minutes: number | null;
+  completed_at: Date | null;
+  created_at: Date;
+  is_sample: boolean;
+  changed_at: Date | null;
+  follows_id: string | null;
+}
+
+export interface TodoStepTable {
+  id: string;
+  todo_id: string;
+  position: number;
+  title: string;
+  is_done: boolean;
 }

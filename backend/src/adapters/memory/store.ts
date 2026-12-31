@@ -1,6 +1,9 @@
+import type { StoredCategory } from "../../ports/category-repository.ts";
 import type { EmailCode } from "../../ports/email-code-repository.ts";
 import type { StoredFile } from "../../ports/file-repository.ts";
+import type { StoredProject } from "../../ports/project-repository.ts";
 import type { Session } from "../../ports/session-repository.ts";
+import type { StoredTodo } from "../../ports/todo-repository.ts";
 import type { User } from "../../ports/user-repository.ts";
 import type { Visit } from "../../ports/visit-repository.ts";
 
@@ -15,6 +18,9 @@ export interface Store {
   filesToRemove: Map<string, Date>;
   rateLimits: Map<string, { hits: number; expiresAt: Date }>;
   taskRuns: Map<string, { finishedAt: Date | null }>;
+  categories: Map<string, StoredCategory>;
+  projects: Map<string, StoredProject>;
+  todos: Map<string, StoredTodo>;
 }
 
 export const emptyStore = (): Store => ({
@@ -26,6 +32,9 @@ export const emptyStore = (): Store => ({
   filesToRemove: new Map(),
   rateLimits: new Map(),
   taskRuns: new Map(),
+  categories: new Map(),
+  projects: new Map(),
+  todos: new Map(),
 });
 
 /** Runs one step on the store, after all steps before it. */
@@ -40,4 +49,9 @@ export function removeUser(store: Store, id: string): void {
     store.files.delete(key);
     store.filesToRemove.set(file.storageKey, new Date());
   }
+  for (const table of [store.categories, store.projects, store.todos]) removeOwned(table, id);
+}
+
+function removeOwned(table: Map<string, { ownerId: string }>, ownerId: string): void {
+  for (const [key, row] of table) if (row.ownerId === ownerId) table.delete(key);
 }

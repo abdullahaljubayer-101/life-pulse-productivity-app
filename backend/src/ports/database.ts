@@ -1,8 +1,11 @@
+import type { CategoryRepository } from "./category-repository.ts";
 import type { EmailCodeRepository } from "./email-code-repository.ts";
 import type { FileRepository } from "./file-repository.ts";
+import type { ProjectRepository } from "./project-repository.ts";
 import type { RateLimitRepository } from "./rate-limit-repository.ts";
 import type { SessionRepository } from "./session-repository.ts";
 import type { TaskRunRepository } from "./task-run-repository.ts";
+import type { TodoRepository } from "./todo-repository.ts";
 import type { UserRepository } from "./user-repository.ts";
 import type { VisitRepository } from "./visit-repository.ts";
 
@@ -15,6 +18,9 @@ export interface Repositories {
   files: FileRepository;
   rateLimits: RateLimitRepository;
   taskRuns: TaskRunRepository;
+  categories: CategoryRepository;
+  projects: ProjectRepository;
+  todos: TodoRepository;
 }
 
 export interface Database {

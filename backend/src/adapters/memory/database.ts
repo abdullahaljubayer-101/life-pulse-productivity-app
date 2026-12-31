@@ -1,9 +1,12 @@
 import type { Database, Repositories } from "../../ports/database.ts";
+import { createMemoryCategoryRepository } from "./repositories/categories.ts";
 import { createMemoryEmailCodeRepository } from "./repositories/email-codes.ts";
 import { createMemoryFileRepository } from "./repositories/files.ts";
+import { createMemoryProjectRepository } from "./repositories/projects.ts";
 import { createMemoryRateLimitRepository } from "./repositories/rate-limits.ts";
 import { createMemorySessionRepository } from "./repositories/sessions.ts";
 import { createMemoryTaskRunRepository } from "./repositories/task-runs.ts";
+import { createMemoryTodoRepository } from "./repositories/todos.ts";
 import { createMemoryUserRepository } from "./repositories/users.ts";
 import { createMemoryVisitRepository } from "./repositories/visits.ts";
 import { emptyStore, type RunStep } from "./store.ts";
@@ -44,5 +47,8 @@ function createRepositories(run: RunStep): Repositories {
     files: createMemoryFileRepository(run),
     rateLimits: createMemoryRateLimitRepository(run),
     taskRuns: createMemoryTaskRunRepository(run),
+    categories: createMemoryCategoryRepository(run),
+    projects: createMemoryProjectRepository(run),
+    todos: createMemoryTodoRepository(run),
   };
 }

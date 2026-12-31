@@ -1,0 +1,44 @@
+import { randomUUID } from "node:crypto";
+import type { Step } from "@life-pulse/shared";
+import type { StoredCategory } from "../../src/ports/category-repository.ts";
+import type { StoredProject } from "../../src/ports/project-repository.ts";
+import type { StoredTodo } from "../../src/ports/todo-repository.ts";
+import type { User } from "../../src/ports/user-repository.ts";
+import { noon } from "./people.ts";
+
+export const aCategory = (owner: User, name: string): StoredCategory => ({ id: randomUUID(), ownerId: owner.id, name, createdAt: noon });
+
+export const aProject = (owner: User, change: Partial<StoredProject> = {}): StoredProject => ({
+  id: randomUUID(),
+  ownerId: owner.id,
+  name: "Trip",
+  deadline: null,
+  finishedAt: null,
+  createdAt: noon,
+  isSample: false,
+  changedAt: null,
+  ...change,
+});
+
+export const aTodo = (owner: User, change: Partial<StoredTodo> = {}): StoredTodo => ({
+  id: randomUUID(),
+  ownerId: owner.id,
+  projectId: null,
+  categoryId: null,
+  title: "Buy milk",
+  notes: "",
+  dueDay: null,
+  dueTime: null,
+  priority: "normal",
+  repeat: null,
+  reminderMinutes: null,
+  completedAt: null,
+  createdAt: noon,
+  isSample: false,
+  changedAt: null,
+  followsId: null,
+  steps: [],
+  ...change,
+});
+
+export const aStep = (title: string, isDone = false): Step => ({ id: randomUUID(), title, isDone });

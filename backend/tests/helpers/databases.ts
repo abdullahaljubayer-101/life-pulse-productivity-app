@@ -56,6 +56,10 @@ function addressWith(url: string, change: { database: string; user?: string; pas
 
 /** Every table, in an order that no foreign key stops. The type makes sure that a new one is not forgotten. */
 const allTables = Object.keys({
+  todo_steps: true,
+  todos: true,
+  projects: true,
+  categories: true,
   file_removals: true,
   files: true,
   sessions: true,

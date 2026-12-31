@@ -5,8 +5,8 @@ import type { RepeatChoice, RepeatRule } from "./repeating.ts";
 // What both apps send and get for to-dos, projects and categories. The messages stand under the inputs.
 
 /** How much there can be, so that nobody fills the free database. The API counts it. */
-export const maxLengths = { title: 200, notes: 2000, stepTitle: 200, projectName: 100, categoryName: 40, search: 100 } as const;
-export const maxSteps = 30;
+export const maxLengths = { title: 200, notes: 1000, stepTitle: 100, projectName: 100, categoryName: 40, search: 100 } as const;
+export const maxSteps = 20;
 
 export const priorities = ["high", "normal", "low"] as const;
 export type Priority = (typeof priorities)[number];

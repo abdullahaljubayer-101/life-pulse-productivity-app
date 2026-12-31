@@ -5,6 +5,7 @@ import { describeFiles } from "./repositories/files.contract.ts";
 import { describePeople } from "./repositories/people.contract.ts";
 import { describeSessions } from "./repositories/sessions.contract.ts";
 import { describeTaskRuns } from "./repositories/task-runs.contract.ts";
+import { describeTodos } from "./repositories/todos.contract.ts";
 import { describeVisits } from "./repositories/visits.contract.ts";
 
 const noon = new Date("2027-01-10T12:00:00.000Z");
@@ -77,5 +78,6 @@ export function describeDatabase(name: string, open: () => Promise<Database>) {
     describeVisits(current);
     describeFiles(current);
     describeTaskRuns(current);
+    describeTodos(current);
   });
 }
