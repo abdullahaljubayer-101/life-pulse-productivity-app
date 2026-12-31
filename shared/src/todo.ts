@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDay, isTime } from "./days.ts";
+import { daySchema, optionalTextSchema, textSchema, timeSchema } from "./inputs.ts";
 import type { RepeatChoice, RepeatRule } from "./repeating.ts";
 
 // What both apps send and get for to-dos, projects and categories. The messages stand under the inputs.
@@ -16,12 +16,6 @@ export const reminderChoices = [0, 10, 60, 1440] as const;
 export type ReminderMinutes = (typeof reminderChoices)[number];
 export const reminderTimeWithoutTime = "09:00";
 export const canRemind = (minutes: number, hasTime: boolean): boolean => hasTime || minutes === 0 || minutes === 1440;
-
-const text = (max: number, empty: string) =>
-  z.string(empty).trim().min(1, empty).max(max, `Please use ${max} letters or less.`);
-
-export const daySchema = z.string("Please choose a date.").refine(isDay, "Please choose a date from the calendar.");
-const timeSchema = z.string("Please choose a time.").refine(isTime, "Please choose a time, like 5:30 pm.");
 
 const until = daySchema.nullable();
 const weekdays = z
@@ -47,11 +41,11 @@ const repeatRuleSchema = z.discriminatedUnion("every", [
   z.object({ every: z.literal("year"), month: z.number(), date: z.number(), until: z.string().nullable() }),
 ]) satisfies z.ZodType<RepeatRule>;
 
-const stepTitleSchema = text(maxLengths.stepTitle, "Please write what this step is.");
+const stepTitleSchema = textSchema(maxLengths.stepTitle, "Please write what this step is.");
 
 const todoFields = {
-  title: text(maxLengths.title, "Please write what you want to do."),
-  notes: z.string().trim().max(maxLengths.notes, `Please use ${maxLengths.notes} letters or less.`),
+  title: textSchema(maxLengths.title, "Please write what you want to do."),
+  notes: optionalTextSchema(maxLengths.notes),
   dueDay: daySchema.nullable(),
   dueTime: timeSchema.nullable(),
   priority: z.enum(priorities, "Please choose from the list."),
@@ -109,7 +103,7 @@ export const todoSchema = z.object({
 export const todosSchema = z.object({ todos: z.array(todoSchema) });
 
 export const newProjectSchema = z.object({
-  name: text(maxLengths.projectName, "Please write a name."),
+  name: textSchema(maxLengths.projectName, "Please write a name."),
   deadline: daySchema.nullable().default(null),
 });
 export const changeProjectSchema = z
@@ -132,7 +126,7 @@ export const projectSchema = z.object({
 export const projectsSchema = z.object({ projects: z.array(projectSchema) });
 export const projectPageSchema = z.object({ project: projectSchema, todos: z.array(todoSchema) });
 
-export const newCategorySchema = z.object({ name: text(maxLengths.categoryName, "Please write a name.") });
+export const newCategorySchema = z.object({ name: textSchema(maxLengths.categoryName, "Please write a name.") });
 export const categorySchema = named;
 export const categoriesSchema = z.object({ categories: z.array(categorySchema) });
 /** Every account starts with these. */

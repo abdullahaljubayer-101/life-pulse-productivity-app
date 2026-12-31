@@ -20,7 +20,7 @@ function inOrder<T>(step: () => Promise<T>): Promise<T> {
 export function planReminders(todos: Todo[], { timeZone, demo }: Profile): Promise<void> {
   const until = demo ? new Date(demo.endsAt) : undefined;
   return inOrder(async () => {
-    const wanted = new Map(nextReminders(todos, { timeZone, now: new Date(), until }).map((one) => [prefix + one.key, one]));
+    const wanted = new Map(nextReminders({ todos, habits: [] }, { timeZone, now: new Date(), until }).map((one) => [prefix + one.key, one]));
     const planned = await plannedIds();
     for (const id of planned) if (!wanted.has(id)) await Notifications.cancelScheduledNotificationAsync(id);
     const missing = [...wanted].filter(([id]) => !planned.includes(id));
@@ -61,9 +61,9 @@ export async function areRemindersOff(): Promise<boolean> {
   return !granted && (!canAskAgain || hasAsked);
 }
 
-const plan = (identifier: string, { at, title, body, todoId }: Reminder) =>
+const plan = (identifier: string, { at, title, body, id }: Reminder) =>
   Notifications.scheduleNotificationAsync({
     identifier,
-    content: { title, body, data: { todoId } },
+    content: { title, body, data: { todoId: id } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, ...reminderChannel() },
   });

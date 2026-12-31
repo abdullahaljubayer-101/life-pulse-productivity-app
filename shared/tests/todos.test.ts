@@ -122,15 +122,13 @@ describe("reminders", () => {
   });
 
   test("only open ones in the future remind, the earliest first", () => {
-    const reminders = nextReminders(
-      [
-        todo({ title: "tomorrow", dueDay: "2027-01-01", dueTime: "08:00", reminderMinutes: 0 }),
-        todo({ title: "tonight", dueTime: "20:00", reminderMinutes: 60 }), todo({ title: "over", dueTime: "09:00", reminderMinutes: 0 }),
-        todo({ title: "done", dueTime: "21:00", reminderMinutes: 0, completedAt: now.toISOString() }), todo({ title: "without", dueTime: "21:00" }),
-        todo({ title: "next year", dueDay: "2027-12-31", reminderMinutes: 0 }),
-      ],
-      { timeZone: dhaka, now },
-    );
+    const todos = [
+      todo({ title: "tomorrow", dueDay: "2027-01-01", dueTime: "08:00", reminderMinutes: 0 }),
+      todo({ title: "tonight", dueTime: "20:00", reminderMinutes: 60 }), todo({ title: "over", dueTime: "09:00", reminderMinutes: 0 }),
+      todo({ title: "done", dueTime: "21:00", reminderMinutes: 0, completedAt: now.toISOString() }), todo({ title: "without", dueTime: "21:00" }),
+      todo({ title: "next year", dueDay: "2027-12-31", reminderMinutes: 0 }),
+    ];
+    const reminders = nextReminders({ todos, habits: [] }, { timeZone: dhaka, now });
     expect(reminders.map(({ title, body, at }) => [title, body, at.toISOString()])).toEqual([
       ["tonight", "Today at 8:00 pm", "2026-12-31T13:00:00.000Z"],
       ["tomorrow", "Today at 8:00 am", "2027-01-01T02:00:00.000Z"],
@@ -140,8 +138,8 @@ describe("reminders", () => {
 
   test("a repeating one reminds on its next days too, and never more than a phone can keep", () => {
     const daily = (title: string) => todo({ title, dueTime: "20:00", repeat: { every: "day", until: null }, reminderMinutes: 0 });
-    expect(nextReminders([daily("one")], { timeZone: dhaka, now })).toHaveLength(31);
-    const many = nextReminders([daily("one"), daily("two")], { timeZone: dhaka, now });
+    expect(nextReminders({ todos: [daily("one")], habits: [] }, { timeZone: dhaka, now })).toHaveLength(31);
+    const many = nextReminders({ todos: [daily("one"), daily("two")], habits: [] }, { timeZone: dhaka, now });
     expect(many).toHaveLength(50);
     expect(new Set(many.map(({ key }) => key)).size).toBe(50);
   });
