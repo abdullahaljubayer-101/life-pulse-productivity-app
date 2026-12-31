@@ -4,15 +4,15 @@ A short explanation of the parts of NestJS, each with a real file. I wrote it to
 
 ## What happens to a request
 
-`GET /api/health` goes through these steps, from top to bottom:
+`PATCH /api/me`, for example with a new name, goes through these steps, from top to bottom:
 
 | Step | Part of NestJS | File | What it does here |
 |---|---|---|---|
 | 1 | middleware | [request-id.middleware.ts](../backend/src/common/request/request-id.middleware.ts) | gives the request a number |
-| 2 | guards | [app-version.guard.ts](../backend/src/common/guards/app-version.guard.ts), [rate-limit.guard.ts](../backend/src/common/guards/rate-limit.guard.ts) | decide if it may go on |
-| 3 | pipe | [validation.pipe.ts](../backend/src/common/validation.pipe.ts) | checks the input, if there is one |
-| 4 | controller | [health.controller.ts](../backend/src/health/health.controller.ts) | knows the address, and calls the service |
-| 5 | service | [health.service.ts](../backend/src/health/health.service.ts) | does the work |
+| 2 | guards | [app-version.guard.ts](../backend/src/common/guards/app-version.guard.ts), [rate-limit.guard.ts](../backend/src/limits/rate-limit.guard.ts), [own-site.guard.ts](../backend/src/sessions/own-site.guard.ts), [session.guard.ts](../backend/src/sessions/session.guard.ts) | decide if it may go on |
+| 3 | pipe | [validation.pipe.ts](../backend/src/common/validation.pipe.ts) | checks the input |
+| 4 | controller | [profile.controller.ts](../backend/src/profile/profile.controller.ts) | knows the address, and calls the service |
+| 5 | service | [profile.service.ts](../backend/src/profile/profile.service.ts) | does the work |
 | if something fails | exception filter | [error.filter.ts](../backend/src/common/errors/error.filter.ts) | makes the answer for the error |
 
 ## Modules
@@ -50,14 +50,18 @@ constructor(@Inject(DATABASE) private readonly database: Database) {}
 
 A guard answers one question before the controller runs: may this request go on? It returns `true` or throws an error.
 
-[RateLimitGuard](../backend/src/common/guards/rate-limit.guard.ts) counts how often one network asks. How much is allowed stands at the route, as a decorator. The guard reads it with the `Reflector`:
+[SessionGuard](../backend/src/sessions/session.guard.ts) finds out who sends the request. Without a session it answers 401. A route that anybody may use says so with a decorator, and the guard reads it with the `Reflector`:
 
 ```ts
-@Get()
-@RateLimit({ name: "health", limit: 60, seconds: 60 })
+@Post("sign-in")
+@Public()
 ```
 
-Both guards are registered as `APP_GUARD` in `app.module.ts`, so they run for every route, and nobody can forget them. They run in the order of that list. Sign-in and roles will be guards too.
+The other way round would be dangerous: a forgotten "only with a session" opens a door, a forgotten `@Public()` only closes one. `@OnlyRealAccounts("...")` works the same way. A demo visitor then gets this sentence and not an empty "403".
+
+The guard puts the person into the request, and the controller takes it out with a decorator of my own, `@Current()`. No route takes the id of a person from the input, so nobody can ask for somebody else.
+
+The four guards are registered as `APP_GUARD` in `app.module.ts`, so they run for every route, and nobody can forget them. They run in the order of that list. `CronGuard` is only for one route, with `@UseGuards(CronGuard)`. The roles in a group will be a guard too.
 
 ## Pipes
 
@@ -66,10 +70,14 @@ A pipe gets the input before the controller does. It can check it, change it or 
 [ValidationPipe](../backend/src/common/validation.pipe.ts) takes a Zod schema from the route. The controller then only sees input that is right, without unknown fields:
 
 ```ts
-create(@Body({ schema: personSchema }) person: Person)
+change(@Body({ schema: changeProfileSchema }) change: ChangeProfile)
 ```
 
-NestJS 12 has a pipe for this, and mine only adds my own error format. The example is from a test, [errors.test.ts](../backend/tests/api/errors.test.ts), because no real route takes input yet.
+NestJS 12 has a pipe for this, and mine only adds my own error format. The same schema checks the form in both apps before anything is sent.
+
+## Interceptors
+
+An interceptor stands around the controller, so it can do something before and after it. `PUT /api/me/photo` uses the `FileInterceptor` of NestJS. It reads the file out of the request and stops at 3 MB, so a huge file never fills the memory.
 
 ## Exception filters
 

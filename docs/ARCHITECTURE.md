@@ -25,7 +25,7 @@ backend/src/
   app.module.ts      puts the modules together
   common/            guards, the validation pipe, the exception filter, the number of a request
   config/            reads and checks the settings
-  <feature>/         one folder for each module, see below. Today only health/
+  <feature>/         one folder for each module, see below
   ports/             the interfaces to the outside
   adapters/          memory/ for tests and for a computer without settings, and one folder for each company
   infrastructure/    picks one adapter for each interface
@@ -43,13 +43,17 @@ Lint rules keep the borders: a service never imports from `adapters/`, `shared/`
 
 ## NestJS modules
 
-[NESTJS.md](NESTJS.md) explains the parts of NestJS. Today there are `HealthModule`, `InfrastructureModule` and `ConfigModule`. Each other module comes with its phase.
+[NESTJS.md](NESTJS.md) explains the parts of NestJS. The modules for to-dos, money, groups, calls, notifications and payments come with their phases.
 
 | Module | What it does |
 |---|---|
-| `AuthModule` | sign-up, codes, sign-in, passwords, sessions |
-| `ProfileModule` | profile, photo, settings, export, delete account |
-| `DemoModule` | visits, sample data, ready-made answers, nightly cleanup |
+| `AuthModule` | sign-up, codes, sign-in, passwords |
+| `SessionsModule` | makes and reads sessions, in a cookie or as a bearer token. Its guards run for every route |
+| `ProfileModule` | who is logged in, profile, photo, settings, export, delete account |
+| `DemoModule` | visits, sample data, ready-made answers |
+| `TasksModule` | the nightly cleanup |
+| `EmailsModule` | what the emails say, and how they look |
+| `LimitsModule` | counts how often something happens |
 | `TodosModule`, `ProjectsModule`, `HabitsModule`, `MoneyModule` | one module for each part of life |
 | `OverviewModule` | home numbers, calendar, search. It only reads |
 | `SyncModule` | takes changes from the phone and gives back what is new |
@@ -106,10 +110,11 @@ Supabase Auth only proves who somebody is. My API makes its own session, as in m
 | What is kept | one random token | one random token |
 | Where | cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, name starts with `__Host-` | Expo SecureStore |
 | How it is sent | by the browser | `Authorization: Bearer` |
-| Protection against other sites | check of `Origin`, and a header that a form cannot send | not needed, there is no cookie |
+| Protection against other sites | check of `Sec-Fetch-Site` or `Origin`, and a header that a form cannot send | not needed, there is no cookie |
 
 - The database has only the hash of the token. A session ends after 30 quiet days.
 - "Sign out of all devices" deletes the rows, and works at once.
+- An iPhone keeps the secure store when somebody deletes the app. So the first start after an installation empties it.
 - A cookie is never accepted from the phone, and a bearer token never from a browser. So a stolen token of one kind does not open the other door.
 
 **Two people in one browser**
@@ -178,7 +183,11 @@ Supabase checks a pass only when somebody joins, so an open connection would go 
 | Reminders on the phone | made on the phone itself, so they need no server |
 | Web reminders, end of a call | **Vercel Queues**: a message that is delivered after a delay of up to 7 days. 1 million operations a month are free |
 | Calls to `/api/health`, four a day | Vercel Cron Jobs in `vercel.json`. Each one may run once a day on the free plan, so there are four |
-| Nightly cleanup | the same, or Vercel Schedules, at most every 15 minutes on the free plan. Decided in phase 3 |
+| Nightly cleanup | Vercel Cron Jobs too: `/api/tasks/nightly`, once between midnight and 1 am in Dhaka. Vercel sends `CRON_SECRET` with it, and without the right one the API refuses |
+
+I took Cron Jobs for the cleanup and not Vercel Schedules, because once a day is enough and Schedules are still in beta. Vercel calls Cron Jobs the older way and says that they keep working. Changing later means one line in `vercel.json`.
+
+Vercel can start a job twice or miss one. The cleanup only removes what is over already, so both do no harm. `task_runs` remembers that a day is done.
 
 Queues are better than a timer every 15 minutes: a reminder comes at its minute, and nothing runs when there is nothing to do. The nightly job puts the reminders of the next two days into the queue. The message holds only an id. When it arrives, the API looks at the row again, so a reminder that was changed or already sent does nothing.
 

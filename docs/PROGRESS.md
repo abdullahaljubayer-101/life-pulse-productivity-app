@@ -11,6 +11,14 @@
 - An interface for each outside service with an in-memory version and a contract test. Postgres passes the same contract as the memory, also with a real server on GitHub.
 - The API refuses to start with a wrong setting, and names it. A test fails if `main.ts` waits at the top level again, because that broke the first live version.
 
+**Accounts and the demo, on phone and web**
+
+- Sign up with a code from an email, log in, forgotten password, change password, log out here or on all devices, delete the account. Somebody with a login from my other apps can use it here.
+- Profile with a photo, theme, currency, time zone, and all own data as a file.
+- "Try the demo" opens a private copy with one tap. It ends after a day, and a nightly cleanup removes what is left.
+- Limits that count by email, device and network, and lock nobody else out. [SECURITY.md](SECURITY.md) explains them.
+- Tests: people who try the ids of others, strangers who try to lock somebody out or to find out who has an account, a cleanup that compares every row, and the adapters with a real Supabase Auth, a real Supabase Storage and a real mail server on GitHub.
+
 **The Blocks design on phone and web**
 
 - Colours, sizes, names and the font with the Taka sign are in `shared/`, so both apps look the same.
@@ -21,7 +29,7 @@
 **The phone app on both systems**
 
 - It opens in Expo Go. Calls and push messages are switched off there, and the app says so. Reminders work there too.
-- Android and iPhone run the same main test, light and dark, with a picture of every screen. A second test uses the app in Expo Go, and a third one uses very big letters.
+- Android and iPhone run the same tests, light and dark, with a picture of every screen: one walks through the demo, one makes an account with the code from the email. Others use very big letters, the photos of the phone, and Expo Go.
 - A finished app is used again when nothing in it has changed. The Android run then takes 8 minutes and not 21.
 
 **The web app**
@@ -33,10 +41,11 @@ The code of the first version is removed.
 ## Not done
 
 - The live site still has the version before this one. The steps are in [HANDOVER.md](HANDOVER.md).
-- Nobody has opened this version on a real phone yet. The tests used an Android 15 emulator and an iPhone 17 simulator.
+- Emails through the real Gmail account, photos in the real bucket, and the nightly start by Vercel can only be checked on the live site.
+- Reminder times and the choice of notifications come with the notifications, and the settings say so. So does the sample data, which comes with each part.
+- On real phones, this version was not opened yet. The one before runs in Expo Go on an iPhone 16. Expo Go and the APK on a real Android phone are still open.
 - The steps for a Mac with Xcode were not tried.
 - No real call and no real push message. Only the native part of LiveKit starts.
-- The adapters for Supabase, Gmail, LiveKit, SSLCommerz and push come with their phases.
 
 ## Known problems
 
@@ -45,4 +54,4 @@ The code of the first version is removed.
 
 ## Next
 
-Phase 3: accounts, emails with codes, profile, settings, and "Try the demo" with a private copy.
+Phase 4: to-dos, projects and the calendar, with sample data in the demo.

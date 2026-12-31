@@ -11,7 +11,9 @@ There are three ways to open the phone app. Only the installed app can do everyt
 | Push messages | no | from phase 9 | no, they need a paid Apple account |
 | Lasts | while the computer runs | until it is removed | 7 days, then install it again |
 
-The page **What works on this phone** in the app shows the same for the phone in your hand, and sends a test reminder.
+The page **What works on this phone** in the app shows the same for the phone in your hand, says if the server is ready, and sends a test reminder. The link to it is on the first page and in the settings.
+
+Accounts, the demo, photos and the export work in all three. The key of the session is in the safe place of the phone. Expo Go keeps it apart from the installed app, so each of them asks for its own log-in.
 
 ## Expo Go, on iPhone and Android
 
@@ -51,6 +53,8 @@ The app asks the live site. To use an API on the computer instead, start `npm ru
 ```bash
 EXPO_PUBLIC_API_URL=http://192.168.0.10:3001 npm start --workspace mobile
 ```
+
+The live site has to be as new as the app. An app with accounts gets errors from a site that has none yet.
 
 ## On an iPhone, with a free Apple ID
 

@@ -9,8 +9,7 @@ Everything runs on free plans. I read the limits on the official pages on 30 Dec
 | Vercel Hobby | API and web app | 1 million requests, 4 hours of processor time, 100 GB data a month. Only for personal, non-commercial use | the feature stops until 30 days have passed | only for an upgrade | [plan](https://vercel.com/docs/plans/hobby) |
 | Vercel Functions | API | 300 seconds, 4.5 MB for one upload | | no | [limits](https://vercel.com/docs/functions/limitations) |
 | Vercel Services | API and web app together | beta, on all plans | | no | [docs](https://vercel.com/docs/services) |
-| Vercel Cron Jobs | calls of `/api/health` | 100 for a project, each at most once a day, some time in the chosen hour | - | no | [limits](https://vercel.com/docs/cron-jobs/usage-and-pricing) |
-| Vercel Schedules | maybe the nightly cleanup | beta. Every 15 minutes at most, 5,000 runs a month | runs are skipped | no | [limits](https://vercel.com/docs/schedules/limits) |
+| Vercel Cron Jobs | calls of `/api/health`, and the nightly cleanup | 100 for a project, each at most once a day, some time in the chosen hour | - | no | [limits](https://vercel.com/docs/cron-jobs/usage-and-pricing) |
 | Vercel Queues | web reminders, end of a call | beta. 1 million operations a month, delay up to 7 days | not stated for this plan | no | [limits](https://vercel.com/docs/queues/pricing) |
 | Supabase database | all data | 500 MB, shared with my other apps. Pauses after a week without use | a warning, then read-only. No bill | not stated | [pricing](https://supabase.com/pricing), [billing](https://supabase.com/docs/guides/platform/billing-faq) |
 | Supabase Auth | proves who somebody is | 50,000 people a month | same | not stated | same |
@@ -35,8 +34,9 @@ I never write a key into the repo or a chat. Keys go to Vercel (for the API) or 
 | 2 | **Expo** (new, free) | none. Expo Go on an iPhone opens the app only when phone and computer are signed in to the same account |
 | 2 | Supabase: the project that I already have | role `life_pulse_app` with a password, connection strings, certificate |
 | 2 | none | a random key for the API, `SECRET_KEY` |
-| 3 | Supabase | secret key, for the login list and the photos |
-| 3 | Gmail: the address that sends the codes | app password |
+| 3 | Supabase | a secret key of its own, for the login list and the photos. A private bucket, `life-pulse` |
+| 3 | Gmail: the address that sends the codes | an app password of its own |
+| 3 | none | a random `CRON_SECRET`, for the nightly cleanup |
 | 7 | Supabase | a key that signs passes for channels, see the risks in [PLAN.md](PLAN.md) |
 | 8 | **LiveKit Cloud** (new, free) | address, API key, API secret |
 | 9 | Expo and **Firebase** (new, free) | Expo access token, `google-services.json`, Firebase service key (uploaded to Expo) |

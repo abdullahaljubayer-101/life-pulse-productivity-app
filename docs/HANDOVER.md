@@ -4,74 +4,84 @@ For the person who deploys. This file and `PROGRESS.md` are removed before the m
 
 The site is online at [life-pulse-web.vercel.app](https://life-pulse-web.vercel.app). In Vercel, the production branch is `main` and stays so until the final merge. `main` still has the old app. So the branch `rebuild` is put live **by hand, at the end of each phase**.
 
-## Now: connect the database, then put `rebuild` live
+## Now: accounts and the demo
 
-Do it in this order. From this version on, **the live API does not start without its settings**. The web app would open, but every address under `/api` would fail.
+Do it in this order. Steps 1 to 3 change nothing on the version that is live now, so there is no hurry between them.
 
-### 1. Make the role and the schema, once
+### 1. The bucket for photos, once
 
-1. Make a password: `openssl rand -hex 32`. Keep it in the password manager.
-2. Open [backend/database/setup.sql](../backend/database/setup.sql), put the password where it says `CHANGE_ME`, and run it in the **SQL Editor** of the shared Supabase project. Do not save the password in the repo.
+Run [backend/database/bucket.sql](../backend/database/bucket.sql) in the **SQL Editor** of the shared Supabase project. It makes one private bucket, `life-pulse`. If it is there already, nothing is left to do here. A second run changes nothing.
 
-It makes the role `life_pulse_app` and the schema `life_pulse`, and touches nothing else.
+### 2. The new tables
 
-### 2. Make the tables
+With the same `backend/.env` as last time, from a fresh copy of the branch `rebuild`:
 
-1. In Supabase, open the **Database settings** and download the server root certificate.
-2. Press **Connect** and copy the address of the pooler. Copy it, because it cannot be worked out from the region.
-3. In a clone of the branch `rebuild`, copy `backend/.env.example` to `backend/.env` and fill in two lines. The user is `life_pulse_app.` and then the reference of the project:
+```bash
+npm ci
+npm run migrate --workspace backend
+```
 
-   ```bash
-   MIGRATION_DATABASE_URL=postgresql://life_pulse_app.<project-ref>:<password>@<pooler-host>:5432/postgres
-   DATABASE_CA_CERT="-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
-   ```
-
-   This prints the certificate as one line: `awk '{printf "%s\\n", $0}' <file>`
-
-4. Run `npm ci` and then `npm run migrate --workspace backend`. It says `Done: 0001-foundation`. A second run says that everything was already up to date.
+It says `Done: 0002-accounts`. A second run says that everything was already up to date.
 
 ### 3. Settings in Vercel
 
-In **Settings > Environment Variables**, for **Production**:
+In **Settings > Environment Variables**, for **Production** only. The settings from before stay as they are. **Do not change `SECRET_KEY`.** With another one, all codes that are on their way stop working, and every phone and browser counts as new.
 
 | Name | What it is | Where to get it | Secret |
 |---|---|---|---|
-| `DATABASE_URL` | the address of the database for the running API. Same as above, but with port **6543** | Supabase, Connect | **yes** |
-| `DATABASE_CA_CERT` | the certificate, as one line or several | Supabase, Database settings | no |
-| `SECRET_KEY` | hides the addresses of visitors in the database, at least 32 characters | `openssl rand -hex 32` | **yes** |
-| `DATABASE_MAX_CONNECTIONS` | how many connections one copy of the API may open. 3 without it. Leave it out | - | no |
+| `SUPABASE_URL` | the address of the shared project, `https://<project-ref>.supabase.co` | Supabase, Settings, Data API | no |
+| `SUPABASE_SECRET_KEY` | opens the login list and the photos. Make a new one with the name `life_pulse`, so it can be taken back without touching my other apps | Supabase, Settings, API Keys, **Secret keys**. It starts with `sb_secret_` | **yes** |
+| `GMAIL_USER` | the address that sends the codes | the Gmail account | no |
+| `GMAIL_APP_PASSWORD` | lets the API send with this address. 16 letters, the spaces do not matter. It needs 2-Step Verification | [Google app passwords](https://myaccount.google.com/apppasswords). Make a new one with the name "Life Pulse" | **yes** |
+| `CRON_SECRET` | Vercel sends it with the nightly cleanup, so nobody else can start that. At least 16 characters | `openssl rand -hex 32` | **yes** |
 
-`PORT` is set by Vercel. `MIGRATION_DATABASE_URL` stays on the computer and does not belong in Vercel.
+What happens when some are missing:
 
-Previews of the branch have no settings, so their `/api` does not answer. That is fine, and keeps the live database away from them.
+- **Only one of a pair** (`SUPABASE_...`, `GMAIL_...`): the API does not start, and the log says `These settings are missing or wrong:` with the name.
+- **Both of a pair, or `CRON_SECRET`:** the API starts, and everything else works. The log says `These parts are not set up yet` with the names. Accounts then answer "This part of Life Pulse is not set up yet". The demo works without them, except for photos.
+
+A setting only counts after the next deployment.
 
 ### 4. Put it live
 
 1. In Vercel, open **Deployments** and find the newest one of the branch `rebuild`.
-2. Open its menu (…) and choose **Promote to Production**. Vercel builds it again with the settings for Production.
-3. Check these addresses on `https://life-pulse-web.vercel.app`:
+2. Open its menu (…) and choose **Promote to Production**.
 
-   | Address | Expected |
-   |---|---|
-   | `/` | a big blue block with the logo, "Life Pulse", and the button "Look around" |
-   | `/home` | the coloured blocks, and "The server is ready." It must **not** say "It keeps its data only in memory" |
-   | `/todos`, `/money`, `/design` | the pages. A reload of the browser stays on the page |
-   | `/api/health` | `{"status":"ok","database":"postgres","uptimeSeconds":...}` |
-   | `/api/docs` | the Swagger page with colours and one route |
-   | `/api/unknown` | 404 as JSON, with `"code":"not_found"` |
-   | `/some/page` | the web app says "This page does not exist" |
+### 5. Check it
 
-4. Look at **Settings > Cron Jobs**: there are four calls of `/api/health` a day. They keep the free database awake.
-5. Look at all pages in Safari on an iPhone and in Chrome on a computer, in the light and the dark theme.
+On `https://life-pulse-web.vercel.app`. Use an email address of your own that has no login in my other apps, and a second one that has.
+
+| Step | Expected |
+|---|---|
+| Open `/api/health` | `"status":"ok"` and `"database":"postgres"` |
+| Look into the log of the function | **no** line `These parts are not set up yet` |
+| Open `/`, press **Try the demo** | "Good ..., Nadia" within a few seconds, and a black bar that says until when the demo is open |
+| Settings, **Add a photo** | the photo appears round. In Supabase, Storage, the bucket `life-pulse` has one file |
+| Settings, theme **Dark**, then reload | the page stays dark, without a white flash |
+| **Leave the demo** | the first page says that the data is deleted. The file in the bucket is gone after a few seconds |
+| **Sign up** with the new address | an email from "Life Pulse" with 6 numbers comes within a minute. Please look if it is in the spam folder |
+| Type the code, choose a password | "Good ..., your name" |
+| **Log out**, then **Log in** with a wrong password | "The email or the password is wrong." Then with the right one, and you are in |
+| **Sign up** with the address that has a login already | the page looks exactly the same. The email says "You have a login already". The code logs you in, and the password of my other apps still works there |
+| **Forgot your password?** with the new address | a second email. After the new password, other browsers are logged out |
+| Settings, **Download my data** | a file with your profile and photo |
+| Settings, **Delete account** with the new address | "Everything that you had in Life Pulse is deleted." In Supabase, Authentication, the login is still there. That is right |
+| Vercel, **Settings > Cron Jobs** | five jobs. Press **Run** at `/api/tasks/nightly`. The log says `Nightly cleanup` with the numbers of what was removed. A second run on the same day does nothing |
+| Open `/api/tasks/nightly` in the browser | 403, `"code":"not_allowed"` |
+
+The same for the phone app is in [PHONES.md](PHONES.md).
 
 ### If something does not work
 
 | What happens | Why |
 |---|---|
-| Every `/api` address fails, the web app opens | A setting is missing or wrong. The log of the function says `These settings are missing or wrong:` with the names, never with a value |
-| `/api/health` answers 503 with `unavailable` | The database does not answer, or step 2 is missing. The log has the code of the error |
+| Every `/api` address fails, the web app opens | A setting is wrong, or only one of a pair is there. The log names it, never with a value |
+| `/api/health` answers 503 with `unavailable`, or the demo says that the server has a problem | Step 2 is missing, or the database does not answer. The log has the code of the error |
+| "This part of Life Pulse is not set up yet" | One of the pairs is missing, or it was added after the last deployment |
+| No email comes | The log says `Background task failed` with `send ...` and the answer of Gmail. Code 535 means that the app password is wrong |
+| A photo cannot be saved | The bucket is missing, or the secret key belongs to another project |
 
-If the new version has to go away again, use **Instant Rollback** in Vercel. The new table does not disturb the older version.
+If the new version has to go away again, use **Instant Rollback** in Vercel. The new tables do not disturb the older version.
 
 ## Phones
 
@@ -90,7 +100,11 @@ gh workflow run ios.yml --ref rebuild
 
 | Name | Where | What it is | Secret |
 |---|---|---|---|
-| `DATABASE_URL`, `DATABASE_CA_CERT`, `SECRET_KEY`, `DATABASE_MAX_CONNECTIONS` | Vercel | see above | see above |
+| `DATABASE_URL` | Vercel | the address of the database for the running API, with port **6543** | **yes** |
+| `DATABASE_CA_CERT` | Vercel | the certificate of the database, as one line or several | no |
+| `SECRET_KEY` | Vercel | hides emails, codes and addresses of visitors in the database. Never change it | **yes** |
+| `DATABASE_MAX_CONNECTIONS` | nowhere, 3 without it | how many connections one copy of the API may open | no |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `CRON_SECRET` | Vercel | see above | see above |
 | `MIGRATION_DATABASE_URL` | `backend/.env` on the computer | the database for `npm run migrate`, port 5432 | **yes** |
 | `PORT` | `backend/.env` on the computer | port of the API, 3001 without it | no |
 | `EXPO_PUBLIC_API_URL` | terminal | another API for a test of the phone app | no |
@@ -105,7 +119,7 @@ Measured from Bangladesh on 30 December 2026. The API runs in `sin1`, Singapore.
 | the next six | 0.22 to 0.39 s, the middle one 0.26 s |
 | ten answers soon after a deployment, on a slower connection | the middle one 0.85 s |
 
-These numbers are without a database. Please measure once more with it: the first answer after an hour without any request, and ten after that.
+These numbers are without a database. Please measure once more with it, if that has not happened yet: the first answer after an hour without any request, and ten after that.
 
 ```bash
 for i in 1 2 3 4 5 6 7 8 9 10; do

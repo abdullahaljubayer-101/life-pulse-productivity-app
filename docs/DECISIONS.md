@@ -39,6 +39,23 @@ What I decided and why, by topic.
 | Tests run Postgres inside the test itself (PGlite), and on GitHub also a real server | Nobody needs Docker to run the tests. The real server shows what several connections and the rights of the role do |
 | The connection to a remote database needs the certificate of the provider | Without it, the traffic would be encrypted, but nobody checks who answers |
 
+## Accounts and the demo
+
+| Decision | Why |
+|---|---|
+| Limits count by email, by device and by network, and a device that somebody has used before has its own counter | Many phones share one address, and a stranger must not be able to lock somebody out. See [SECURITY.md](SECURITY.md) |
+| Every route is closed until it says `@Public()` | A forgotten line closes a door and does not open one |
+| Both apps first ask `GET /session`, which answers "nobody" without an error | Being a visitor is normal. An error for every visitor would hide real ones in the log |
+| No change of the email address | It is the login of my other apps too, so it does not belong into this one |
+| No list of devices, only "Log out on all devices" | It answers the question that matters, after a lost phone |
+| Photos are made square, 512 px, WebP, and lose everything that is written inside the file | A phone writes the place into each photo. Small files also save the free storage |
+| Both apps make a photo smaller before they send it | A Vercel function takes 4.5 MB, and a photo of a phone can be bigger |
+| Files that have to go are first on a list | The database and the storage cannot change in one step. Whatever stops in the middle is removed later |
+| The nightly cleanup is a Vercel Cron Job | Once a day is enough, and Schedules are still in beta |
+| A demo visit is its session, without a mark in the browser | Leaving frees the place at once, and there is nothing more to protect |
+| The phone app empties its safe store at the first start after an installation | An iPhone keeps it when an app is deleted |
+| The theme is a setting of the person and not of the device | It comes along to the next device. After the log-out, the device decides again |
+
 ## Design
 
 | Decision | Why |
@@ -57,7 +74,7 @@ What I decided and why, by topic.
 | The `android` folder is not in the repo | `npx expo prebuild` makes it from `app.config.ts` in each build, so it cannot be out of date |
 | Two APKs from the same code: one for phones, one for the emulator | Phones and GitHub machines have different processors. The one for the emulator asks an API on the same machine, so tests need no live site. The file for phones is smaller this way |
 | The native parts are compressed inside the APK | The download has 35 MB and not 68 MB. The installed app needs a bit more space. Without it, the file for phones also could not be tested on an emulator |
-| Permissions for drawing over other apps and for old storage are removed | Packages ask for them, but the app does not need them |
+| Permissions for drawing over other apps and for old storage are removed | Packages ask for them, but the app does not need them. A photo comes from the photo picker of the phone, which shows the app only the chosen one |
 | LiveKit is loaded only outside Expo Go, by one file. A lint rule stops other files from importing it | Expo Go does not have its native part, and already loading it stops the app |
 | In Expo Go, the app does not ask for a push token and does not listen for one | On Android, both throw an error there. Reminders that the phone makes itself still work |
 | In Expo Go on Android, reminders use the general channel and not our own | Expo Go fails when an app makes a channel. I saw it on the emulator with SDK 58. The installed app has its own channel |

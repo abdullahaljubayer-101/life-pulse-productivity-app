@@ -2,6 +2,10 @@
 
 One tap on "Try the demo" opens a filled app, on the phone and on the web. No account, no email.
 
+## What a visitor sees today
+
+Accounts and the demo are built, the parts of the app are not. So a visitor gets a private Nadia with her profile, photo, theme, currency, time zone, export, and the emails that a real account gets. The to-dos, money and all other pages say that they are not built yet. Each phase from now on adds its sample data.
+
 ## Each visitor gets a private copy
 
 1. `POST /api/demo` makes a visit, a person called Nadia, and her data: to-dos, projects, 3 habits with a history, money for two months, and 2 groups. That is about 250 small rows, which I estimate at 100 to 200 KB.
@@ -9,6 +13,7 @@ One tap on "Try the demo" opens a filled app, on the phone and on the web. No ac
 3. The sample members (Rafi, Tisha, Imran and others) are fixed rows for all visits. They cannot sign in, and nobody can change them.
 4. The dates are set when the visit starts, so "today" always has something in it.
 5. Coming back on the same day in the same browser or app opens the same visit.
+6. Logging in, signing up or "Leave the demo" ends the visit at once, and its place is free.
 
 **Real accounts** start with the same kind of data, marked with "Sample", and one tap removes all of it.
 
@@ -37,6 +42,8 @@ A real account has: 500 messages, 4,000 live deliveries, 30 photos and 90 partic
 
 **Visits.** A visit is open for 24 hours, so 300 open at once also means about 300 new ones a day. Whoever leaves the demo frees the place at once.
 
+**Networks.** Many phones can share one address of a mobile network. That is why one network may open 100 visits a day, and there is also the limit for the whole app.
+
 **Live deliveries.** Supabase counts each message once for sending and once for each person who gets it. A message in a group of 5 is 6 deliveries, and in a group of 30 it is 31. So the API counts deliveries and not only messages, and this holds for groups of every size:
 
 - It adds 1 plus the number of real people in the group for everything that it sends live: messages, changes, reactions, read marks and "is typing". Sample members have no connection and do not count.
@@ -52,7 +59,7 @@ At the limit for visits the page says: "The demo is full right now. The next pla
 
 - A visit ends 24 hours after its start. From then on it cannot be opened, also when the cleanup did not run.
 - Each new visit first deletes up to 5 ended ones. So ended visits do not pile up during a busy day.
-- Once a night a schedule deletes ended visits with their photos. `task_runs` has one row for each day, so a second run does nothing, and a missed one is made up the next night.
+- Once a night a schedule deletes ended visits with their photos. It also removes sessions and codes that are over, and photos that nobody uses any more. `task_runs` has one row for each day, so a second run does nothing, and a missed one is made up the next night.
 - A test lets real people and visitors use every feature, runs the cleanup twice, and compares every row: nothing of old visits is left, and nothing of real people has changed.
 
 ## Where a visitor can try each feature
