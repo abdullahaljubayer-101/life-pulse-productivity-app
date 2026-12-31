@@ -1,5 +1,5 @@
 import type { StoredTodo, TodoRepository, TodoWithNames } from "../../../ports/todo-repository.ts";
-import type { RunStep, Store } from "../store.ts";
+import { addNew, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryTodoRepository(run: RunStep): TodoRepository {
   const list = (store: Store, ownerId: string, isWanted: (todo: StoredTodo) => boolean = () => true) =>
@@ -7,10 +7,7 @@ export function createMemoryTodoRepository(run: RunStep): TodoRepository {
   const find = (ownerId: string, id: string) => run((store) => list(store, ownerId, (todo) => todo.id === id)[0] ?? null);
 
   return {
-    add: (added) =>
-      run(({ todos }) => {
-        for (const todo of added) todos.set(todo.id, structuredClone(todo));
-      }),
+    add: (added) => run(({ todos }) => addNew(todos, added)),
 
     find,
     findToChange: find,

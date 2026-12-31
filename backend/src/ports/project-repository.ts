@@ -19,7 +19,8 @@ export type ProjectChange = Partial<Pick<StoredProject, "name" | "deadline" | "f
 
 /** Every method takes the owner, and finds nothing of anybody else. */
 export interface ProjectRepository {
-  add(projects: StoredProject[]): Promise<void>;
+  /** Leaves out an id that is there already, and is then `false`. */
+  add(projects: StoredProject[]): Promise<boolean>;
   find(ownerId: string, id: string): Promise<ProjectWithCounts | null>;
   list(ownerId: string): Promise<ProjectWithCounts[]>;
   /** The ones with a deadline from `from` to `to`. */

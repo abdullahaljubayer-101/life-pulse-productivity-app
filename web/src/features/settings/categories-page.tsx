@@ -4,6 +4,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { sendToApi } from "../../api/client.ts";
+import { useAdd } from "../../api/use-add.ts";
 import { usePageTitle } from "../../app/use-page-title.ts";
 import { Answer } from "../../components/answer.tsx";
 import { Button } from "../../components/button.tsx";
@@ -49,6 +50,7 @@ const kinds: Kind[] = [
 
 function KindPart({ kind, name, add, categories }: Kind & { categories: Category[] }) {
   const refresh = useRefreshPlans();
+  const addCategory = useAdd("/categories", categorySchema);
   return (
     <Part title={name}>
       <ul className="-mt-3 empty:hidden">
@@ -59,7 +61,7 @@ function KindPart({ kind, name, add, categories }: Kind & { categories: Category
       <NameForm
         label={add}
         button="Add"
-        send={(input) => sendToApi("POST", "/categories", categorySchema, { ...input, kind })}
+        send={(input) => addCategory({ ...input, kind })}
         onDone={() => refresh()}
       />
     </Part>

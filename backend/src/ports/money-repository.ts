@@ -49,7 +49,8 @@ interface Sums {
  * currencies can never be added together.
  */
 export interface MoneyRepository {
-  add(entries: StoredEntry[]): Promise<void>;
+  /** Leaves out an id that is there already, and is then `false`. */
+  add(entries: StoredEntry[]): Promise<boolean>;
   find(ownerId: string, id: string): Promise<EntryWithCategory | null>;
   listAll(ownerId: string): Promise<EntryWithCategory[]>;
   /** The ones from `from` to `to`, in one currency or in all of them. */

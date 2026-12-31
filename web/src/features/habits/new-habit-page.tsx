@@ -1,6 +1,6 @@
 import { emptyHabitForm, habitSchema, sections } from "@life-pulse/shared";
 import { useNavigate } from "react-router";
-import { sendToApi } from "../../api/client.ts";
+import { useAdd } from "../../api/use-add.ts";
 import { usePageTitle } from "../../app/use-page-title.ts";
 import { PageHeader } from "../../components/page-header.tsx";
 import { useRefreshPlans } from "../plans/plans.ts";
@@ -10,6 +10,7 @@ export function NewHabitPage() {
   usePageTitle("New habit");
   const navigate = useNavigate();
   const refresh = useRefreshPlans();
+  const add = useAdd("/habits", habitSchema);
   return (
     <>
       <PageHeader title="New habit" color="habits" back={{ to: "/habits", name: sections.habits.name }} />
@@ -17,7 +18,7 @@ export function NewHabitPage() {
         <HabitForm
           first={emptyHabitForm}
           button="Add the habit"
-          send={(input) => sendToApi("POST", "/habits", habitSchema, input)}
+          send={add}
           onDone={async () => {
             await refresh();
             await navigate("/habits", { replace: true });

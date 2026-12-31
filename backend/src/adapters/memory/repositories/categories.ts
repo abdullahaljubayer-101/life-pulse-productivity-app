@@ -15,7 +15,7 @@ export function createMemoryCategoryRepository(run: RunStep): CategoryRepository
     add: (categories) =>
       run((store) => {
         for (const category of categories) {
-          if (!isTaken(store, category, category.name)) store.categories.set(category.id, { ...category });
+          if (!store.categories.has(category.id) && !isTaken(store, category, category.name)) store.categories.set(category.id, { ...category });
         }
       }),
 

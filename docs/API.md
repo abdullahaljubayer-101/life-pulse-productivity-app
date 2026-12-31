@@ -56,6 +56,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 Today the routes for accounts, the profile, the demo, to-dos, projects, habits, money, categories, the overview and the system exist, and `/api/docs` shows them. The rest comes with its phase.
 
 - `PUT /todos/:id/done` and `DELETE` of it set a state and do not switch it. So the same request twice does no harm. The same holds for `PUT /habits/:id/days/:day`.
+- `POST` of a new to-do, project, habit, money entry or category takes an `id`, which the app chooses once for each form. When the same person sends the same id again, for example because the answer got lost, nothing is added a second time. The thing gets what stands in the form now, and this does not count as a new thing of the day. For an id of somebody else, the answer is the same as for something that is not there. Without an `id`, the API chooses one, for phone apps from before.
 - A tap on a counted habit comes with a random number. The API remembers the last ones of each day, so a tap that is sent twice counts once, and five fast taps are five.
 - `GET /money/months/:month` and `GET /home` count only the currency that the person uses now. The answer about a month names the other currencies that have entries, and two of them are never added together.
 - Amounts are whole numbers of the smallest unit, like poisha.

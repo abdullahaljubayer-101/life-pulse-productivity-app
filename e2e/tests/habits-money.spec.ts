@@ -139,3 +139,23 @@ test("a budget counts from its month on, and the month before stays", async ({ p
   await page.getByRole("button", { name: "Next month" }).click();
   await expect(page.getByText("৳650", { exact: true }).first()).toBeVisible();
 });
+
+test("spending is saved once when the answer got lost and somebody tries again", async ({ page }) => {
+  await tryDemo(page);
+  // The API gets it and saves it, but its answer never reaches the page.
+  await page.route("**/api/money/entries", async (route) => {
+    await route.fetch();
+    await route.abort();
+  }, { times: 1 });
+  await page.goto("/money/new");
+  await page.getByLabel("Amount (৳)").fill("650");
+  await page.getByLabel(/^What for/).fill("New shoes");
+  await page.getByRole("button", { name: "Add it" }).click();
+  await expect(page.getByText(/^The server cannot be reached/)).toBeVisible();
+
+  await page.getByLabel("Amount (৳)").fill("750");
+  await page.getByRole("button", { name: "Add it" }).click();
+  await expect(page.getByRole("link", { name: /^New shoes/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^New shoes/ })).toContainText("৳750");
+  await expect(page.getByText("৳4,900", { exact: true })).toBeVisible();
+});

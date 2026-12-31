@@ -15,10 +15,12 @@ export function createMemoryHabitRepository(run: RunStep): HabitRepository {
   return {
     add: (added) =>
       run(({ habits, habitDays }) => {
-        for (const { days, ...habit } of added) {
+        const isNew = added.filter(({ id }) => !habits.has(id));
+        for (const { days, ...habit } of isNew) {
           habits.set(habit.id, { ...habit });
           for (const day of days) habitDays.set(`${habit.id} ${day.day}`, structuredClone({ ...day, habitId: habit.id }));
         }
+        return isNew.length === added.length;
       }),
 
     find,

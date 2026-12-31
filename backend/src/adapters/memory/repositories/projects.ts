@@ -1,15 +1,12 @@
 import type { ProjectRepository, ProjectWithCounts, StoredProject } from "../../../ports/project-repository.ts";
-import type { RunStep, Store } from "../store.ts";
+import { addNew, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryProjectRepository(run: RunStep): ProjectRepository {
   const list = (store: Store, ownerId: string, isWanted: (project: StoredProject) => boolean = () => true) =>
     [...store.projects.values()].filter((project) => project.ownerId === ownerId && isWanted(project)).map((project) => withCounts(store, project));
 
   return {
-    add: (added) =>
-      run(({ projects }) => {
-        for (const project of added) projects.set(project.id, { ...project });
-      }),
+    add: (added) => run(({ projects }) => addNew(projects, added)),
 
     find: (ownerId, id) => run((store) => list(store, ownerId, (project) => project.id === id)[0] ?? null),
     list: (ownerId) => run((store) => list(store, ownerId)),

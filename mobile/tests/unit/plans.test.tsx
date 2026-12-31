@@ -129,6 +129,7 @@ describe(`the form for a to-do on ${Platform.OS}`, () => {
     await press("Add the to-do");
     await heading("To-dos");
     expect(api.sent.find(({ route }) => route === "POST /todos")?.body).toEqual({
+      id: expect.any(String) as string,
       title: "Call the landlord", notes: "About the kitchen", dueDay: "2027-01-31", dueTime: "20:00", priority: "high",
       categoryId: api.plans.categories[1]!.id, projectId: api.plans.projects[0]!.id, repeat: { every: "month", until: null },
       reminderMinutes: 60, steps: [{ title: "Find the receipt" }, { title: "Ask about the tap" }],

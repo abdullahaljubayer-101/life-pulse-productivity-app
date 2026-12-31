@@ -52,6 +52,13 @@ export const emptyStore = (): Store => ({
 /** Runs one step on the store, after all steps before it. */
 export type RunStep = <T>(step: (store: Store) => T) => Promise<T>;
 
+/** What "on conflict do nothing" does in Postgres. Says whether all of them were new. */
+export function addNew<Row extends { id: string }>(table: Map<string, Row>, rows: Row[]): boolean {
+  const added = rows.filter(({ id }) => !table.has(id));
+  for (const row of added) table.set(row.id, structuredClone(row));
+  return added.length === rows.length;
+}
+
 /** What a foreign key with "on delete cascade" does in Postgres. */
 export function removeUser(store: Store, id: string): void {
   store.users.delete(id);

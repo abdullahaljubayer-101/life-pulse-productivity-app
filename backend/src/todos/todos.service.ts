@@ -32,9 +32,12 @@ export class TodosService {
     return toTodo((await this.database.repositories.todos.find(user.id, id)) ?? noTodo());
   }
 
-  async add({ user }: CurrentSession, input: NewTodo): Promise<Todo> {
-    await this.limiter.take(newThingsOf(user), user.id);
+  async add(current: CurrentSession, { id = randomUUID(), ...input }: NewTodo): Promise<Todo> {
+    const { user } = current;
     const { todos } = this.database.repositories;
+    // The answer to the first try got lost, so the app sends it again.
+    if (await todos.find(user.id, id)) return this.change(current, id, input);
+    await this.limiter.take(newThingsOf(user), user.id);
     const { all, open } = await todos.count(user.id);
     if (open >= room.openTodos) {
       throw new AppError("not_allowed", `There is room for ${room.openTodos} open to-dos. Please finish or delete some first.`);
@@ -46,7 +49,7 @@ export class TodosService {
 
     const { title, notes, priority, categoryId, projectId } = input;
     const todo: StoredTodo = {
-      id: randomUUID(),
+      id,
       ownerId: user.id,
       title,
       notes,
@@ -61,8 +64,8 @@ export class TodosService {
       changedAt: null,
       followsId: null,
     };
-    await todos.add([todo]);
-    return this.show({ user }, todo.id);
+    // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
+    return (await todos.add([todo])) ? this.show({ user }, id) : this.change(current, id, input);
   }
 
   async change({ user }: CurrentSession, id: string, input: ChangeTodo): Promise<Todo> {

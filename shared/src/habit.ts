@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalTextSchema, textSchema, timeSchema } from "./inputs.ts";
+import { newIdSchema } from "./new-id.ts";
 
 // What both apps send and get for habits. The messages stand under the inputs.
 
@@ -23,6 +24,7 @@ const habitFields = {
 };
 
 export const newHabitSchema = z.object({
+  id: newIdSchema,
   name: habitFields.name,
   goal: habitFields.goal.default(1),
   unit: habitFields.unit.default(""),

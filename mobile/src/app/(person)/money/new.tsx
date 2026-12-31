@@ -1,7 +1,7 @@
 import { dayIn, emptyEntryForm, entrySchema, monthOf } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { sendToApi } from "../../../api/client.ts";
+import { useAdd } from "../../../api/use-add.ts";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { EntryForm } from "../../../features/money/entry-form.tsx";
@@ -12,6 +12,7 @@ import { useProfile } from "../../../features/session/use-session.ts";
 export default function NewEntryScreen() {
   const router = useRouter();
   const refresh = useRefreshPlans();
+  const add = useAdd("/money/entries", entrySchema);
   const leave = useLeavePage("/money");
   const profile = useProfile();
   const today = dayIn(profile.timeZone, new Date());
@@ -23,7 +24,7 @@ export default function NewEntryScreen() {
         first={emptyEntryForm(today)}
         currency={currency}
         button="Add it"
-        send={(input) => sendToApi("POST", "/money/entries", entrySchema, input)}
+        send={add}
         onDone={async ({ day }) => {
           await refresh();
           // An entry for last month shows its month, so nobody wonders where it is.

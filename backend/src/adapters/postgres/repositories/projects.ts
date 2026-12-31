@@ -40,7 +40,7 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
 
   return {
     async add(projects) {
-      if (projects.length === 0) return;
+      if (projects.length === 0) return true;
       const rows = projects.map((project) => ({
         id: project.id,
         owner_id: project.ownerId,
@@ -51,7 +51,8 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
         is_sample: project.isSample,
         changed_at: project.changedAt,
       }));
-      await db.insertInto("projects").values(rows).execute();
+      const added = await db.insertInto("projects").values(rows).onConflict((conflict) => conflict.column("id").doNothing()).returning("id").execute();
+      return added.length === projects.length;
     },
 
     async find(ownerId, id) {

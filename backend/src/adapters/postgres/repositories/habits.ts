@@ -37,10 +37,12 @@ export function createHabitRepository(db: Kysely<Tables>): HabitRepository {
 
   return {
     async add(habits) {
-      if (habits.length === 0) return;
-      await db.insertInto("habits").values(habits.map(toRow)).execute();
-      const days = habits.flatMap(({ id, days }) => days.map((day) => toDayRow(id, day)));
+      if (habits.length === 0) return true;
+      const added = await db.insertInto("habits").values(habits.map(toRow)).onConflict((conflict) => conflict.column("id").doNothing()).returning("id").execute();
+      const isNew = new Set(added.map(({ id }) => id));
+      const days = habits.filter(({ id }) => isNew.has(id)).flatMap(({ id, days }) => days.map((day) => toDayRow(id, day)));
       if (days.length > 0) await db.insertInto("habit_days").values(days).execute();
+      return added.length === habits.length;
     },
 
     find,

@@ -1,5 +1,5 @@
 import { emptyHabitForm, habitSchema } from "@life-pulse/shared";
-import { sendToApi } from "../../../api/client.ts";
+import { useAdd } from "../../../api/use-add.ts";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { HabitForm } from "../../../features/habits/habit-form.tsx";
@@ -8,13 +8,14 @@ import { useLeavePage } from "../../../features/plans/use-leave-page.ts";
 
 export default function NewHabitScreen() {
   const refresh = useRefreshPlans();
+  const add = useAdd("/habits", habitSchema);
   const leave = useLeavePage("/habits");
   return (
     <Page header={<PageHeader title="New habit" color="habits" withBack backTo="/habits" />}>
       <HabitForm
         first={emptyHabitForm}
         button="Add the habit"
-        send={(input) => sendToApi("POST", "/habits", habitSchema, input)}
+        send={add}
         onDone={async () => {
           await refresh();
           leave();

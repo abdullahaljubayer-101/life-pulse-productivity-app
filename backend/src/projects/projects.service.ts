@@ -31,14 +31,17 @@ export class ProjectsService {
     return { project: toProject(project), todos: (await todos.listOfProject(user.id, id)).map(toTodo) };
   }
 
-  async add({ user }: CurrentSession, { name, deadline }: NewProject): Promise<Project> {
-    await this.limiter.take(newThingsOf(user), user.id);
+  async add(current: CurrentSession, { id = randomUUID(), name, deadline }: NewProject): Promise<Project> {
+    const { user } = current;
     const { projects } = this.database.repositories;
+    // The answer to the first try got lost, so the app sends it again.
+    if (await projects.find(user.id, id)) return this.change(current, id, { name, deadline });
+    await this.limiter.take(newThingsOf(user), user.id);
     if ((await projects.list(user.id)).length >= room.projects) {
       throw new AppError("not_allowed", `There is room for ${room.projects} projects. Please delete some old ones first.`);
     }
     const project = {
-      id: randomUUID(),
+      id,
       ownerId: user.id,
       name,
       deadline,
@@ -47,7 +50,8 @@ export class ProjectsService {
       isSample: false,
       changedAt: null,
     };
-    await projects.add([project]);
+    // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
+    if (!(await projects.add([project]))) return this.change(current, id, { name, deadline });
     return toProject({ ...project, todoCount: 0, doneCount: 0 });
   }
 

@@ -1,6 +1,6 @@
 import { dayIn, emptyTodoForm, isDay, todoSchema } from "@life-pulse/shared";
 import { useNavigate, useSearchParams } from "react-router";
-import { sendToApi } from "../../api/client.ts";
+import { useAdd } from "../../api/use-add.ts";
 import { usePageTitle } from "../../app/use-page-title.ts";
 import { PageHeader } from "../../components/page-header.tsx";
 import { useRefreshPlans } from "../plans/plans.ts";
@@ -13,6 +13,7 @@ export function NewTodoPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const refresh = useRefreshPlans();
+  const add = useAdd("/todos", todoSchema);
   const { timeZone } = useProfile();
   const day = params.get("day") ?? "";
   const projectId = params.get("project") ?? "";
@@ -30,7 +31,7 @@ export function NewTodoPage() {
       <TodoForm
         first={emptyTodoForm({ dueDay, projectId })}
         button="Add the to-do"
-        send={(input) => sendToApi("POST", "/todos", todoSchema, input)}
+        send={add}
         onDone={async () => {
           await refresh();
           await navigate(back.to, { replace: true });

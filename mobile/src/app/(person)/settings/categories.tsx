@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
 import { sendToApi } from "../../../api/client.ts";
+import { useAdd } from "../../../api/use-add.ts";
 import { Answer } from "../../../components/answer.tsx";
 import { AppText } from "../../../components/app-text.tsx";
 import { Button } from "../../../components/button.tsx";
@@ -42,6 +43,7 @@ const kinds: Kind[] = [
 
 function KindPart({ kind, name, add, categories }: Kind & { categories: Category[] }) {
   const refresh = useRefreshPlans();
+  const addCategory = useAdd("/categories", categorySchema);
   return (
     <Part title={name}>
       {categories.map((category) => (
@@ -51,7 +53,7 @@ function KindPart({ kind, name, add, categories }: Kind & { categories: Category
         label={add}
         button="Add"
         buttonLabel={`Add a category ${name.toLowerCase()}`}
-        send={(input) => sendToApi("POST", "/categories", categorySchema, { ...input, kind })}
+        send={(input) => addCategory({ ...input, kind })}
         onDone={() => refresh()}
       />
     </Part>

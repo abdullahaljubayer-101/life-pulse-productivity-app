@@ -33,16 +33,19 @@ export class HabitsService {
     return toHabit(habit ?? noHabit(), today);
   }
 
-  async add({ user }: CurrentSession, input: NewHabit): Promise<Habit> {
-    await this.limiter.take(newThingsOf(user), user.id);
+  async add(current: CurrentSession, { id = randomUUID(), ...input }: NewHabit): Promise<Habit> {
+    const { user } = current;
     const { habits } = this.database.repositories;
+    // The answer to the first try got lost, so the app sends it again.
+    if (await habits.find(user.id, id, todayOf(user))) return this.change(current, id, input);
+    await this.limiter.take(newThingsOf(user), user.id);
     if ((await habits.count(user.id)) >= room.habits) {
       throw new AppError("not_allowed", `There is room for ${room.habits} habits, with the stopped ones. Please delete some first.`);
     }
-    const id = randomUUID();
     const isNew = { round: 1, stoppedAt: null, createdAt: new Date(), isSample: false, changedAt: null, days: [] };
-    await habits.add([{ id, ownerId: user.id, ...input, ...isNew }]);
-    return this.show({ user }, id);
+    const isAdded = await habits.add([{ id, ownerId: user.id, ...input, ...isNew }]);
+    // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
+    return isAdded ? this.show({ user }, id) : this.change(current, id, input);
   }
 
   async change({ user }: CurrentSession, id: string, { isStopped, ...input }: ChangeHabit): Promise<Habit> {

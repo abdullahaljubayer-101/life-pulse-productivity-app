@@ -17,9 +17,11 @@ export function createTodoRepository(db: Kysely<Tables>): TodoRepository {
 
   return {
     async add(todos) {
-      if (todos.length === 0) return;
-      await db.insertInto("todos").values(todos.map(toRow)).execute();
-      await addSteps(todos.flatMap(({ id, steps }) => toStepRows(id, steps)));
+      if (todos.length === 0) return true;
+      const added = await db.insertInto("todos").values(todos.map(toRow)).onConflict((conflict) => conflict.column("id").doNothing()).returning("id").execute();
+      const isNew = new Set(added.map(({ id }) => id));
+      await addSteps(todos.filter(({ id }) => isNew.has(id)).flatMap(({ id, steps }) => toStepRows(id, steps)));
+      return added.length === todos.length;
     },
 
     find,

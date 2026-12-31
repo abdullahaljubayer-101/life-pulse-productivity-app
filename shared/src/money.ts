@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isDay } from "./days.ts";
 import { daySchema, optionalTextSchema, timeSchema } from "./inputs.ts";
+import { newIdSchema } from "./new-id.ts";
 import { currencyCodes } from "./preferences.ts";
 
 // What both apps send and get for money. Every amount is a whole number of the smallest unit, like poisha, and always
@@ -28,6 +29,7 @@ const entryFields = {
 };
 
 export const newEntrySchema = z.object({
+  id: newIdSchema,
   kind: entryFields.kind,
   amount: entryFields.amount,
   /** The one that the form showed next to the amount. */

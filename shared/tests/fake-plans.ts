@@ -165,6 +165,10 @@ export function fakePlans() {
     const [method, address = ""] = route.split(" ");
     const [path = "", query = ""] = address.split("?");
     const [, kind = "", id = "", part = "", partId = ""] = path.split("/");
+    // A form that is sent again has the same id, and changes what was saved already.
+    const { todos, projects, habits, entries, categories, moneyCategories } = plans;
+    const isAgain = [todos, projects, habits, entries, categories, moneyCategories].some((all) => all.some((one) => one.id === input.id));
+    if (method === "POST" && isAgain) return answer(`PATCH ${path}/${input.id as string}`, input);
     switch (`${method} ${kind}`) {
       case "GET todos":
         return id ? plans.todos.find((todo) => todo.id === id) : { todos: plans.todos };
@@ -264,7 +268,7 @@ export function fakePlans() {
       case "GET categories":
         return { categories: plans.categories, money: plans.moneyCategories };
       case "POST categories": {
-        const category = { id: newId(), name: input.name as string };
+        const category = { id: (input.id as string | undefined) ?? newId(), name: input.name as string };
         const kind = input.kind as CategoryKind | undefined;
         if (kind === "spending" || kind === "income") plans.moneyCategories.push({ ...category, kind });
         else plans.categories.push(category);

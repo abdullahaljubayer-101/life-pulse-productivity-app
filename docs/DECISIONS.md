@@ -107,6 +107,7 @@ Approved on 31 December 2026.
 | Home shows the habit with the longest streak right now | It is the one that somebody wants to keep |
 | No entries in the future, and none that repeat by themselves | Money left would count something that has not happened |
 | At most 20 habits, 5,000 money entries and 30 money categories | The free database is shared |
+| The app chooses the id of a new thing, and not the API | On a bad connection, something can be saved and only the answer gets lost. The person taps again, and without this the same spending would be there twice |
 | Only a new habit, entry or category counts in the limit of 60 (demo) or 300 new things a day. Ticks, taps and samples do not | Using the app should never run into a limit |
 
 ## Design

@@ -20,8 +20,9 @@ export function createMoneyRepository(db: Kysely<Tables>): MoneyRepository {
 
   return {
     async add(entries) {
-      if (entries.length === 0) return;
-      await db.insertInto("money_entries").values(entries.map(toRow)).execute();
+      if (entries.length === 0) return true;
+      const added = await db.insertInto("money_entries").values(entries.map(toRow)).onConflict((conflict) => conflict.column("id").doNothing()).returning("id").execute();
+      return added.length === entries.length;
     },
 
     async find(ownerId, id) {

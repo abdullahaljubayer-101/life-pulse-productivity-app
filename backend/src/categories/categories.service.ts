@@ -30,20 +30,23 @@ export class CategoriesService {
     return answer;
   }
 
-  async add({ user }: CurrentSession, { name, kind }: NewCategory): Promise<Category> {
-    await this.limiter.take(newThingsOf(user), user.id);
+  async add(current: CurrentSession, { id = randomUUID(), name, kind }: NewCategory): Promise<Category> {
+    const { user } = current;
     const { categories } = this.database.repositories;
+    // The answer to the first try got lost, so the app sends it again.
+    if (await categories.find(user.id, id)) return this.rename(current, id, name);
+    await this.limiter.take(newThingsOf(user), user.id);
     const isForTodos = kind === "todo";
     const sameList = (await categories.list(user.id)).filter((one) => (one.kind === "todo") === isForTodos);
     if (sameList.length >= room.categories) {
       const what = isForTodos ? "categories" : "money categories";
       throw new AppError("not_allowed", `There is room for ${room.categories} ${what}. Please delete some first.`);
     }
-    const category = { id: randomUUID(), ownerId: user.id, kind, name, createdAt: new Date() };
+    const category = { id, ownerId: user.id, kind, name, createdAt: new Date() };
     await categories.add([category]);
     // The database leaves out a name that is there already, also when two requests come at the same moment.
-    if (!(await categories.find(user.id, category.id))) throw nameIsTaken();
-    return { id: category.id, name };
+    if (!(await categories.find(user.id, id))) throw nameIsTaken();
+    return { id, name };
   }
 
   async rename({ user }: CurrentSession, id: string, name: string): Promise<Category> {

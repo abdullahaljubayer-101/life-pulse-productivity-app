@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { daySchema, optionalTextSchema, textSchema, timeSchema } from "./inputs.ts";
+import { newIdSchema } from "./new-id.ts";
 import type { RepeatChoice, RepeatRule } from "./repeating.ts";
 
 // What both apps send and get for to-dos, projects and categories. The messages stand under the inputs.
@@ -61,6 +62,7 @@ const todoFields = {
 
 /** A new to-do needs only a title. */
 export const newTodoSchema = z.object({
+  id: newIdSchema,
   title: todoFields.title,
   notes: todoFields.notes.default(""),
   dueDay: todoFields.dueDay.default(null),
@@ -103,6 +105,7 @@ export const todoSchema = z.object({
 export const todosSchema = z.object({ todos: z.array(todoSchema) });
 
 export const newProjectSchema = z.object({
+  id: newIdSchema,
   name: textSchema(maxLengths.projectName, "Please write a name."),
   deadline: daySchema.nullable().default(null),
 });
@@ -131,7 +134,7 @@ export const categoryKinds = ["todo", "spending", "income"] as const;
 export type CategoryKind = (typeof categoryKinds)[number];
 
 const categoryName = textSchema(maxLengths.categoryName, "Please write a name.");
-export const newCategorySchema = z.object({ name: categoryName, kind: z.enum(categoryKinds).default("todo") });
+export const newCategorySchema = z.object({ id: newIdSchema, name: categoryName, kind: z.enum(categoryKinds).default("todo") });
 export const renameCategorySchema = z.object({ name: categoryName });
 export const categorySchema = named;
 export const moneyCategorySchema = named.extend({ kind: z.enum(["spending", "income"]) });

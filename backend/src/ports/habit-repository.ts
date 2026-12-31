@@ -48,7 +48,8 @@ export interface HabitDayCounts extends StoredHabit {
 
 /** Every method takes the owner, and finds nothing of anybody else. */
 export interface HabitRepository {
-  add(habits: (StoredHabit & { days: StoredHabitDay[] })[]): Promise<void>;
+  /** Leaves out an id that is there already, and is then `false`. */
+  add(habits: (StoredHabit & { days: StoredHabitDay[] })[]): Promise<boolean>;
   find(ownerId: string, id: string, since: string): Promise<HabitWithDays | null>;
   /** Only in a transaction. Other requests that want to change this habit or its days wait until its end. */
   findToChange(ownerId: string, id: string, since: string): Promise<HabitWithDays | null>;

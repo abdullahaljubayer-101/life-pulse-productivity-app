@@ -231,7 +231,7 @@ it("money categories are added to their own list", async () => {
   type("New category for income", "Gifts");
   fireEvent.click(within(screen.getByRole("heading", { name: "For income" }).parentElement!).getByRole("button", { name: "Add" }));
   expect(await screen.findByText("Gifts")).toBeTruthy();
-  expect(api.sent[0]?.body).toEqual({ name: "Gifts", kind: "income" });
+  expect(api.sent[0]?.body).toMatchObject({ name: "Gifts", kind: "income" });
   expect(plans.moneyCategories.at(-1)).toMatchObject({ name: "Gifts", kind: "income" });
 });
 

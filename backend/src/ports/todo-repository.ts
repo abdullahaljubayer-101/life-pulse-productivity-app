@@ -40,7 +40,8 @@ export interface SampleCount {
 
 /** Every method takes the owner, and finds nothing of anybody else. */
 export interface TodoRepository {
-  add(todos: StoredTodo[]): Promise<void>;
+  /** Leaves out an id that is there already, and is then `false`. */
+  add(todos: StoredTodo[]): Promise<boolean>;
   find(ownerId: string, id: string): Promise<TodoWithNames | null>;
   /** Only in a transaction. Other requests that want to change this to-do wait until its end. */
   findToChange(ownerId: string, id: string): Promise<TodoWithNames | null>;

@@ -266,7 +266,7 @@ it("money categories are added to their own list", async () => {
   await type("New category for income", "Gifts");
   await press("Add a category for income");
   expect(await screen.findByText("Gifts")).toBeTruthy();
-  expect(sent.find(({ route }) => route === "POST /categories")?.body).toEqual({ name: "Gifts", kind: "income" });
+  expect(sent.find(({ route }) => route === "POST /categories")?.body).toMatchObject({ name: "Gifts", kind: "income" });
   expect(plans.moneyCategories.at(-1)).toMatchObject({ name: "Gifts", kind: "income" });
 });
 

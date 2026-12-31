@@ -1,6 +1,6 @@
 import type { Currency } from "@life-pulse/shared";
 import type { EntryWithCategory, MoneyRepository, StoredEntry } from "../../../ports/money-repository.ts";
-import type { RunStep, Store } from "../store.ts";
+import { addNew, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryMoneyRepository(run: RunStep): MoneyRepository {
   const list = (store: Store, ownerId: string, isWanted: (entry: StoredEntry) => boolean = () => true) =>
@@ -8,10 +8,7 @@ export function createMemoryMoneyRepository(run: RunStep): MoneyRepository {
   const keyOf = (ownerId: string, currency: Currency, month: string) => `${ownerId} ${currency} ${month}`;
 
   return {
-    add: (added) =>
-      run(({ entries }) => {
-        for (const entry of added) entries.set(entry.id, { ...entry });
-      }),
+    add: (added) => run(({ entries }) => addNew(entries, added)),
 
     find: (ownerId, id) => run((store) => list(store, ownerId, (entry) => entry.id === id)[0] ?? null),
     listAll: (ownerId) => run((store) => list(store, ownerId)),

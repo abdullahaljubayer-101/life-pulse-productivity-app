@@ -89,17 +89,20 @@ export class MoneyService {
     return toEntry((await this.database.repositories.money.find(user.id, id)) ?? noEntry());
   }
 
-  async add({ user }: CurrentSession, input: NewEntry): Promise<Entry> {
-    await this.limiter.take(newThingsOf(user), user.id);
+  async add(current: CurrentSession, { id = randomUUID(), ...input }: NewEntry): Promise<Entry> {
+    const { user } = current;
     const { money } = this.database.repositories;
+    // The answer to the first try got lost, so the app sends it again.
+    if (await money.find(user.id, id)) return this.change(current, id, input);
+    await this.limiter.take(newThingsOf(user), user.id);
     if ((await money.count(user.id)) >= room.entries) {
       throw new AppError("not_allowed", `There is room for ${room.entries} money entries. Please delete some old ones first.`);
     }
     requireDay(input.day, user);
     await this.requireCategory(user, input.categoryId, input.kind);
-    const entry = { id: randomUUID(), ownerId: user.id, ...input, createdAt: new Date(), isSample: false, changedAt: null };
-    await money.add([entry]);
-    return this.show({ user }, entry.id);
+    const entry = { id, ownerId: user.id, ...input, createdAt: new Date(), isSample: false, changedAt: null };
+    // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
+    return (await money.add([entry])) ? this.show({ user }, id) : this.change(current, id, input);
   }
 
   async change({ user }: CurrentSession, id: string, input: ChangeEntry): Promise<Entry> {
