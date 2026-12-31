@@ -57,6 +57,20 @@ describe("errors", () => {
     });
   });
 
+  // A real Postgres would answer with an error of its own.
+  it("refuse a character that nobody can see in every text, also deep inside", async () => {
+    for (const [body, field] of [
+      [{ name: "a\0b", address: { city: "Dhaka" } }, "name"],
+      [{ name: "Tisha", address: { city: "\0" } }, "address.city"],
+    ] as const) {
+      const answer = await post(body).expect(400);
+      expect(errorSchema.parse(answer.body).error).toMatchObject({
+        code: "invalid_input",
+        fields: { [field]: "Please remove the character that nobody can see." },
+      });
+    }
+  });
+
   it("do not happen with a right input, and unknown fields are left out", async () => {
     const answer = await post({ name: " Nadia ", address: { city: "Dhaka" }, isAdmin: true }).expect(201);
     expect(answer.body).toEqual({ name: "Nadia", address: { city: "Dhaka" } });

@@ -354,3 +354,20 @@ describe("the room for one person", () => {
   });
 });
 
+describe("a character that Postgres cannot save", () => {
+  it("is refused in every text of the plans, and in the search", async () => {
+    const { id } = await add(tisha, {});
+    const bad = "a\0b";
+    for (const [method, path, body] of [
+      ["post", "/todos", { title: bad }],
+      ["patch", `/todos/${id}`, { notes: bad }],
+      ["patch", `/todos/${id}`, { steps: [{ title: bad }] }],
+      ["post", "/projects", { name: bad }],
+      ["post", "/categories", { name: bad }],
+      ["patch", "/me", { name: bad }],
+      ["get", "/search?text=a%00b", undefined],
+    ] as const) {
+      expect((await tisha.send(method, path, body)).status, path).toBe(400);
+    }
+  });
+});

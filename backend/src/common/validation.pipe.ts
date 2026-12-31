@@ -1,4 +1,4 @@
-import { Injectable, StandardSchemaValidationPipe } from "@nestjs/common";
+import { Injectable, StandardSchemaValidationPipe, type ArgumentMetadata } from "@nestjs/common";
 import { AppError } from "./errors/app-error.ts";
 
 type Issues = Parameters<StandardSchemaValidationPipe["exceptionFactory"]>[0];
@@ -12,6 +12,24 @@ export class ValidationPipe extends StandardSchemaValidationPipe {
   constructor() {
     super({ exceptionFactory: toAppError });
   }
+
+  override transform<Value>(value: Value, metadata: ArgumentMetadata): Promise<Value> {
+    if (metadata.type !== "custom") refuseNullCharacters(value);
+    return super.transform(value, metadata);
+  }
+}
+
+/**
+ * Postgres cannot save the character with the number 0 in a text. Nobody can type it, so only a program sends it. It is
+ * refused here for every text at once, and no schema has to think of it.
+ */
+function refuseNullCharacters(value: unknown, path: string[] = []): void {
+  if (typeof value === "string" && value.includes("\0")) {
+    throw toAppError([{ path, message: "Please remove the character that nobody can see." }]);
+  }
+  // A photo comes as bytes and not as text.
+  if (typeof value !== "object" || value === null || ArrayBuffer.isView(value)) return;
+  for (const [name, part] of Object.entries(value)) refuseNullCharacters(part, [...path, name]);
 }
 
 function toAppError(issues: Issues): AppError {
