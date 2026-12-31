@@ -132,10 +132,22 @@ appId: ${APP_ID}
     centerElement: true
     timeout: 60000
 - takeScreenshot: ${THEME}-81-money-chart
-- scrollUntilVisible:
-    element: "Food, .*250"
-    centerElement: true
-    timeout: 60000
+# On an iPhone, a long swipe rolls on, and the new entry then lies behind the top of the page. So in small, slow steps, and
+# one step further than the entry below it.
+- repeat:
+    times: 20
+    while: { notVisible: "Tea and snacks, .*" }
+    commands:
+      - swipe:
+          start: 50%, 65%
+          end: 50%, 45%
+          duration: 1000
+- swipe:
+    start: 50%, 65%
+    end: 50%, 45%
+    duration: 1000
+- waitForAnimationToEnd:
+    timeout: 5000
 - takeScreenshot: ${THEME}-82-money-entries
 - tapOn: "Food, .*250"
 - extendedWaitUntil:

@@ -68,6 +68,7 @@ appId: ${APP_ID}
       - swipe:
           start: 50%, 65%
           end: 50%, 45%
+          duration: 1000
 - assertVisible: "Spent in six months"
 - takeScreenshot: big-text-4-money-below
 - tapOn: { id: "place-Home" }

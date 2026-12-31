@@ -25,7 +25,8 @@ jobs:
     name: Build the app and use it on a simulator
     # A fixed version, because it decides which Xcode and which iPhones are there.
     runs-on: macos-26
-    timeout-minutes: 100
+    # On a slow day, the stories alone take 80 minutes.
+    timeout-minutes: 150
     env:
       # A simulator shares the network of its machine, so it finds the API of this commit at localhost.
       EXPO_PUBLIC_API_URL: http://localhost:3001
@@ -95,6 +96,7 @@ jobs:
       - name: Install Maestro
         run: bash mobile/tests/install-maestro.sh
       - name: Use the app
+        id: use
         env:
           STORIES: ${{ inputs.stories }}
         run: bash mobile/tests/run-ios.sh
@@ -106,7 +108,7 @@ jobs:
           path: results
           retention-days: 30
       - name: The pictures as text
-        if: ${{ !cancelled() }}
+        if: ${{ always() && steps.use.outcome != 'skipped' }}
         run: bash mobile/tests/print-pictures.sh
 
   expo-go:
