@@ -49,6 +49,7 @@ appId: ${APP_ID}
 - tapOn: { id: "place-Home" }
 - scrollUntilVisible:
     element: "Look at the building blocks"
+    centerElement: true
 - tapOn: "Look at the building blocks"
 - assertVisible: "Building blocks"
 - takeScreenshot: ${THEME}-11-design
