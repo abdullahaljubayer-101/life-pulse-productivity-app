@@ -156,6 +156,19 @@ describe("the limits of the demo", () => {
     expect(refusalOf(await browser.upload("/me/photo", photo)).message).toMatch(/^A demo visit has room for 10 photos\./);
   });
 
+  it("are 100 photos a day for one network", async () => {
+    await app.close();
+    app = await startApp({ settings: { isOnVercel: true }, files });
+    const photo = await aPhoto("jpeg", 20, 20);
+    const visitors = Array.from({ length: 11 }, () => openBrowser(app, "203.0.113.1"));
+    for (const visitor of visitors) await tryDemo(visitor);
+    const last = visitors.pop()!;
+    for (const visitor of visitors) {
+      for (let count = 0; count < 10; count++) expect((await visitor.upload("/me/photo", photo)).status).toBe(200);
+    }
+    expect(refusalOf(await last.upload("/me/photo", photo)).message).toMatch(/^Your network has added many demo photos today\./);
+  });
+
   it("refuse a time zone that does not exist", async () => {
     expect(refusalOf(await tryDemo(openBrowser(app), "Moon/Base")).fields).toHaveProperty("timeZone");
   });

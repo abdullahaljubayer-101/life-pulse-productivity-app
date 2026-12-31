@@ -55,7 +55,7 @@ export const limits = {
 
   photosOfPerson: { name: "photos:person", max: 30, seconds: day, reason: "You have added many photos today." },
   photosOfVisit: { name: "photos:visit", max: 10, seconds: day, reason: "A demo visit has room for 10 photos." },
-  photosOfDemoNetwork: { name: "photos:demo-network", max: 30, seconds: day, reason: "Your network has added many demo photos today." },
+  photosOfDemoNetwork: { name: "photos:demo-network", max: 100, seconds: day, reason: "Your network has added many demo photos today." },
 } as const satisfies Record<string, Limit>;
 
 /** A code of 6 digits has a million possibilities, and this many tries. */

@@ -33,7 +33,7 @@ Approved on 30 and 31 December 2026. All limits are counted in the database. The
 | New visits | | 100 a day | 300 open at once |
 | Messages | 200 | 600 a day | 5,000 a day |
 | Live deliveries, see below | 2,000 | 6,000 a day | 40,000 a day |
-| Photos | 10, up to 3 MB each | 30 a day | 300 MB together, for the demo and real accounts |
+| Photos | 10, up to 3 MB each | 100 a day | 300 MB together, for the demo and real accounts |
 | Calls | 45 participant minutes | 120 a day | 150 a day, 4,600 a month |
 | Test payments | 5 | 20 a day | 200 a day |
 | Guests with a link | 5 | | |
