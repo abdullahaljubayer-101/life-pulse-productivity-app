@@ -115,6 +115,19 @@ describe(`the settings on ${Platform.OS}`, () => {
     expect(headers).not.toHaveProperty("Content-Type");
   });
 
+  it("ask once for a new link when the one to the photo is over", async () => {
+    const api = await openSettings({ ...tisha, photoUrl: "https://photos.example.com/1?token=old" });
+    const photo = () => screen.queryAllByTestId("photo", { includeHiddenElements: true });
+    const asked = () => api.sent.filter(({ route }) => route === "GET /session").length;
+    api.profile = { ...tisha, photoUrl: "https://photos.example.com/1?token=new" };
+    await fireEvent(photo()[0]!, "error");
+    await waitFor(() => expect(photo()[0]!.props.source).toEqual({ uri: api.profile!.photoUrl }));
+    expect(asked()).toBe(2);
+    await fireEvent(photo()[0]!, "error");
+    expect(photo()).toEqual([]);
+    expect(asked()).toBe(2);
+  });
+
   it("hand the data to the share menu of the phone", async () => {
     const api = await openSettings();
     api.routes["GET /me/export"] = ok({

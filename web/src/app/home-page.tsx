@@ -1,9 +1,9 @@
 import { greetingAt, hourOf, longDate, sections, type SectionKey } from "@life-pulse/shared";
 import { Link } from "react-router";
-import { Avatar } from "../components/avatar.tsx";
 import { blockColors } from "../components/block-colors.ts";
 import { ButtonLink } from "../components/button.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
+import { MyAvatar } from "../features/session/my-avatar.tsx";
 import { useProfile } from "../features/session/use-session.ts";
 import { usePageTitle } from "./use-page-title.ts";
 
@@ -17,7 +17,7 @@ const tiles: { key: SectionKey; place: string }[] = [
 
 export function HomePage() {
   usePageTitle("Home");
-  const { name, photoUrl, timeZone } = useProfile();
+  const { name, timeZone } = useProfile();
   const now = new Date();
 
   return (
@@ -33,7 +33,7 @@ export function HomePage() {
         </div>
         {/* On a computer, the settings are in the side menu. */}
         <Link to="/settings" aria-label="Settings" className="shrink-0 rounded-full md:hidden">
-          <Avatar name={name} photoUrl={photoUrl} size={48} />
+          <MyAvatar size={48} />
         </Link>
       </header>
       <ul className="grid grid-pair gap-2.5 lg:grid-cols-4">

@@ -80,7 +80,7 @@ export const profileSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   email: z.string(),
-  /** Opens the photo for a few minutes. */
+  /** Opens the photo for a minute. */
   photoUrl: z.string().nullable(),
   timeZone: z.string(),
   currency: z.enum(currencyCodes),

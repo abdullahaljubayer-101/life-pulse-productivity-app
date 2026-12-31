@@ -15,7 +15,11 @@ import { shrinkPhoto } from "./shrink-photo.ts";
 const minute = 60_000;
 /** An upload that takes longer than this has failed. */
 const uploadTime = 60 * minute;
-const linkSeconds = 10 * 60;
+/**
+ * A photo is loaded right after the answer that holds its link, so this is enough. Caches on the way keep a copy as long
+ * as the link lives, also when the photo is deleted. So it is also the longest time that a deleted photo can be seen.
+ */
+const linkSeconds = 60;
 
 /** Checks and stores photos. A photo opens only with a link that works for a few minutes. */
 @Injectable()

@@ -64,6 +64,22 @@ describe("the settings", () => {
     expect(await screen.findByRole("button", { name: "Add a photo" })).toBeTruthy();
   });
 
+  it("ask once for a new link when the one to the photo is over", async () => {
+    const [old, fresh] = ["https://photos.example.com/1?token=old", "https://photos.example.com/1?token=new"];
+    const api = await openSettings({ ...tisha, photoUrl: old });
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([address]) => address === "/api/session").length;
+    const photos = () => [...document.querySelectorAll("img")].map(({ src }) => src);
+    api.profile = { ...tisha, photoUrl: fresh };
+    for (const photo of document.querySelectorAll("img")) fireEvent.error(photo);
+    await waitFor(() => expect(photos()).toEqual([fresh, fresh]));
+    expect(asked()).toBe(2);
+
+    // The storage does not answer at all. Then the letter stays, and nobody asks again and again.
+    for (const photo of document.querySelectorAll("img")) fireEvent.error(photo);
+    await waitFor(() => expect(photos()).toEqual([]));
+    expect(asked()).toBe(2);
+  });
+
   it("log out on all devices, and forget the theme of this person", async () => {
     const api = await openSettings({ ...tisha, theme: "dark" });
     await waitFor(() => expect(shownTheme()).toBe("dark"));

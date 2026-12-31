@@ -3,17 +3,17 @@ import { useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "../../../components/app-text.tsx";
-import { Avatar } from "../../../components/avatar.tsx";
 import { blockColors, iconOn, textOn } from "../../../components/block-colors.ts";
 import { Icon } from "../../../components/icon.tsx";
 import { sectionIcons } from "../../../components/section-icons.ts";
 import { SideBySide } from "../../../components/side-by-side.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
+import { MyAvatar } from "../../../features/session/my-avatar.tsx";
 import { useProfile } from "../../../features/session/use-session.ts";
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { name, photoUrl, timeZone } = useProfile();
+  const { name, timeZone } = useProfile();
   const now = new Date();
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-background">
@@ -32,7 +32,7 @@ export default function HomeScreen() {
             onPress={() => router.push("/settings")}
             className="active:opacity-80"
           >
-            <Avatar name={name} photoUrl={photoUrl} size={48} />
+            <MyAvatar size={48} />
           </Pressable>
         </View>
         <Tile section="todos" className="min-h-44" />

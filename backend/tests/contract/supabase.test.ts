@@ -53,6 +53,24 @@ describe.skipIf(!hasSupabaseServers)("with the real servers of Supabase", () => 
     expect((await fetch(link.replace("photos/one", "photos/two"))).ok).toBe(false);
   });
 
+  it("lets nobody keep a copy for longer than the link lives, and the link opens nothing after its file is deleted", async () => {
+    const bucket = await createTestBucket(project.url);
+    const files = new SupabaseFileStorage(options(), bucket);
+    await files.put("photos/one", Uint8Array.of(1), "image/webp");
+    const { data } = await connect(options()).storage.from(bucket).info("photos/one");
+    expect(data?.cacheControl).toBe("max-age=0, no-store");
+
+    const link = (await files.temporaryLink("photos/one", 60))!;
+    const linkEnds = Date.now() + 60_000;
+    const { status, headers } = await fetch(link);
+    expect(status).toBe(200);
+    expect(headers.get("cache-control") ?? "").not.toMatch(/max-age=[1-9]/);
+    expect(Date.parse(headers.get("expires")!)).toBeLessThanOrEqual(linkEnds + 1_000);
+
+    await files.remove(["photos/one"]);
+    expect((await fetch(link)).ok).toBe(false);
+  });
+
   it("stops opening a link when its time is over", async () => {
     const files = new SupabaseFileStorage(options(), await createTestBucket(project.url));
     await files.put("photos/one", Uint8Array.of(1), "image/webp");

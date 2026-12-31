@@ -4,6 +4,13 @@ import { connect, type SupabaseOptions } from "./client.ts";
 /** What the library gives back. It does not export the type. */
 type StorageError = Error & { status?: number | undefined; statusCode?: string | undefined };
 
+/**
+ * Without it, Supabase writes one hour to the file. The answer to a link then says "keep this until the link is over",
+ * see the contract test, but the docs of Supabase let its network go by this value too. It costs no time: every answer of
+ * our API has a new link, so a kept copy was hardly ever used. The library writes "max-age=" before this text.
+ */
+const cacheControl = "0, no-store";
+
 /** Keeps files in one private bucket. The person who deploys makes it with database/bucket.sql. */
 export class SupabaseFileStorage implements FileStorage {
   private readonly files;
@@ -13,7 +20,7 @@ export class SupabaseFileStorage implements FileStorage {
   }
 
   async put(key: string, bytes: Uint8Array, type: string): Promise<void> {
-    const { error } = await this.files.upload(key, bytes, { contentType: type, upsert: true });
+    const { error } = await this.files.upload(key, bytes, { contentType: type, cacheControl, upsert: true });
     if (error) throw failure("save a file", error);
   }
 

@@ -3,15 +3,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { View } from "react-native";
 import { sendToApi } from "../../api/client.ts";
 import { AppText } from "../../components/app-text.tsx";
-import { Avatar } from "../../components/avatar.tsx";
 import { Button } from "../../components/button.tsx";
 import { ErrorText } from "../../components/error-text.tsx";
+import { MyAvatar } from "../session/my-avatar.tsx";
 import { saveProfile } from "../session/session.ts";
 import { useProfile } from "../session/use-session.ts";
 import { choosePhoto } from "./choose-photo.ts";
 
 export function PhotoPart() {
-  const { name, photoUrl } = useProfile();
+  const { photoUrl } = useProfile();
   const queryClient = useQueryClient();
 
   const change = useMutation({
@@ -29,7 +29,7 @@ export function PhotoPart() {
   return (
     <View className="gap-3">
       <View className="flex-row flex-wrap items-center gap-4">
-        <Avatar name={name} photoUrl={photoUrl} size={88} />
+        <MyAvatar size={88} />
         <View className="shrink flex-row flex-wrap gap-2.5">
           <Button
             title={photoUrl ? "Change photo" : "Add a photo"}

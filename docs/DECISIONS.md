@@ -61,6 +61,7 @@ A theme or a tick shows at once and is saved a moment later. Everything like tha
 | No change of the email address | It is the login of my other apps too, so it does not belong into this one |
 | No list of devices, only "Log out on all devices" | It answers the question that matters, after a lost phone |
 | Photos are made square, 512 px, WebP, and lose everything that is written inside the file | A phone writes the place into each photo. Small files also save the free storage |
+| A link to a photo lives for 1 minute, and the file says that no cache may keep it | The network of Supabase keeps a copy, and a deleted photo could still be opened with its old link. The answer to a link says "keep this until the link is over", whatever the file says. So the short link is what really helps. The apps ask for a new link when one is over |
 | Both apps make a photo smaller before they send it | A Vercel function takes 4.5 MB, and a photo of a phone can be bigger |
 | Files that have to go are first on a list | The database and the storage cannot change in one step. Whatever stops in the middle is removed later |
 | The nightly cleanup is a Vercel Cron Job | Once a day is enough, and Schedules are still in beta |
