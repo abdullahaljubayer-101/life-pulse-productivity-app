@@ -29,5 +29,12 @@ export function setUpApiDocs(app: INestApplication): void {
   SwaggerModule.setup("api/docs", app, () => SwaggerModule.createDocument(app, description), {
     customSiteTitle: "Life Pulse API",
     customSwaggerUiPath: dirname(pageFiles[0]),
+    // "Try it out" is a part of our own site, so it says so like the web app. This function runs in the browser.
+    swaggerOptions: {
+      requestInterceptor: (request: { headers: Record<string, string> }) => {
+        request.headers["X-Life-Pulse"] = "1";
+        return request;
+      },
+    },
   });
 }

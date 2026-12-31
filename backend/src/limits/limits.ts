@@ -51,6 +51,8 @@ export const limits = {
   changes: { name: "changes:person", max: 120, seconds: minutes(1) },
   exports: { name: "exports:person", max: 10, seconds: hours(1), reason: "You have downloaded your data many times." },
 
+  visitsOfNetwork: { name: "visits:network", max: 30, seconds: day, reason: "The demo was opened many times from your network today." },
+
   photosOfPerson: { name: "photos:person", max: 30, seconds: day, reason: "You have added many photos today." },
   photosOfVisit: { name: "photos:visit", max: 10, seconds: day, reason: "A demo visit has room for 10 photos." },
   photosOfDemoNetwork: { name: "photos:demo-network", max: 30, seconds: day, reason: "Your network has added many demo photos today." },
@@ -58,6 +60,9 @@ export const limits = {
 
 /** A code of 6 digits has a million possibilities, and this many tries. */
 export const triesPerCode = 5;
+
+/** Demo visits that are open at once. With what they hold, the shared database stays far below its 500 MB. */
+export const maxOpenVisits = 300;
 
 /** All photos of everybody together. The free storage has 1 GB, and my other apps use it too. */
 export const maxPhotoStorage = 300 * 1024 * 1024;

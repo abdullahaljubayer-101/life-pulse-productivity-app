@@ -1,0 +1,169 @@
+import { readFileSync } from "node:fs";
+import type { Server } from "node:http";
+import { join } from "node:path";
+import { Logger, type INestApplication } from "@nestjs/common";
+import { sql, type Kysely } from "kysely";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
+import { MemoryFileStorage } from "../../src/adapters/memory/file-storage.ts";
+import { createPostgresDatabase } from "../../src/adapters/postgres/database.ts";
+import { migrateToLatest } from "../../src/adapters/postgres/migrator.ts";
+import type { Tables } from "../../src/adapters/postgres/schema.ts";
+import type { BackgroundTasks } from "../../src/ports/background-tasks.ts";
+import type { Database } from "../../src/ports/database.ts";
+import { BACKGROUND_TASKS } from "../../src/ports/tokens.ts";
+import { createPgliteKysely } from "../helpers/databases.ts";
+import { openBrowser, openPhone, WhoController, type Device } from "../helpers/devices.ts";
+import { minutesLater, noon } from "../helpers/people.ts";
+import { aPhoto } from "../helpers/photos.ts";
+import { startApp } from "../helpers/start-app.ts";
+
+const cronSecret = "a-secret-that-only-vercel-knows";
+const password = "right password 1";
+const day = 24 * 60;
+
+let db: Kysely<Tables>;
+let database: Database;
+let auth: MemoryAuthProvider;
+let files: MemoryFileStorage;
+let app: INestApplication<Server>;
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: noon });
+  vi.spyOn(Logger.prototype, "log").mockReturnValue();
+  db = createPgliteKysely();
+  await migrateToLatest(db);
+  [database, auth, files] = [createPostgresDatabase(db), new MemoryAuthProvider(), new MemoryFileStorage()];
+  app = await startApp({ controllers: [WhoController], database, auth, files, settings: { cronSecret } });
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  await app.close();
+});
+
+const backgroundIsDone = () => app.get<BackgroundTasks>(BACKGROUND_TASKS).finish();
+const runNightly = (authorization = `Bearer ${cronSecret}`) =>
+  request(app.getHttpServer()).get("/api/tasks/nightly").set({ Authorization: authorization });
+
+/** Every row of every table, and every stored photo. The table that remembers the runs is not a part of it. */
+async function everything() {
+  const { rows: tables } = await sql<{ name: string }>`
+    select table_name as name from information_schema.tables
+    where table_schema = 'life_pulse' and table_name not like 'kysely_%' and table_name <> 'task_runs'`.execute(db);
+  const content: Record<string, string[]> = {};
+  for (const { name } of tables) {
+    const { rows } = await sql.raw(`select * from life_pulse.${name}`).execute(db);
+    content[name] = rows.map((row) => JSON.stringify(row)).sort();
+  }
+  content.photos = [...(files as unknown as { files: Map<string, unknown> }).files.keys()].sort();
+  return content;
+}
+
+/** Uses everything that there is. Each new part of the app belongs in here. */
+async function useEverything(device: Device) {
+  await device.send("patch", "/me", { theme: "dark", currency: "EUR" });
+  await device.upload("/me/photo", await aPhoto("jpeg", 80, 80));
+  await device.upload("/me/photo", await aPhoto("png", 80, 80));
+  await device.send("get", "/me/export");
+}
+
+async function realPerson(name: string, device: Device) {
+  auth.addLogin(`${name}@example.com`, password, true);
+  await device.send("post", "/auth/sign-in", { email: `${name}@example.com`, password });
+  await useEverything(device);
+  await device.send("post", "/auth/forgot", { email: `${name}@example.com` });
+}
+
+async function visitor(device: Device) {
+  await device.send("post", "/demo", {});
+  await useEverything(device);
+}
+
+describe("the nightly cleanup", () => {
+  it("removes everything of ended visits, and changes nothing of real people and open visits", async () => {
+    const old = openBrowser(app);
+    await visitor(old);
+    await visitor(openPhone(app));
+    // A visitor who has left the page open for longer than the visit.
+    vi.setSystemTime(minutesLater(day + 1));
+    await backgroundIsDone();
+    const ofOldVisits = await everything();
+    expect(ofOldVisits.users).toHaveLength(2);
+
+    const [tisha, rafi, nadia] = [openBrowser(app), openPhone(app), openPhone(app)];
+    await realPerson("tisha", tisha);
+    await realPerson("rafi", rafi);
+    // Without a new visit, which would remove the old ones already.
+    await backgroundIsDone();
+    vi.spyOn(database.repositories.visits, "removeEnded").mockResolvedValueOnce(0);
+    await visitor(nadia);
+    await backgroundIsDone();
+    vi.restoreAllMocks();
+    vi.spyOn(Logger.prototype, "log").mockReturnValue();
+
+    const before = await everything();
+    expect([before.visits!.length, before.users!.length, before.photos!.length]).toEqual([3, 5, 5]);
+    // Limits that are over may go too.
+    const now = new Date();
+    const isOver = (row: string) => {
+      const { expires_at } = JSON.parse(row) as { expires_at?: string };
+      return expires_at !== undefined && new Date(expires_at) <= now;
+    };
+    const expected = Object.fromEntries(
+      Object.entries(before).map(([table, rows]) => [
+        table,
+        rows.filter((row) => !ofOldVisits[table]?.includes(row) && (table === "photos" || !isOver(row))),
+      ]),
+    );
+
+    expect((await runNightly().expect(200)).body).toEqual({ ran: true });
+    expect(await everything()).toEqual(expected);
+    expect([await tisha.who(), await rafi.who(), await nadia.who(), await old.who()]).toEqual(["tisha", "rafi", "Nadia", null]);
+
+    // Vercel can start it twice.
+    expect((await runNightly().expect(200)).body).toEqual({ ran: false });
+    expect(await everything()).toEqual(expected);
+  });
+
+  it("makes up for nights that were missed", async () => {
+    for (let count = 0; count < 3; count++) {
+      vi.setSystemTime(minutesLater(count * 60));
+      await visitor(openBrowser(app));
+    }
+    await runNightly().expect(200);
+    expect((await everything()).visits).toHaveLength(3);
+    vi.setSystemTime(minutesLater(5 * day));
+    expect((await runNightly().expect(200)).body).toEqual({ ran: true });
+    const left = await everything();
+    expect([left.visits, left.users, left.sessions, left.files, left.file_removals, left.photos]).toEqual([[], [], [], [], [], []]);
+  });
+
+  it("runs again when a part of it has failed, and does the rest anyway", async () => {
+    vi.spyOn(Logger.prototype, "error").mockReturnValue();
+    await visitor(openBrowser(app));
+    vi.setSystemTime(minutesLater(day + 1));
+    vi.spyOn(files, "remove").mockRejectedValueOnce(new Error("the storage does not answer"));
+
+    await runNightly().expect(500);
+    expect((await everything()).visits).toEqual([]);
+    expect((await everything()).photos).toHaveLength(1);
+    expect((await runNightly().expect(200)).body).toEqual({ ran: true });
+    expect((await everything()).photos).toEqual([]);
+  });
+
+  it("can only be started by the schedule", async () => {
+    for (const wrong of ["", "Bearer ", "Bearer undefined", `Bearer ${cronSecret}x`, cronSecret]) await runNightly(wrong).expect(403);
+    await app.close();
+    db = createPgliteKysely();
+    app = await startApp({ settings: { cronSecret: undefined } });
+    for (const guess of ["", "Bearer ", "Bearer undefined"]) await runNightly(guess).expect(403);
+  });
+
+  it("is in the schedule of the live site, once a day", () => {
+    const { crons } = JSON.parse(readFileSync(join(import.meta.dirname, "../../../vercel.json"), "utf8")) as {
+      crons: { path: string; schedule: string }[];
+    };
+    expect(crons.filter(({ path }) => path === "/api/tasks/nightly")).toEqual([{ path: "/api/tasks/nightly", schedule: "0 18 * * *" }]);
+  });
+});

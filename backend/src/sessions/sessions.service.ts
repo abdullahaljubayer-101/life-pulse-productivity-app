@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { hashToken, newToken } from "../common/secrets.ts";
+import { FilesService } from "../files/files.service.ts";
 import type { Database } from "../ports/database.ts";
 import type { Session } from "../ports/session-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
@@ -25,7 +26,10 @@ export interface CurrentSession {
 
 @Injectable()
 export class SessionsService {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly files: FilesService,
+  ) {}
 
   /** `endsAt` gives a fixed end, for a demo visit. */
   async open(user: User, client: Session["client"], endsAt?: Date): Promise<OpenSession> {
@@ -60,8 +64,9 @@ export class SessionsService {
   /** Signs out on this device. A demo visit ends with it, so its place is free for the next visitor at once. */
   async leave({ session, user }: CurrentSession): Promise<void> {
     const { sessions, visits } = this.database.repositories;
-    if (user.visitId) await visits.remove(user.visitId);
-    else await sessions.remove(session.tokenHash);
+    if (!user.visitId) return sessions.remove(session.tokenHash);
+    await visits.remove(user.visitId);
+    this.files.cleanUpSoon();
   }
 
   /** Ends the sessions of a person on all devices, or on all except this one. */

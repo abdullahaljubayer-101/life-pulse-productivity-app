@@ -6,6 +6,7 @@ import { AppVersionGuard } from "./common/guards/app-version.guard.ts";
 import { RequestIdMiddleware } from "./common/request/request-id.middleware.ts";
 import { ValidationPipe } from "./common/validation.pipe.ts";
 import { ConfigModule } from "./config/config.module.ts";
+import { DemoModule } from "./demo/demo.module.ts";
 import { HealthModule } from "./health/health.module.ts";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.ts";
 import { LimitsModule } from "./limits/limits.module.ts";
@@ -14,9 +15,20 @@ import { ProfileModule } from "./profile/profile.module.ts";
 import { OwnSiteGuard } from "./sessions/own-site.guard.ts";
 import { SessionGuard } from "./sessions/session.guard.ts";
 import { SessionsModule } from "./sessions/sessions.module.ts";
+import { TasksModule } from "./tasks/tasks.module.ts";
 
 @Module({
-  imports: [ConfigModule, InfrastructureModule, LimitsModule, SessionsModule, HealthModule, AuthModule, ProfileModule],
+  imports: [
+    ConfigModule,
+    InfrastructureModule,
+    LimitsModule,
+    SessionsModule,
+    HealthModule,
+    AuthModule,
+    ProfileModule,
+    DemoModule,
+    TasksModule,
+  ],
   // With these names, NestJS uses them for every route of every module. Guards run in this order.
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },

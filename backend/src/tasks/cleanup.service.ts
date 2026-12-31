@@ -1,0 +1,73 @@
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { describeError } from "../common/errors/describe-error.ts";
+import { FilesService } from "../files/files.service.ts";
+import type { Database } from "../ports/database.ts";
+import { DATABASE } from "../ports/tokens.ts";
+
+const taskName = "nightly-cleanup";
+/** The database removes everything of these visits in one step, so it is not too much at once. */
+const visitsInOneStep = 25;
+
+/**
+ * Removes what has ended. Every step only takes what is over already, so it can run at any time and as often as it likes.
+ * Nothing waits for it: whatever is over cannot be opened, also when this did not run.
+ */
+@Injectable()
+export class CleanupService {
+  private readonly logger = new Logger(CleanupService.name);
+
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly files: FilesService,
+  ) {}
+
+  /** Once a day. Returns `false` when it was done today. A run that failed can be repeated. */
+  async runForToday(): Promise<boolean> {
+    const { taskRuns } = this.database.repositories;
+    const today = new Date().toISOString().slice(0, 10);
+    if (!(await taskRuns.start(taskName, today, new Date()))) return false;
+    await this.removeEverythingOver();
+    await taskRuns.finish(taskName, today, new Date());
+    return true;
+  }
+
+  /** For each new visit, so ended ones do not pile up during a busy day. */
+  async removeSomeVisits(): Promise<void> {
+    const count = await this.database.repositories.visits.removeEnded(new Date(), 5);
+    if (count > 0) await this.files.cleanUp();
+  }
+
+  private async removeEverythingOver(): Promise<void> {
+    const { emailCodes, rateLimits, sessions } = this.database.repositories;
+    const now = new Date();
+    const removed = {
+      visits: await this.try("visits", () => this.removeEndedVisits(now)),
+      sessions: await this.try("sessions", () => sessions.removeExpired(now)),
+      codes: await this.try("codes", () => emailCodes.removeExpired(now)),
+      limits: await this.try("limits", () => rateLimits.deleteExpired(now)),
+      // The last one, because the steps before put files on the list.
+      files: await this.try("files", () => this.files.cleanUp()),
+    };
+    this.logger.log({ message: "Nightly cleanup", removed });
+    if (Object.values(removed).includes(null)) throw new Error("A part of the nightly cleanup failed, see the log");
+  }
+
+  private async removeEndedVisits(now: Date): Promise<number> {
+    let count = 0;
+    for (;;) {
+      const removed = await this.database.repositories.visits.removeEnded(now, visitsInOneStep);
+      count += removed;
+      if (removed < visitsInOneStep) return count;
+    }
+  }
+
+  /** One step that fails does not stop the others. */
+  private async try(step: string, work: () => Promise<number>): Promise<number | null> {
+    try {
+      return await work();
+    } catch (error) {
+      this.logger.error({ message: "Cleanup step failed", step, error: describeError(error) });
+      return null;
+    }
+  }
+}

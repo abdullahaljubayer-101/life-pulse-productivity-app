@@ -90,10 +90,12 @@ export const profileSchema = z.object({
   demo: z.object({ endsAt: z.iso.datetime() }).nullable(),
 });
 
+const timeZoneSchema = z.string().max(60).refine(isTimeZone, "Please choose a time zone from the list.");
+
 export const changeProfileSchema = z
   .object({
     name: nameSchema,
-    timeZone: z.string().max(60).refine(isTimeZone, "Please choose a time zone from the list."),
+    timeZone: timeZoneSchema,
     currency: z.enum(currencyCodes, "Please choose a currency from the list."),
     theme: z.enum(themes, "Please choose a theme from the list."),
   })
@@ -117,6 +119,9 @@ export const exportSchema = z.object({
   profile: profileSchema.pick({ name: true, email: true, timeZone: true, currency: true, theme: true, createdAt: true }),
   photo: z.object({ type: z.string(), base64: z.string() }).nullable(),
 });
+
+/** With the time zone of the device, "today" in the demo is also today for the visitor. */
+export const startDemoSchema = z.object({ timeZone: timeZoneSchema.optional() });
 
 /** An email that the API would send, for a visitor of the demo who gets none. */
 export const emailPreviewSchema = z.object({
