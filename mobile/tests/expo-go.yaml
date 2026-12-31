@@ -36,6 +36,7 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Good .*, Nadia"
     timeout: 30000
+- assertVisible: "Your private demo, until [A-Z][a-z]+day at .*"
 - takeScreenshot: expo-go-2-home
 - tapOn: { id: "place-Groups" }
 - tapOn: "Calls on this phone"

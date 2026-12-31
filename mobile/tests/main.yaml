@@ -14,7 +14,7 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Good .*, Nadia"
     timeout: 30000
-- assertVisible: "Your private demo, until .*"
+- assertVisible: "Your private demo, until [A-Z][a-z]+day at .*"
 - takeScreenshot: ${THEME}-02-home
 
 - tapOn: { id: "place-To-dos" }

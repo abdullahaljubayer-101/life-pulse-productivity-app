@@ -11,9 +11,13 @@ function partsOf(date: Date, format: Intl.DateTimeFormatOptions, timeZone?: stri
   return (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
 }
 
+/** An iPhone does not name the part when somebody asks for the weekday alone, so this always asks for the whole date. */
+const dateParts = (date: Date, timeZone?: string) =>
+  partsOf(date, { weekday: "long", day: "numeric", month: "long" }, timeZone);
+
 /** Like "Wednesday, 30 December". Without a time zone, it is the one of the device. */
 export function longDate(date: Date, timeZone?: string): string {
-  const part = partsOf(date, { weekday: "long", day: "numeric", month: "long" }, timeZone);
+  const part = dateParts(date, timeZone);
   return `${part("weekday")}, ${part("day")} ${part("month")}`;
 }
 
@@ -32,5 +36,5 @@ export function clockTime(date: Date, timeZone?: string): string {
 
 /** Like "Thursday at 5:30 pm". */
 export function dayAndTime(date: Date, timeZone?: string): string {
-  return `${partsOf(date, { weekday: "long" }, timeZone)("weekday")} at ${clockTime(date, timeZone)}`;
+  return `${dateParts(date, timeZone)("weekday")} at ${clockTime(date, timeZone)}`;
 }
