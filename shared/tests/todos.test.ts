@@ -1,0 +1,158 @@
+import { describe, expect, test } from "vitest";
+import {
+  calendarItems, dayIn, newTodoSchema, nextReminders, projectOrder, reminderMoment, todoDetail, todoListsOf, withTicks, type Project, type Todo,
+} from "../src/index.ts";
+
+const dhaka = "Asia/Dhaka";
+/** Thursday, 31 December 2026, 6 pm in Dhaka. */
+const now = new Date("2026-12-31T12:00:00Z");
+const today = dayIn(dhaka, now);
+
+let count = 0;
+const todo = (fields: Partial<Todo>): Todo => ({
+  id: `00000000-0000-4000-8000-${String(++count).padStart(12, "0")}`,
+  title: "Buy milk", notes: "", dueDay: today, dueTime: null, priority: "normal", category: null, project: null, repeat: null,
+  reminderMinutes: null, steps: [], completedAt: null, createdAt: "2026-12-01T00:00:00.000Z", isSample: false, ...fields,
+});
+const project = (fields: Partial<Project>): Project => ({
+  id: "00000000-0000-4000-9000-000000000001", name: "Trip", deadline: null, finishedAt: null, todoCount: 0, doneCount: 0,
+  createdAt: "2026-12-01T00:00:00.000Z", isSample: false, ...fields,
+});
+const titles = (todos: Todo[] | undefined) => todos?.map(({ title }) => title);
+
+describe("the lists of the page To-dos", () => {
+  test("late ones are still to do today, and each one is in the right list", () => {
+    const lists = todoListsOf(
+      [
+        todo({ title: "someday", dueDay: null }), todo({ title: "later", dueDay: "2027-01-05" }), todo({ title: "tomorrow", dueDay: "2027-01-01" }),
+        todo({ title: "evening", dueTime: "20:00" }), todo({ title: "late", dueDay: "2026-12-29" }), todo({ title: "today without a time" }),
+        todo({ title: "today and important", priority: "high" }),
+        todo({ title: "done", completedAt: "2026-12-31T05:00:00.000Z" }), todo({ title: "done yesterday", completedAt: "2026-12-30T17:59:00.000Z" }),
+      ],
+      { timeZone: dhaka, now },
+    );
+    expect(lists.map(({ name, todos }) => [name, titles(todos)])).toEqual([
+      ["Still to do", ["late", "evening", "today and important", "today without a time"]],
+      ["Done today", ["done"]],
+      ["Tomorrow", ["tomorrow"]],
+      ["Later", ["later"]],
+      ["Without a date", ["someday"]],
+    ]);
+  });
+
+  test("today is the day of the person, not of the server", () => {
+    const lists = (timeZone: string) => todoListsOf([todo({ dueDay: "2027-01-01" })], { timeZone, now: new Date("2026-12-31T19:00:00Z") });
+    expect(lists(dhaka)[0]?.name).toBe("Still to do");
+    expect(lists("Europe/London")[0]?.name).toBe("Tomorrow");
+  });
+});
+
+test("the line below a title says only what the page does not say already", () => {
+  const football = todo({
+    dueDay: "2027-01-01", dueTime: "17:30", repeat: { every: "week", weekdays: [5], until: null },
+    project: { id: "p", name: "Trip" }, category: { id: "c", name: "Health" },
+  });
+  expect(todoDetail(football, { today })).toBe("Tomorrow, 5:30 pm, every Friday, Trip, Health");
+  expect(todoDetail(football, { today, day: "2027-01-01", isInProject: true })).toBe("5:30 pm, every Friday, Health");
+  expect(todoDetail(todo({ dueDay: null }), { today })).toBe("");
+});
+
+test("quick changes are shown on top, each on its own to-do and step", () => {
+  const steps = [{ id: "s1", title: "Pack", isDone: false }, { id: "s2", title: "Go", isDone: false }];
+  const [first, second] = [todo({ steps }), todo({})];
+  const shown = withTicks([first, second], [
+    { id: first.id, change: { stepId: "s2", isDone: true } },
+    { id: second.id, change: { isDone: true, at: "2026-12-31T12:00:00.000Z" } },
+    { id: first.id, change: { stepId: "s1", isDone: true } },
+    { id: first.id, change: { stepId: "s2", isDone: false } },
+  ]);
+  expect(shown[0]).toEqual({ ...first, steps: [{ ...steps[0], isDone: true }, steps[1]] });
+  expect(shown[1]?.completedAt).toBe("2026-12-31T12:00:00.000Z");
+});
+
+describe("the calendar", () => {
+  const days = { from: "2026-12-01", to: "2027-01-10", today };
+
+  test("has to-dos and deadlines, sorted by time", () => {
+    const items = calendarItems(
+      { todos: [todo({ title: "evening", dueTime: "20:00" }), todo({ title: "any time" }), todo({ title: "no date", dueDay: null })], projects: [project({ deadline: today })] },
+      days,
+    );
+    expect([...items.keys()]).toEqual([today]);
+    expect(items.get(today)?.map(({ kind, title }) => [kind, title])).toEqual([["todo", "evening"], ["project", "Trip"], ["todo", "any time"]]);
+  });
+
+  test("a repeating to-do is on its later days too, but not on those that were missed", () => {
+    const late = todo({ dueDay: "2026-12-29", repeat: { every: "day", until: "2027-01-02" } });
+    const items = calendarItems({ todos: [late], projects: [] }, days);
+    expect([...items].map(([day, [item]]) => [day, item?.isComing])).toEqual([["2026-12-29", false], ["2027-01-01", true], ["2027-01-02", true]]);
+  });
+
+  test("a finished one is only on its own day", () => {
+    const done = todo({ repeat: { every: "day", until: null }, completedAt: "2026-12-31T05:00:00.000Z" });
+    expect([...calendarItems({ todos: [done], projects: [] }, days).keys()]).toEqual([today]);
+  });
+});
+
+test("the project with the next deadline is first, and finished ones are last", () => {
+  const all = [
+    project({ name: "finished", deadline: "2026-01-01", finishedAt: "2026-12-01T00:00:00.000Z" }), project({ name: "no deadline" }),
+    project({ name: "far", deadline: "2027-05-01" }), project({ name: "near", deadline: "2027-01-02" }),
+  ];
+  expect(all.sort(projectOrder).map(({ name }) => name)).toEqual(["near", "far", "no deadline", "finished"]);
+});
+
+describe("reminders", () => {
+  test.each([
+    ["at the time", "17:30", 0, "2027-01-01T11:30:00Z"],
+    ["10 minutes before", "17:30", 10, "2027-01-01T11:20:00Z"],
+    ["1 hour before, on the day before", "00:30", 60, "2026-12-31T17:30:00Z"],
+    ["1 day before", "17:30", 1440, "2026-12-31T11:30:00Z"],
+    ["at 9 am without a time", null, 0, "2027-01-01T03:00:00Z"],
+    ["1 day before without a time", null, 1440, "2026-12-31T03:00:00Z"],
+  ])("come %s", (_, time, minutes, moment) => {
+    expect(reminderMoment("2027-01-01", time, minutes, dhaka)).toEqual(new Date(moment));
+  });
+
+  test("1 day before is the same time on the clock, also when the clock changes in between", () => {
+    // New York sets its clocks forward on 14 March 2027 at 2 am.
+    expect(reminderMoment("2027-03-14", "09:00", 1440, "America/New_York")).toEqual(new Date("2027-03-13T14:00:00Z"));
+    expect(reminderMoment("2027-03-15", "09:00", 1440, "America/New_York")).toEqual(new Date("2027-03-14T13:00:00Z"));
+  });
+
+  test("only open ones in the future remind, the earliest first", () => {
+    const reminders = nextReminders(
+      [
+        todo({ title: "tomorrow", dueDay: "2027-01-01", dueTime: "08:00", reminderMinutes: 0 }),
+        todo({ title: "tonight", dueTime: "20:00", reminderMinutes: 60 }), todo({ title: "over", dueTime: "09:00", reminderMinutes: 0 }),
+        todo({ title: "done", dueTime: "21:00", reminderMinutes: 0, completedAt: now.toISOString() }), todo({ title: "without", dueTime: "21:00" }),
+        todo({ title: "next year", dueDay: "2027-12-31", reminderMinutes: 0 }),
+      ],
+      { timeZone: dhaka, now },
+    );
+    expect(reminders.map(({ title, body, at }) => [title, body, at.toISOString()])).toEqual([
+      ["tonight", "Today at 8:00 pm", "2026-12-31T13:00:00.000Z"],
+      ["tomorrow", "Today at 8:00 am", "2027-01-01T02:00:00.000Z"],
+      ["next year", "Today", "2027-12-31T03:00:00.000Z"],
+    ]);
+  });
+
+  test("a repeating one reminds on its next days too, and never more than a phone can keep", () => {
+    const daily = (title: string) => todo({ title, dueTime: "20:00", repeat: { every: "day", until: null }, reminderMinutes: 0 });
+    expect(nextReminders([daily("one")], { timeZone: dhaka, now })).toHaveLength(31);
+    const many = nextReminders([daily("one"), daily("two")], { timeZone: dhaka, now });
+    expect(many).toHaveLength(50);
+    expect(new Set(many.map(({ key }) => key)).size).toBe(50);
+  });
+});
+
+test("a new to-do needs only a title, and bad values are explained", () => {
+  expect(newTodoSchema.parse({ title: "  Buy milk " })).toEqual({
+    title: "Buy milk", notes: "", dueDay: null, dueTime: null, priority: "normal", categoryId: null, projectId: null, repeat: null, reminderMinutes: null, steps: [],
+  });
+  const messages = (input: object) => newTodoSchema.safeParse({ title: "x", ...input }).error?.issues.map(({ message }) => message);
+  expect(messages({ title: " " })).toEqual(["Please write what you want to do."]);
+  expect(messages({ dueDay: "2027-02-30" })).toEqual(["Please choose a date from the calendar."]);
+  expect(messages({ repeat: { every: "week", weekdays: [], until: null } })).toEqual(["Please choose at least one day."]);
+  expect(messages({ reminderMinutes: 7 })).toEqual(["Please choose from the list."]);
+});
