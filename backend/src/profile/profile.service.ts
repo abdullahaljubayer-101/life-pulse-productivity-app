@@ -7,6 +7,7 @@ import { Mailer } from "../emails/mailer.ts";
 import { FilesService } from "../files/files.service.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits } from "../limits/limits.ts";
+import { toEntry } from "../money/entry-answers.ts";
 import type { BackgroundTasks } from "../ports/background-tasks.ts";
 import type { Database } from "../ports/database.ts";
 import { BACKGROUND_TASKS, DATABASE } from "../ports/tokens.ts";
@@ -14,6 +15,9 @@ import type { User } from "../ports/user-repository.ts";
 import { toProject } from "../projects/project-answers.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { toTodo } from "../todos/todo-answers.ts";
+
+/** Every day that a calendar can show. */
+const everyDay = ["1900-01-01", "2200-12-31"] as const;
 
 /** Every method takes the person of the session and no other id, so nobody can ask for somebody else. */
 @Injectable()
@@ -90,7 +94,8 @@ export class ProfileService {
   async export(user: User): Promise<Export> {
     await this.limiter.take(limits.exports, user.id);
     const photo = await this.files.read(user.id, user.photoFileId);
-    const { todos, projects, categories } = this.database.repositories;
+    const { todos, projects, categories, habits, money } = this.database.repositories;
+    const allCategories = await categories.list(user.id);
     return {
       app: "Life Pulse",
       exportedAt: new Date().toISOString(),
@@ -105,7 +110,17 @@ export class ProfileService {
       photo: photo && { type: photo.type, base64: Buffer.from(photo.bytes).toString("base64") },
       todos: (await todos.listAll(user.id)).map(toTodo),
       projects: (await projects.list(user.id)).map(toProject),
-      categories: (await categories.list(user.id)).flatMap(({ kind, name }) => (kind === "todo" ? [name] : [])),
+      categories: allCategories.flatMap(({ kind, name }) => (kind === "todo" ? [name] : [])),
+      habits: (await habits.listOfDays(user.id, ...everyDay)).map(({ id, name, goal, unit, reminderTime, stoppedAt, createdAt, isSample, days }) => ({
+        ...{ id, name, goal, unit, reminderTime, isSample, days },
+        stoppedAt: stoppedAt?.toISOString() ?? null,
+        createdAt: createdAt.toISOString(),
+      })),
+      money: {
+        entries: (await money.listAll(user.id)).map(toEntry),
+        budgets: (await money.listBudgets(user.id)).map(({ month, amount, currency }) => ({ month, amount, currency })),
+        categories: allCategories.flatMap(({ kind, name }) => (kind === "todo" ? [] : [{ kind, name }])),
+      },
     };
   }
 

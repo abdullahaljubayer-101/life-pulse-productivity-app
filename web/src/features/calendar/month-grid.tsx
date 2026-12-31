@@ -9,8 +9,8 @@ interface MonthGridProps {
   onChoose: (day: Day) => void;
 }
 
-const dotColors = { todo: "bg-todos", project: "bg-projects" };
-const mostDots = 3;
+const dotColors = { todo: "bg-todos", project: "bg-projects", habit: "bg-habits", entry: "bg-money" };
+const mostDots = 4;
 
 export function MonthGrid({ day, today, items, onChoose }: MonthGridProps) {
   return (

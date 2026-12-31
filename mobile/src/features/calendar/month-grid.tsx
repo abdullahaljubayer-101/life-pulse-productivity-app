@@ -1,10 +1,8 @@
-import { addMonths, longDayText, monthText, partsOfDay, weekdayNames, weeksOfMonth, type Day } from "@life-pulse/shared";
+import { addMonths, longDayText, monthText, partsOfDay, weekdayNames, weeksOfMonth, type CalendarKind, type Day } from "@life-pulse/shared";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/app-text.tsx";
 import { Icon } from "../../components/icon.tsx";
-
-type Kind = "todo" | "project";
 
 interface MonthGridProps {
   /** A day of the month that is shown. */
@@ -12,12 +10,12 @@ interface MonthGridProps {
   chosen: Day | null;
   today: Day;
   /** What is on each day, for the dots below the number. */
-  kindsOn?: (day: Day) => Kind[];
+  kindsOn?: (day: Day) => CalendarKind[];
   onChoose: (day: Day) => void;
 }
 
-const dotColors = { todo: "bg-todos", project: "bg-projects" };
-const mostDots = 3;
+const dotColors = { todo: "bg-todos", project: "bg-projects", habit: "bg-habits", entry: "bg-money" };
+const mostDots = 4;
 
 /** One month, for the calendar and to choose a date. The week starts on Monday. */
 export function MonthGrid({ month, chosen, today, kindsOn = () => [], onChoose }: MonthGridProps) {
@@ -49,7 +47,7 @@ interface DayButtonProps {
   day: Day;
   isChosen: boolean;
   today: Day;
-  kinds: Kind[];
+  kinds: CalendarKind[];
   onChoose: (day: Day) => void;
 }
 

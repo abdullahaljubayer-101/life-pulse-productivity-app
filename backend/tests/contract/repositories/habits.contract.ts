@@ -115,9 +115,9 @@ export function describeHabits(database: () => Database) {
       const stopped = aStoredHabit(tisha, { name: "READ news", stoppedAt: noon, createdAt: minutesLater(2) });
       await habits.add([read, later, stopped]);
       expect(await habits.listOfDays(tisha.id, "2027-01-01", "2027-01-31")).toEqual([
-        { id: read.id, name: "Read", days: [{ day: "2027-01-31", count: 2, goal: 3 }] },
-        { id: later.id, name: later.name, days: [] },
-        { id: stopped.id, name: stopped.name, days: [] },
+        { ...read, days: [{ day: "2027-01-31", count: 2, goal: 3 }] },
+        later,
+        stopped,
       ]);
       const names = async (text: string, limit = 20) => (await habits.search(tisha.id, text, since, limit)).map(({ name }) => name);
       expect(await names("read")).toEqual([later.name, "Read", stopped.name]);

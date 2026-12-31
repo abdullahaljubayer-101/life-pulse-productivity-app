@@ -27,10 +27,9 @@ export function createMemoryHabitRepository(run: RunStep): HabitRepository {
     list: (ownerId, since) => run((store) => list(store, ownerId).map((habit) => withDays(habit, daysOf(store, habit.id), since))),
     listOfDays: (ownerId, from, to) =>
       run((store) =>
-        list(store, ownerId).map(({ id, name }) => ({
-          id,
-          name,
-          days: daysOf(store, id)
+        list(store, ownerId).map((habit) => ({
+          ...habit,
+          days: daysOf(store, habit.id)
             .filter(({ day, count }) => day >= from && day <= to && count > 0)
             .map(({ day, count, goal }) => ({ day, count, goal })),
         })),

@@ -1,4 +1,5 @@
-import type { Project, Samples } from "./todo.ts";
+import type { Samples } from "./overview.ts";
+import type { Project } from "./todo.ts";
 
 const count = (number: number, one: string, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
 
@@ -8,8 +9,8 @@ export const planTexts = {
   noProjects: "A project holds the to-dos of a bigger plan, and shows how far you are.",
   noTodosInProject: "Add the first step of this plan.",
   nothingOnDay: "Nothing on this day.",
-  search: "Finds to-dos with their notes and steps, and projects.",
-  nothingFound: "Nothing with these words is in your to-dos and projects.",
+  search: "Finds to-dos with their notes and steps, projects, habits and money.",
+  nothingFound: "Nothing with these words is in your to-dos, projects, habits and money.",
 
   /** Groups come later. Until then, nothing may look as if somebody else could see a project. */
   privateProject: "Only you can see this project.",
@@ -18,20 +19,40 @@ export const planTexts = {
   deleteRepeating: "It will not come again.",
   otherFirstDay: "It is due on its date first, and then on these days.",
 
-  categories: "Categories sort your to-dos. When you delete one, its to-dos stay.",
+  categories: "Categories sort your to-dos and your money. When you delete one, everything in it stays.",
 
-  samples: ({ todos, projects }: Samples) => `You have ${countOfSamples(todos, projects)} as examples. Your own things stay when you remove them.`,
+  samples: (samples: Samples) => `You have ${countOfSamples(samples)} as examples. Your own things stay when you remove them.`,
   samplesChanged: (changed: number) =>
     changed === 0
       ? "You have not changed any of them."
       : `You have changed or ticked off ${changed} of them. ${changed === 1 ? "It is" : "These are"} deleted too.`,
-  noSamples: "Look around with a few invented to-dos and projects. You can remove them again with one tap.",
-  removeSamples: ({ todos, projects }: Samples) => `Remove ${count(todos + projects, "sample")}`,
+  noSamples: "Look around with a few invented to-dos, projects, habits and money entries. You can remove them again with one tap.",
+  /** For somebody who was here before a part of the app was built, or who has deleted all samples of one part. */
+  missingSamples: (samples: Samples) => `There are also examples for ${inWords(missingSamples(samples))}.`,
+  removeSamples: (samples: Samples) => `Remove ${count(countAllSamples(samples), "sample")}`,
   samplesRemoved: "All samples are removed.",
-  samplesAdded: "The samples are here. Have a look at your to-dos.",
+  samplesAdded: "The samples are here. Have a look around.",
 } as const;
 
-const countOfSamples = (todos: number, projects: number) => `${count(todos, "to-do")} and ${count(projects, "project")}`;
+const inWords = (parts: string[]) => [parts.slice(0, -1).join(", "), ...parts.slice(-1)].filter(Boolean).join(" and ");
+
+function countOfSamples({ todos, projects, habits, entries }: Samples): string {
+  const parts = [
+    todos > 0 && count(todos, "to-do"),
+    projects > 0 && count(projects, "project"),
+    habits > 0 && count(habits, "habit"),
+    entries > 0 && count(entries, "money entry", "money entries"),
+  ];
+  return inWords(parts.filter((part) => part !== false));
+}
+
+export const countAllSamples = ({ todos, projects, habits, entries }: Samples): number => todos + projects + habits + entries;
+
+/** The parts of the app without any sample. The API adds exactly these. */
+export function missingSamples({ todos, projects, habits, entries }: Samples): string[] {
+  const parts = [todos + projects === 0 && "to-dos", habits === 0 && "habits", entries === 0 && "money"];
+  return parts.filter((part) => part !== false);
+}
 
 /** What happens to the to-dos of a project that is deleted. "Stay" is on until somebody chooses the other one. */
 export const deleteProjectOptions = ({ todoCount }: Project): { value: "keep" | "delete"; name: string }[] => [

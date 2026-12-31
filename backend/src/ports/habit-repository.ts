@@ -41,10 +41,8 @@ export interface HabitWithDays extends StoredHabit {
 
 export type HabitChange = Partial<Omit<StoredHabit, "id" | "ownerId" | "createdAt" | "isSample">>;
 
-/** What the calendar and the export show of a habit. */
-export interface HabitDayCounts {
-  id: string;
-  name: string;
+/** For the calendar and the export. */
+export interface HabitDayCounts extends StoredHabit {
   days: Pick<StoredHabitDay, "day" | "count" | "goal">[];
 }
 

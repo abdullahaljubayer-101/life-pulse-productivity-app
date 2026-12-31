@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { join } from "node:path";
@@ -73,6 +74,13 @@ async function useEverything(device: Device) {
   const todo = { title: "Own to-do", dueDay: "2027-01-10", projectId: project.id, categoryId: category.id, repeat, steps: [{ title: "Own step" }] };
   const { body: added } = (await device.send("post", "/todos", todo)) as { body: { id: string } };
   await device.send("put", `/todos/${added.id}/done`);
+
+  const { body: habit } = (await device.send("post", "/habits", { name: "Own habit", goal: 8 })) as { body: { id: string } };
+  await device.send("post", `/habits/${habit.id}/days/2027-01-10/taps`, { tapId: randomUUID(), add: 1 });
+  const { body: food } = (await device.send("post", "/categories", { name: "Own food", kind: "spending" })) as { body: { id: string } };
+  const lunch = { kind: "spending", amount: 500, currency: "EUR", day: "2027-01-10", categoryId: food.id };
+  await device.send("post", "/money/entries", lunch);
+  await device.send("put", "/money/budgets/2027-01", { amount: 5000, currency: "EUR" });
 }
 
 async function realPerson(name: string, device: Device) {
@@ -112,7 +120,10 @@ describe("the nightly cleanup", () => {
     const before = await everything();
     expect([before.visits!.length, before.users!.length, before.photos!.length]).toEqual([3, 5, 5]);
     // Each of the five has the samples, an own to-do and the one that comes after it.
-    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 11]);
+    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 12]);
+    // The samples are in taka, and everybody has changed the currency.
+    expect([before.habits!.length, before.money_entries!.length, before.budgets!.length]).toEqual([5 * 4, 5 * 47, 5 * 2]);
+    expect(before.habit_days!.length).toBe(5 * (33 + 12 + 13 + 1));
     // Limits that are over may go too.
     const now = new Date();
     const isOver = (row: string) => {
@@ -147,6 +158,7 @@ describe("the nightly cleanup", () => {
     const left = await everything();
     expect([left.visits, left.users, left.sessions, left.files, left.file_removals, left.photos]).toEqual([[], [], [], [], [], []]);
     expect([left.categories, left.projects, left.todos, left.todo_steps]).toEqual([[], [], [], []]);
+    expect([left.habits, left.habit_days, left.money_entries, left.budgets]).toEqual([[], [], [], []]);
   });
 
   it("runs again when a part of it has failed, and does the rest anyway", async () => {

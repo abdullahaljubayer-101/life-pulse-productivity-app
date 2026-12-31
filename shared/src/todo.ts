@@ -144,20 +144,6 @@ export const firstCategories: Record<CategoryKind, readonly string[]> = {
   income: ["Salary"],
 };
 
-/** At most this many days at once. A page of the calendar has one month. */
-export const longestCalendar = 62;
-export const calendarQuestionSchema = z.object({ from: daySchema, to: daySchema });
-/** `todos` has the ones of these days, and the open ones that come again until then. */
-export const calendarSchema = z.object({ todos: z.array(todoSchema), projects: z.array(projectSchema) });
-
-export const searchQuestionSchema = z.object({
-  text: z.string("Please write what you are looking for.").trim().min(1).max(maxLengths.search, "This is too long."),
-});
-export const searchSchema = z.object({ todos: z.array(todoSchema), projects: z.array(projectSchema) });
-
-/** What "Remove the sample data" would delete. `changed` are the ones that the person has changed or ticked off. */
-export const samplesSchema = z.object({ todos: z.number(), projects: z.number(), changed: z.number() });
-
 export type Todo = z.infer<typeof todoSchema>;
 export type Step = z.infer<typeof stepSchema>;
 export type NewTodo = z.infer<typeof newTodoSchema>;
@@ -169,4 +155,3 @@ export type Category = z.infer<typeof categorySchema>;
 export type NewCategory = z.infer<typeof newCategorySchema>;
 export type MoneyCategory = z.infer<typeof moneyCategorySchema>;
 export type Categories = z.infer<typeof categoriesSchema>;
-export type Samples = z.infer<typeof samplesSchema>;

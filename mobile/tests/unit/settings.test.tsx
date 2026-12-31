@@ -138,6 +138,8 @@ describe(`the settings on ${Platform.OS}`, () => {
       todos: [],
       projects: [],
       categories: [],
+      habits: [],
+      money: { entries: [], budgets: [], categories: [] },
     });
     await press("Save my data");
     await waitFor(() => expect(shareAsync).toHaveBeenCalled());

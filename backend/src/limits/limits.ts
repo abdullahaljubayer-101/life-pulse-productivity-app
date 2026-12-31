@@ -57,6 +57,9 @@ export const limits = {
   newThingsOfPerson: { name: "new-things:person", max: 300, seconds: day, reason: "You have added very much today." },
   newThingsOfVisit: { name: "new-things:visit", max: 60, seconds: day, reason: "A demo visit has room for 60 new things." },
 
+  /** The samples do not count as new things. */
+  samples: { name: "samples:person", max: 10, seconds: hours(1), reason: "You have added the samples many times." },
+
   visitsOfNetwork: { name: "visits:network", max: 100, seconds: day, reason: "The demo was opened many times from your network today." },
 
   photosOfPerson: { name: "photos:person", max: 30, seconds: day, reason: "You have added many photos today." },

@@ -1,5 +1,5 @@
 import { addDays, dayIn, dayText, timeText, type Day } from "./days.ts";
-import { dueDaysBetween, repeatText } from "./repeating.ts";
+import { repeatText } from "./repeating.ts";
 import type { Priority, Project, Step, Todo } from "./todo.ts";
 
 /** A quick change that is still on its way to the API: a to-do or one of its steps is ticked off, or not any more. */
@@ -33,6 +33,10 @@ export function byDue(a: Todo, b: Todo): number {
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const newestDoneFirst = (a: Todo, b: Todo) => compare(b.completedAt ?? "", a.completedAt ?? "");
 
+/** Done today, in the time zone of the person. */
+export const isDoneOn = ({ completedAt }: Todo, day: Day, timeZone: string): boolean =>
+  completedAt !== null && dayIn(timeZone, new Date(completedAt)) === day;
+
 export interface TodoList {
   key: "now" | "done" | "tomorrow" | "later" | "someday";
   name: string;
@@ -45,10 +49,9 @@ export function todoListsOf(todos: Todo[], { timeZone, now }: { timeZone: string
   const tomorrow = addDays(today, 1);
   const open = todos.filter(({ completedAt }) => completedAt === null).sort(byDue);
   const due = (isWanted: (day: Day) => boolean) => open.filter(({ dueDay }) => dueDay !== null && isWanted(dueDay));
-  const isDoneToday = ({ completedAt }: Todo) => completedAt !== null && dayIn(timeZone, new Date(completedAt)) === today;
   const lists: TodoList[] = [
     { key: "now", name: "Still to do", todos: due((day) => day <= today) },
-    { key: "done", name: "Done today", todos: todos.filter(isDoneToday).sort(newestDoneFirst) },
+    { key: "done", name: "Done today", todos: todos.filter((todo) => isDoneOn(todo, today, timeZone)).sort(newestDoneFirst) },
     { key: "tomorrow", name: "Tomorrow", todos: due((day) => day === tomorrow) },
     { key: "later", name: "Later", todos: due((day) => day > tomorrow) },
     { key: "someday", name: "Without a date", todos: open.filter(({ dueDay }) => dueDay === null) },
@@ -102,44 +105,4 @@ export function projectOrder(a: Project, b: Project): number {
     compare(a.createdAt, b.createdAt) ||
     compare(a.id, b.id)
   );
-}
-
-export interface CalendarItem {
-  /** Different for each day of a to-do that comes again. */
-  key: string;
-  kind: "todo" | "project";
-  id: string;
-  title: string;
-  time: string | null;
-  isDone: boolean;
-  /** A later day of a to-do that comes again. It can only be ticked off when it is its turn. */
-  isComing: boolean;
-}
-
-/** Everything on each day from `from` to `to`, sorted by time. A day without anything is left out. */
-export function calendarItems(
-  { todos, projects }: { todos: Todo[]; projects: Project[] },
-  { from, to, today }: { from: Day; to: Day; today: Day },
-): Map<Day, CalendarItem[]> {
-  const days = new Map<Day, CalendarItem[]>();
-  const add = (day: Day, item: CalendarItem) => days.set(day, [...(days.get(day) ?? []), item]);
-
-  for (const { id, name, deadline, finishedAt } of [...projects].sort(projectOrder)) {
-    if (deadline === null || deadline < from || deadline > to) continue;
-    add(deadline, { key: id, kind: "project", id, title: name, time: null, isDone: finishedAt !== null, isComing: false });
-  }
-  for (const todo of [...todos].sort(byDue)) {
-    const { id, title, dueDay, dueTime, completedAt } = todo;
-    if (dueDay === null) continue;
-    const isDone = completedAt !== null;
-    // Only an open one comes again. Days that were missed do not come back.
-    for (const day of dueDaysBetween(dueDay, isDone ? null : todo.repeat, from, to)) {
-      const isComing = day !== dueDay;
-      if (isComing && day <= today) continue;
-      add(day, { key: `${id} ${day}`, kind: "todo", id, title, time: dueTime, isDone, isComing });
-    }
-  }
-  const late = "9999";
-  for (const items of days.values()) items.sort((a, b) => compare(a.time ?? late, b.time ?? late));
-  return days;
 }

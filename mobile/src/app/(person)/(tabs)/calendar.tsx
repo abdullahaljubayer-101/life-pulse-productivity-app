@@ -1,5 +1,6 @@
 import {
-  calendarItems, dayFrom, dayIn, daysInMonth, longDayText, monthText, partsOfDay, planTexts, timeText, type CalendarItem, type Day,
+  calendarItems, calendarTime, dayFrom, dayIn, daysInMonth, longDayText, monthText, partsOfDay, placeOfKind, planTexts, type CalendarItem,
+  type Day,
 } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Plus } from "lucide-react-native";
@@ -71,15 +72,16 @@ function DayPart({ day, today, items }: { day: Day; today: Day; items: CalendarI
 }
 
 /** One line below the month, in the colour of its part of the app. */
-function DayItem({ item: { kind, id, title, time, isDone } }: { item: CalendarItem }) {
+function DayItem({ item }: { item: CalendarItem }) {
   const router = useRouter();
-  const when = kind === "project" ? "Deadline" : time ? timeText(time) : "Any time";
+  const { id, title, isDone, amount } = item;
+  const [when, place] = [calendarTime(item), placeOfKind[item.kind]];
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={[when, title, ...(isDone ? ["done"] : [])].join(", ")}
-      onPress={() => router.push(kind === "todo" ? `/todos/${id}` : `/projects/${id}`)}
-      className={`min-h-12 flex-row items-center gap-3 rounded-2xl px-4 py-2.5 active:opacity-90 ${blockColors[kind === "todo" ? "todos" : "projects"]}`}
+      accessibilityLabel={[when, title, amount, isDone && "done"].filter(Boolean).join(", ")}
+      onPress={() => router.push(`/${place}/${id}`)}
+      className={`min-h-12 flex-row items-center gap-3 rounded-2xl px-4 py-2.5 active:opacity-90 ${blockColors[place]}`}
     >
       <AppText maxFontSizeMultiplier={1.4} color="block" className="min-w-18 text-sm">
         {when}
@@ -90,6 +92,11 @@ function DayItem({ item: { kind, id, title, time, isDone } }: { item: CalendarIt
       {isDone && (
         <AppText color="block" className="text-sm">
           Done
+        </AppText>
+      )}
+      {amount && (
+        <AppText weight="medium" color="block" className="shrink text-sm">
+          {amount}
         </AppText>
       )}
     </Pressable>

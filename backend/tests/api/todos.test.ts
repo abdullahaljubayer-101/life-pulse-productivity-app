@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import type { INestApplication } from "@nestjs/common";
 import {
-  calendarSchema, categoriesSchema, categorySchema, projectPageSchema, projectSchema, projectsSchema, searchSchema, todoSchema, todosSchema,
+  calendarSchema, categoriesSchema, categorySchema, homeSchema, projectPageSchema, projectSchema, projectsSchema, searchSchema, todoSchema, todosSchema,
   type Project, type Todo,
 } from "@life-pulse/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -263,7 +263,57 @@ describe("categories", () => {
   });
 });
 
+describe("Home", () => {
+  it("has what counts today: in the time zone of the person, and only running habits", async () => {
+    const home = async () => homeSchema.parse((await tisha.send("get", "/home")).body);
+    expect(await home()).toEqual({
+      todos: [], habits: [], project: null, money: { month: "2027-01", currency: "BDT", spent: 0, income: 0, budget: null, byCategory: [] },
+    });
+    const late = await add(tisha, { title: "Late", dueDay: "2027-01-30" });
+    await add(tisha, { title: "Today", dueDay: today });
+    await add(tisha, { title: "Tomorrow", dueDay: "2027-02-01" });
+    await finish(tisha, (await add(tisha, { title: "Done without a date" })).id);
+    await add(tisha, { title: "Without a date" });
+    await addProject(tisha, { name: "No deadline" });
+    const done = await addProject(tisha, { name: "Finished", deadline: "2027-02-01" });
+    await tisha.send("patch", `/projects/${done.id}`, { isFinished: true });
+    await addProject(tisha, { name: "Later", deadline: "2027-03-01" });
+    await addProject(tisha, { name: "Next", deadline: "2027-02-20" });
+    await tisha.send("post", "/habits", { name: "Read" });
+    const stopped = (await tisha.send("post", "/habits", { name: "Stopped" })).body as { id: string };
+    await tisha.send("patch", `/habits/${stopped.id}`, { isStopped: true });
+    await tisha.send("post", "/money/entries", { kind: "spending", amount: 500, currency: "BDT", day: today });
+    await tisha.send("post", "/money/entries", { kind: "spending", amount: 9, currency: "USD", day: today });
+
+    const { todos, habits, project, money } = await home();
+    expect(todos.map(({ title }) => title).sort()).toEqual(["Done without a date", "Late", "Today"]);
+    expect([habits.map(({ name }) => name), project?.name, money.spent]).toEqual([["Read"], "Next", 500]);
+
+    // Two hours later it is February in Dhaka: another day, another month.
+    vi.setSystemTime(new Date("2027-01-31T18:00:00Z"));
+    const february = await home();
+    expect(february.todos.map(({ title }) => title).sort()).toEqual(["Late", "Today", "Tomorrow"]);
+    expect(february.money).toMatchObject({ month: "2027-02", spent: 0 });
+    expect(late.dueDay).toBe("2027-01-30");
+  });
+});
+
 describe("the calendar and the search", () => {
+  it("have habits and money too", async () => {
+    const { id } = (await tisha.send("post", "/habits", { name: "New shoes every day", reminderTime: "20:00" })).body as { id: string };
+    await tisha.send("put", `/habits/${id}/days/2027-01-30`, { isDone: true });
+    const shoes = { kind: "spending", amount: 500, note: "Shoes" };
+    await tisha.send("post", "/money/entries", { ...shoes, currency: "BDT", day: "2027-01-31" });
+    await tisha.send("post", "/money/entries", { ...shoes, currency: "USD", day: "2027-01-01" });
+    await tisha.send("post", "/money/entries", { ...shoes, currency: "USD", day: "2026-12-31" });
+    const calendar = calendarSchema.parse((await tisha.send("get", "/calendar?from=2027-01-01&to=2027-01-31")).body);
+    const days = [{ day: "2027-01-30", count: 1, goal: 1 }];
+    expect(calendar.habitDays).toEqual([{ id, name: "New shoes every day", reminderTime: "20:00", isStopped: false, days }]);
+    expect(calendar.entries.map(({ day, currency }) => [day, currency]).sort()).toEqual([["2027-01-01", "USD"], ["2027-01-31", "BDT"]]);
+    const found = searchSchema.parse((await tisha.send("get", "/search?text=shoes")).body);
+    expect([found.habits.map((habit) => habit.id), found.entries.map(({ day }) => day)]).toEqual([[id], ["2027-01-31", "2027-01-01", "2026-12-31"]]);
+  });
+
   it("have to-dos and projects", async () => {
     await add(tisha, { title: "Football", dueDay: "2027-02-03", steps: [{ title: "Find the shoes" }] });
     await add(tisha, { title: "Walk", notes: "With the new SHOES", dueDay: "2026-12-01", repeat: everyDay });
@@ -291,6 +341,8 @@ describe("other people", () => {
     const todo = await add(tisha, {
       title: "Secret", dueDay: today, projectId: project.id, categoryId: category.id, repeat: everyDay, steps: [{ title: "Secret step" }],
     });
+    await tisha.send("post", "/habits", { name: "Secret habit" });
+    await tisha.send("post", "/money/entries", { kind: "spending", amount: 1, currency: "BDT", day: today, note: "Secret gift" });
     const rafi = await signedIn(app, auth, "rafi");
     await rafi.send("delete", "/me/sample-data");
     const nadia = openPhone(app);
@@ -324,7 +376,7 @@ describe("other people", () => {
       expect(refusalOf(await stranger.send("patch", `/todos/${own.id}`, { categoryId: category.id })).fields).toHaveProperty("categoryId");
 
       const seen = await Promise.all(
-        ["/todos", "/projects", "/categories", "/search?text=secret", "/calendar?from=2027-01-01&to=2027-02-28", "/me/export"].map((path) => stranger.send("get", path)),
+        ["/todos", "/projects", "/categories", "/home", "/habits", "/money/months/2027-01", "/search?text=secret", "/calendar?from=2027-01-01&to=2027-02-28", "/me/export"].map((path) => stranger.send("get", path)),
       );
       expect(JSON.stringify(seen.map(({ body }) => body as unknown))).not.toMatch(/secret/i);
     }
@@ -333,7 +385,7 @@ describe("other people", () => {
 
   it("cannot do anything without a login", async () => {
     const nobody = openPhone(app);
-    for (const path of ["/todos", "/projects", "/categories", "/search?text=a", "/calendar?from=2027-01-01&to=2027-01-02", "/me/sample-data"]) {
+    for (const path of ["/todos", "/projects", "/categories", "/home", "/habits", "/money/months/2027-01", "/search?text=a", "/calendar?from=2027-01-01&to=2027-01-02", "/me/sample-data"]) {
       expect(refusalOf(await nobody.send("get", path)).code).toBe("not_signed_in");
     }
   });

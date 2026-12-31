@@ -3,15 +3,23 @@ import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
   calendarQuestionSchema,
   calendarSchema,
+  dayIn,
   daysBetween,
+  homeSchema,
   longestCalendar,
+  momentOf,
+  projectOrder,
   searchQuestionSchema,
   searchSchema,
-  type Project,
-  type Todo,
+  type Calendar,
+  type Found,
+  type Home,
 } from "@life-pulse/shared";
 import type { z } from "zod";
 import { fieldError } from "../common/errors/app-error.ts";
+import { firstDayToTick, toHabit } from "../habits/habit-answers.ts";
+import { toEntry } from "../money/entry-answers.ts";
+import { MoneyService } from "../money/money.service.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import { toProject } from "../projects/project-answers.ts";
@@ -19,19 +27,39 @@ import { Current } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { toTodo } from "../todos/todo-answers.ts";
 
-interface Found {
-  todos: Todo[];
-  projects: Project[];
-}
-
 /** Of each kind. Somebody who gets more writes another letter. */
 const mostFound = 20;
 
 /** Looks into every part of the app at once. */
-@ApiTags("Calendar and search")
+@ApiTags("Home, calendar and search")
 @Controller()
 export class OverviewController {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly money: MoneyService,
+  ) {}
+
+  @Get("home")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "What Home shows: the to-dos of today, the running habits, the money of this month and the next deadline" })
+  @ApiOkResponse({ standardSchema: homeSchema })
+  async home(@Current() { user }: CurrentSession): Promise<Home> {
+    const today = dayIn(user.timeZone, new Date());
+    const { todos, habits, projects } = this.database.repositories;
+    const [current, allHabits, allProjects, money] = await Promise.all([
+      todos.listCurrent(user.id, momentOf(today, "00:00", user.timeZone)),
+      habits.list(user.id, firstDayToTick(today)),
+      projects.list(user.id),
+      this.money.overviewOfNow(user),
+    ]);
+    const [next] = allProjects.map(toProject).sort(projectOrder);
+    return {
+      todos: current.filter(({ completedAt, dueDay }) => completedAt !== null || (dueDay !== null && dueDay <= today)).map(toTodo),
+      habits: allHabits.filter(({ stoppedAt }) => stoppedAt === null).map((habit) => toHabit(habit, today)),
+      money,
+      project: next && next.finishedAt === null ? next : null,
+    };
+  }
 
   @Get("calendar")
   @Header("Cache-Control", "no-store")
@@ -40,28 +68,45 @@ export class OverviewController {
   async calendar(
     @Current() { user }: CurrentSession,
     @Query({ schema: calendarQuestionSchema }) { from, to }: z.infer<typeof calendarQuestionSchema>,
-  ): Promise<Found> {
+  ): Promise<Calendar> {
     const length = daysBetween(from, to) + 1;
     if (length < 1 || length > longestCalendar) throw fieldError("to", `Please ask for 1 to ${longestCalendar} days.`);
-    const { todos, projects } = this.database.repositories;
+    const { todos, projects, habits, money } = this.database.repositories;
+    const [foundTodos, foundProjects, foundHabits, entries] = await Promise.all([
+      todos.listOfDays(user.id, from, to),
+      projects.listOfDays(user.id, from, to),
+      habits.listOfDays(user.id, from, to),
+      money.listOfDays(user.id, from, to),
+    ]);
     return {
-      todos: (await todos.listOfDays(user.id, from, to)).map(toTodo),
-      projects: (await projects.listOfDays(user.id, from, to)).map(toProject),
+      todos: foundTodos.map(toTodo),
+      projects: foundProjects.map(toProject),
+      habitDays: foundHabits.map(({ id, name, reminderTime, stoppedAt, days }) => ({ id, name, reminderTime, isStopped: stoppedAt !== null, days })),
+      entries: entries.map(toEntry),
     };
   }
 
   @Get("search")
   @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: `Finds a text in to-dos, their notes and steps, and in projects. At most ${mostFound} of each` })
+  @ApiOperation({ summary: `Finds a text in to-dos, their notes and steps, in projects, habits and money. At most ${mostFound} of each` })
   @ApiOkResponse({ standardSchema: searchSchema })
   async search(
     @Current() { user }: CurrentSession,
     @Query({ schema: searchQuestionSchema }) { text }: z.infer<typeof searchQuestionSchema>,
   ): Promise<Found> {
-    const { todos, projects } = this.database.repositories;
+    const today = dayIn(user.timeZone, new Date());
+    const { todos, projects, habits, money } = this.database.repositories;
+    const [foundTodos, foundProjects, foundHabits, entries] = await Promise.all([
+      todos.search(user.id, text, mostFound),
+      projects.search(user.id, text, mostFound),
+      habits.search(user.id, text, firstDayToTick(today), mostFound),
+      money.search(user.id, text, mostFound),
+    ]);
     return {
-      todos: (await todos.search(user.id, text, mostFound)).map(toTodo),
-      projects: (await projects.search(user.id, text, mostFound)).map(toProject),
+      todos: foundTodos.map(toTodo),
+      projects: foundProjects.map(toProject),
+      habits: foundHabits.map((habit) => toHabit(habit, today)),
+      entries: entries.map(toEntry),
     };
   }
 }

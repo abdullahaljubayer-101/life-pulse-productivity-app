@@ -56,13 +56,7 @@ export function createHabitRepository(db: Kysely<Tables>): HabitRepository {
     },
 
     async listOfDays(ownerId, from, to) {
-      const habits = await db
-        .selectFrom("habits")
-        .select(["id", "name"])
-        .where("owner_id", "=", ownerId)
-        .orderBy("created_at")
-        .orderBy("id")
-        .execute();
+      const habits = await select(ownerId).orderBy("created_at").orderBy("id").execute();
       const days = await db
         .selectFrom("habit_days")
         .innerJoin("habits", "habits.id", "habit_days.habit_id")
@@ -74,10 +68,9 @@ export function createHabitRepository(db: Kysely<Tables>): HabitRepository {
         .where("habit_days.count", ">", 0)
         .orderBy("habit_days.day")
         .execute();
-      return habits.map(({ id, name }) => ({
-        id,
-        name,
-        days: days.filter(({ habit_id }) => habit_id === id).map(({ day, count, goal }) => ({ day, count, goal })),
+      return habits.map((row) => ({
+        ...toHabit(row),
+        days: days.filter(({ habit_id }) => habit_id === row.id).map(({ day, count, goal }) => ({ day, count, goal })),
       }));
     },
 

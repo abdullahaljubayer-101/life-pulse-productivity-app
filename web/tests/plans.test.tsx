@@ -326,7 +326,16 @@ describe("the settings for plans", () => {
     expect(plans.todos.map(({ title }) => title)).toEqual(["My own"]);
 
     press("Add sample data");
-    expect(await screen.findByText("The samples are here. Have a look at your to-dos.")).toBeTruthy();
+    expect(await screen.findByText("The samples are here. Have a look around.")).toBeTruthy();
+  });
+
+  it("offer the samples of a part that has none, to somebody who was here before it was built", async () => {
+    const { plans } = await open("/settings", { todos: [aTodo({ isSample: true })] });
+    expect(await screen.findByText("There are also examples for habits and money.")).toBeTruthy();
+    press("Add the missing samples");
+    expect(await screen.findByText("You have 1 to-do, 1 habit and 1 money entry as examples. Your own things stay when you remove them.")).toBeTruthy();
+    expect(screen.queryByText(/There are also examples/)).toBeNull();
+    expect([plans.todos.length, plans.habits.length, plans.entries.length]).toEqual([1, 1, 1]);
   });
 
   it("mark samples in a real account, and not in the demo", async () => {
