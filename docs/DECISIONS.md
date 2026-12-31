@@ -69,6 +69,26 @@ A theme or a tick shows at once and is saved a moment later. Everything like tha
 | The phone app empties its safe store at the first start after an installation | An iPhone keeps it when an app is deleted |
 | The theme is a setting of the person and not of the device | It comes along to the next device. After the log-out, the device decides again |
 
+## To-dos, projects and the calendar
+
+| Decision | Why |
+|---|---|
+| Repeating: every day, on chosen weekdays, every month, every year, with a last day if somebody wants one | Approved on 31 December 2026, like the next eight. These cover daily life, and everything else would make the form long |
+| Finishing a late to-do makes the next one in the future. Missed dates are left out | Nobody wants to tick off five old ones |
+| A month that is too short uses its last day, and the next one goes back to the chosen day. 29 February uses 28 February in other years | The rent of the 31st is due in each month |
+| When a project is deleted, the app asks each time if its to-dos stay or go. "Stay" is on at first | The safe answer is the one without a tap |
+| Home, Work, Health and Study are there at the start. People can add, rename and delete their own | A to-do whose category is deleted stays |
+| One tap removes all samples, also changed ones. Before that, the app says how many there are, how many were changed, and that these go too | Everything that a person has added stays |
+| Ticking off a sample counts as changing it | It is something that the person did, so the app should say it before it is gone |
+| Accounts from before stay as they are, with a button "Add sample data" | Nobody finds invented to-dos between real ones |
+| A reminder is off until somebody chooses one: at the time, 10 minutes, 1 hour or 1 day before. Without a time, it comes at 9 am | |
+| The phone asks for permission only when there is something to remind of, once after each start | At the first start, nobody knows yet what it is for |
+| `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM` on Android | Without them, Android can show a reminder many minutes late. Google Play allows the first one only for calendars and alarms, so this comes up again before a release in a store. The APK does not need Google Play |
+| Dates and times on the phone are chosen with our own month and buttons, not with a native package | They look the same on both systems, also in Expo Go, and the time is chosen in steps of 5 minutes |
+| A list keeps its order for a moment after a tick | The next to-do would jump under the finger |
+| A person can have 5,000 to-dos, 500 open ones, 100 projects and 30 categories | All open ones go to the apps in one answer, and the free database is shared |
+| A character that Postgres cannot save (number 0) is refused in the pipe that checks every input | One place, so no schema can forget it |
+
 ## Design
 
 | Decision | Why |

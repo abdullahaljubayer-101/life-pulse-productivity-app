@@ -4,79 +4,60 @@ For the person who deploys. This file and `PROGRESS.md` are removed before the m
 
 The site is online at [life-pulse-web.vercel.app](https://life-pulse-web.vercel.app). In Vercel, the production branch is `main` and stays so until the final merge. `main` still has the old app. So the branch `rebuild` is put live **by hand, at the end of each phase**.
 
-## Now: accounts and the demo
+## Now: to-dos, projects and the calendar
 
-Do it in this order. Steps 1 to 3 change nothing on the version that is live now, so there is no hurry between them.
+Nothing new is needed: no setting, no key, no account and no bucket. There is one migration. **Do it before the new version goes live.** The version that is live now does not care about the new tables, but the new one cannot open the demo without them.
 
-### 1. The bucket for photos, once
+### 1. The new tables
 
-Run [backend/database/bucket.sql](../backend/database/bucket.sql) in the **SQL Editor** of the shared Supabase project. It makes one private bucket, `life-pulse`. If it is there already, nothing is left to do here. A second run changes nothing.
-
-### 2. The new tables
-
-With the same `backend/.env` as last time, from a fresh copy of the branch `rebuild`:
+From a fresh copy of the branch `rebuild`, with the same `backend/.env` as last time:
 
 ```bash
 npm ci
 npm run migrate --workspace backend
 ```
 
-It says `Done: 0002-accounts`. A second run says that everything was already up to date.
+It says `Done: 0003-todos`. A second run says that everything was already up to date. It makes the tables for to-dos, steps, projects and categories, and gives each account that is there already the four categories Home, Work, Health and Study. It changes nothing else.
 
-### 3. Settings in Vercel
+### 2. Put it live, right after that
 
-In **Settings > Environment Variables**, for **Production** only. The settings from before stay as they are. **Do not change `SECRET_KEY`.** With another one, all codes that are on their way stop working, and every phone and browser counts as new.
-
-| Name | What it is | Where to get it | Secret |
-|---|---|---|---|
-| `SUPABASE_URL` | the address of the shared project, `https://<project-ref>.supabase.co` | Supabase, Settings, Data API | no |
-| `SUPABASE_SECRET_KEY` | opens the login list and the photos. Make a new one with the name `life_pulse`, so it can be taken back without touching my other apps | Supabase, Settings, API Keys, **Secret keys**. It starts with `sb_secret_` | **yes** |
-| `GMAIL_USER` | the address that sends the codes | the Gmail account | no |
-| `GMAIL_APP_PASSWORD` | lets the API send with this address. 16 letters, the spaces do not matter. It needs 2-Step Verification | [Google app passwords](https://myaccount.google.com/apppasswords). Make a new one with the name "Life Pulse" | **yes** |
-| `CRON_SECRET` | Vercel sends it with the nightly cleanup, so nobody else can start that. At least 16 characters | `openssl rand -hex 32` | **yes** |
-
-What happens when some are missing:
-
-- **Only one of a pair** (`SUPABASE_...`, `GMAIL_...`): the API does not start, and the log says `These settings are missing or wrong:` with the name.
-- **Both of a pair, or `CRON_SECRET`:** the API starts, and everything else works. The log says `These parts are not set up yet` with the names. Accounts then answer "This part of Life Pulse is not set up yet". The demo works without them, except for photos.
-
-A setting only counts after the next deployment.
-
-### 4. Put it live
-
-1. In Vercel, open **Deployments** and find the newest one of the branch `rebuild`.
+1. In Vercel, open **Deployments** and find the newest one of the branch `rebuild`. Its commit is the one in the report.
 2. Open its menu (…) and choose **Promote to Production**.
 
-### 5. Check it
+### 3. Check it
 
-On `https://life-pulse-web.vercel.app`. Use an email address of your own that has no login in my other apps, and a second one that has.
+On `https://life-pulse-web.vercel.app`.
 
 | Step | Expected |
 |---|---|
 | Open `/api/health` | `"status":"ok"` and `"database":"postgres"` |
-| Look into the log of the function | **no** line `These parts are not set up yet` |
-| Open `/`, press **Try the demo** | "Good ..., Nadia" within a few seconds, and a black bar that says until when the demo is open |
-| Settings, **Add a photo** | the photo appears round. In Supabase, Storage, the bucket `life-pulse` has one file |
-| Settings, theme **Dark**, then reload | the page stays dark, without a white flash |
-| **Leave the demo** | the first page says that the data is deleted. The file in the bucket is gone after a few seconds |
-| **Sign up** with the new address | an email from "Life Pulse" with 6 numbers comes within a minute. Please look if it is in the spam folder |
-| Type the code, choose a password | "Good ..., your name" |
-| **Log out**, then **Log in** with a wrong password | "The email or the password is wrong." Then with the right one, and you are in |
-| **Sign up** with the address that has a login already | the page looks exactly the same. The email says "You have a login already". The code logs you in, and the password of my other apps still works there |
-| **Forgot your password?** with the new address | a second email. After the new password, other browsers are logged out |
-| Settings, **Download my data** | a file with your profile and photo |
-| Settings, **Delete account** with the new address | "Everything that you had in Life Pulse is deleted." In Supabase, Authentication, the login is still there. That is right |
-| Vercel, **Settings > Cron Jobs** | five jobs. Press **Run** at `/api/tasks/nightly`. The log says `Nightly cleanup` with the numbers of what was removed. A second run on the same day does nothing |
-| Open `/api/tasks/nightly` in the browser | 403, `"code":"not_allowed"` |
+| **Try the demo**, then **To-dos** | "Football with the team", "Call the landlord" with two steps, and more. A demo that was open before stays empty: leave it and open a new one |
+| Tick off three to-dos as fast as you can, then reload | all three are still ticked |
+| Tick off "Football with the team" | it moves to "Done today", and the next one is there on the same day of next week |
+| **Calendar**, then the 31st or another day with dots | the to-dos and deadlines of this day are below the month |
+| **Projects**, "Cox's Bazar trip" | 6 of 10 done. A tick changes the number at once |
+| **Add a to-do**, with "Every month" on the 31st | the hint says that a shorter month uses its last day |
+| **Search** for "charger" | "Pack for the trip", because one of its steps has this word |
+| Log in with your own account from before | it is as empty as it was. **Settings, Add sample data** fills it |
+| Tick off one of the samples, then **Settings, Remove the sample data** | it says how many go, and that you have changed or ticked off 1 of them. Your own to-dos stay |
+| **Sign up** with a new address | the account is filled, and each sample has the mark "Sample" |
+| Settings, theme **Dark**, and then very fast another currency and time zone | after a reload, all three are saved |
+| Add a photo, open its address in an own tab, remove the photo, and reload that tab after a minute | the photo does not open any more |
 
-The same for the phone app is in [PHONES.md](PHONES.md).
+On a phone, in Expo Go or with the newest APK ([PHONES.md](PHONES.md)):
+
+| Step | Expected |
+|---|---|
+| Add a to-do for a few minutes from now, with the reminder **At the time** | the phone asks once if the app may send notifications |
+| Close the app and wait | the reminder comes at its minute. A tap opens the to-do |
+| Tick off another to-do that has a reminder | its reminder does not come |
 
 ### If something does not work
 
 | What happens | Why |
 |---|---|
 | Every `/api` address fails, the web app opens | A setting is wrong, or only one of a pair is there. The log names it, never with a value |
-| `/api/health` answers 503 with `unavailable`, or the demo says that the server has a problem | Step 2 is missing, or the database does not answer. The log has the code of the error |
+| `/api/health` answers 503 with `unavailable`, or the demo says that the server has a problem | Step 1 is missing, or the database does not answer. The log has the code of the error |
 | "This part of Life Pulse is not set up yet" | One of the pairs is missing, or it was added after the last deployment |
 | No email comes | The log says `Background task failed` with `send ...` and the answer of Gmail. Code 535 means that the app password is wrong |
 | A photo cannot be saved | The bucket is missing, or the secret key belongs to another project |
@@ -99,7 +80,7 @@ gh workflow run ios.yml --ref rebuild
 After a failure, only the stories that failed can run again. The names are the ones of the files in `mobile/tests`:
 
 ```bash
-gh workflow run ios.yml --ref rebuild -f stories="accounts phone-parts"
+gh workflow run ios.yml --ref rebuild -f stories="plans phone-parts"
 ```
 
 Free Macs are rare at GitHub on some days. When a run ends after 15 minutes with "The job was not acquired by Runner", nothing is wrong with the app. Start it again.
@@ -112,10 +93,18 @@ Free Macs are rare at GitHub on some days. When a run ends after 15 minutes with
 | `DATABASE_CA_CERT` | Vercel | the certificate of the database, as one line or several | no |
 | `SECRET_KEY` | Vercel | hides emails, codes and addresses of visitors in the database. Never change it | **yes** |
 | `DATABASE_MAX_CONNECTIONS` | nowhere, 3 without it | how many connections one copy of the API may open | no |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `CRON_SECRET` | Vercel | see above | see above |
+| `SUPABASE_URL` | Vercel | the address of the shared project, `https://<project-ref>.supabase.co` | no |
+| `SUPABASE_SECRET_KEY` | Vercel | opens the login list and the photos | **yes** |
+| `GMAIL_USER` | Vercel | the address that sends the codes | no |
+| `GMAIL_APP_PASSWORD` | Vercel | lets the API send with this address | **yes** |
+| `CRON_SECRET` | Vercel | comes with the nightly cleanup, so nobody else can start that | **yes** |
 | `MIGRATION_DATABASE_URL` | `backend/.env` on the computer | the database for `npm run migrate`, port 5432 | **yes** |
 | `PORT` | `backend/.env` on the computer | port of the API, 3001 without it | no |
 | `EXPO_PUBLIC_API_URL` | terminal | another API for a test of the phone app | no |
+
+Only one of a pair (`SUPABASE_...`, `GMAIL_...`): the API does not start, and the log names the missing one. Both of a pair, or `CRON_SECRET`: the API starts, and only this part answers "not set up yet". A setting counts after the next deployment.
+
+The bucket for photos was made once with [backend/database/bucket.sql](../backend/database/bucket.sql).
 
 ## What the first version showed
 

@@ -19,17 +19,28 @@
 - Limits that count by email, device and network, and lock nobody else out. [SECURITY.md](SECURITY.md) explains them.
 - Tests: people who try the ids of others, strangers who try to lock somebody out or to find out who has an account, a cleanup that compares every row, and the adapters with a real Supabase Auth, a real Supabase Storage and a real mail server on GitHub.
 
+**To-dos, projects and the calendar, on phone and web**
+
+- To-dos with a date, a time, notes, a priority, a category, steps, and a reminder. They can come again every day, on chosen weekdays, every month or every year, also until a last day.
+- Projects with a deadline and their progress. When somebody deletes one, the app asks each time if its to-dos stay.
+- A calendar for each month with everything that has a date, also the next days of a to-do that repeats. A search over to-dos, steps, notes and projects.
+- Own categories. The four first ones are Home, Work, Health and Study.
+- A tick shows at once, and many fast ones all stay. The same way to save now holds for theme, currency and time zone.
+- Reminders on the phone, made by the phone itself, so they come without internet and with a closed app.
+- The demo and each new account start with samples. One tap removes all of them, after the app has said how many there are and how many were changed. An account from before gets them with a button in the settings.
+- Tests: the ends of months, 29 February, time zones and the change to summer time, ticks whose answers come late and in another order, two ticks at the same moment, people who try the ids of others, and the nightly cleanup and the export with the new tables.
+
 **The Blocks design on phone and web**
 
 - Colours, sizes, names and the font with the Taka sign are in `shared/`, so both apps look the same.
 - The basic components: blocks, buttons, inputs, check, progress, tags, loading, empty and error states. The page "Building blocks" shows all of them.
-- The navigation: a bottom bar on phones, a side menu on tablets and computers. Every part has its page, and the page says that it is not built yet.
+- The navigation: a bottom bar on phones, a side menu on tablets and computers. Every part has its page. Habits, money and groups say that they are not built yet.
 - Both apps show their page at once and say that the server is waking up.
 
 **The phone app on both systems**
 
 - It opens in Expo Go. Calls and push messages are switched off there, and the app says so. Reminders work there too.
-- Android and iPhone run the same tests, light and dark, with a picture of every screen: one walks through the demo, one makes an account with the code from the email. Others use very big letters, the photos of the phone, and Expo Go.
+- Android and iPhone run the same tests, light and dark, with a picture of every screen: one walks through the demo, one makes an account with the code from the email, one plans with to-dos, projects and the calendar, and one waits for a reminder with a closed app. Others use very big letters, the photos of the phone, and Expo Go.
 - A finished app is used again when nothing in it has changed. The Android run then takes 8 minutes and not 21.
 
 **The web app**
@@ -41,9 +52,11 @@ The code of the first version is removed.
 ## Not done
 
 - The live site still has the version before this one. The steps are in [HANDOVER.md](HANDOVER.md).
-- Emails through the real Gmail account, photos in the real bucket, and the nightly start by Vercel can only be checked on the live site.
-- Reminder times and the choice of notifications come with the notifications, and the settings say so. So does the sample data, which comes with each part.
-- On real phones, this version was not opened yet. The one before runs in Expo Go on an iPhone 16. Expo Go and the APK on a real Android phone are still open.
+- How long the network of Supabase really keeps a deleted photo can only be seen on the live site. The link lives for 1 minute.
+- The website cannot remind. That, and the choice of notifications, come with the notifications in phase 9.
+- A change needs the internet. Without it, the app says so and takes the tick back. Phase 6 changes that for the phone.
+- A project belongs to one person. Sharing it and giving its to-dos to others come with the groups.
+- On real phones, this version was not opened yet. Expo Go and the APK on a real Android phone are still open.
 - The steps for a Mac with Xcode were not tried.
 - No real call and no real push message. Only the native part of LiveKit starts.
 
@@ -55,4 +68,4 @@ The code of the first version is removed.
 
 ## Next
 
-Phase 4: to-dos, projects and the calendar, with sample data in the demo.
+Phase 5: habits, money, and Home with real numbers, with their sample data.

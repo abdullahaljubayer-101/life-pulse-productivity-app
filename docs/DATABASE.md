@@ -14,7 +14,7 @@ The role and the schema are made once by hand with [setup.sql](../backend/databa
 
 ## Tables
 
-This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. These exist today: `users`, `sessions`, `email_codes`, `visits`, `files`, `file_removals`, `rate_limits` and `task_runs`. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
+This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. These exist today: `users`, `sessions`, `email_codes`, `visits`, `files`, `file_removals`, `rate_limits`, `task_runs`, `categories`, `projects`, `todos` and `todo_steps`. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
 
 | Table | Main columns |
 |---|---|
@@ -24,10 +24,10 @@ This is the plan. Each table is made by a migration in the phase that needs it, 
 | `email_codes` | id, purpose (`sign-up`, `reset`), email, name, code_hash, tries, expires_at, used_at |
 | `visits` | id, created_at, ends_at |
 | **Daily life** | |
-| `categories` | id, user_id, kind (`todo`, `income`, `spending`), name, icon |
-| `projects` | id, owner_id, group_id, name, deadline, finished_at |
-| `todos` | id, owner_id, group_id, project_id, assignee_id, title, notes, due_day, due_time, priority, category_id, repeat_rule, reminder_minutes, completed_at, completed_by |
-| `todo_steps` | id, todo_id, title, position, done |
+| `categories` | id, owner_id, name, created_at, and from phase 5 kind (`todo`, `income`, `spending`) |
+| `projects` | id, owner_id, group_id (from phase 7), name, deadline, finished_at, created_at, is_sample, changed_at |
+| `todos` | id, owner_id, project_id, category_id, title, notes, due_day, due_time, priority, repeat_rule, reminder_minutes, completed_at, created_at, is_sample, changed_at, follows_id, and from phase 7 group_id, assignee_id, completed_by |
+| `todo_steps` | id, todo_id, position, title, is_done |
 | `habits` | id, owner_id, name, target, unit, position, reminder_time, archived_at |
 | `habit_days` | habit_id, day, count |
 | `money_entries` | id, owner_id, kind, amount, currency, category_id, note, day, time |
@@ -56,6 +56,9 @@ This is the plan. Each table is made by a migration in the phase that needs it, 
 | `task_runs` | task, run_key, started_at, finished_at |
 
 - `todos.completed_at` is the only sign that a to-do is done. Progress, streaks, "money left" and all numbers on Home are worked out from the rows and never stored, so none can be wrong.
+- A due day and a due time have no time zone. Friday at 5 pm stays Friday at 5 pm when somebody travels.
+- `todos.follows_id` is the to-do before, in a row that repeats. It is unique, so a to-do that is ticked off twice at the same moment comes again only once.
+- `is_sample` and `changed_at` answer how many samples there are and how many of them were changed.
 - Unique keys do the work where two requests can arrive together: `(habit_id, day)`, `(group_id, number)`, `(gateway, gateway_reference)`, `payment_id` in `passes`, and `change_id`.
 - `sync_counters` goes up inside the transaction that changes a row. So the phone never misses a change that was saved late.
 - A project is private, or it belongs to a group. Then the members of the group are the members of the project.
