@@ -118,8 +118,8 @@ appId: ${APP_ID}
 - tapOn: "Password"
 - inputText: "right password 1"
 - pressKey: Enter
-# The name is also in the header, and the button is the second one.
-- tapOn: { text: "Log in", index: 1 }
+# The title of the page has the same words.
+- tapOn: { text: "Log in", below: "Password" }
 - extendedWaitUntil:
     visible: "The email or the password is wrong."
     timeout: 20000
@@ -139,7 +139,8 @@ appId: ${APP_ID}
 - tapOn: "Code from the email"
 - inputText: ${output.code}
 - pressKey: Enter
-- tapOn: { text: "New password", index: 1 }
+# The title of the page has the same words, and so has the label.
+- tapOn: { text: "New password", below: "Code from the email" }
 - inputText: "third password 3"
 - pressKey: Enter
 - takeScreenshot: ${THEME}-40-forgot

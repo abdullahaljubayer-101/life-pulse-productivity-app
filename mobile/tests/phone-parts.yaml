@@ -2,7 +2,8 @@
 # Needs: APP_ID.
 appId: ${APP_ID}
 ---
-- addMedia: "photo.jpg"
+- addMedia:
+    - "photo.jpg"
 - launchApp:
     clearState: true
 - extendedWaitUntil:
@@ -18,7 +19,8 @@ appId: ${APP_ID}
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: parts-1-picker
-- tapOn: "Photo.*"
+# Android says "Photo taken on ...", an iPhone "Photo, December 31, ...". There is also a tab "Photos".
+- tapOn: ".*taken on.*|Photo, .*"
 - extendedWaitUntil:
     visible: "Change photo"
     timeout: 30000
