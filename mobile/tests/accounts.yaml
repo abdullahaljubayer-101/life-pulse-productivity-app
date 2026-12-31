@@ -168,6 +168,8 @@ appId: ${APP_ID}
 - takeScreenshot: ${THEME}-42-deleted
 
 # Nobody is logged in now, so a link from outside opens the log-in and no page of a person.
+# The app starts new for it, because until then it still shows the sentence from above.
+- stopApp
 - openLink: life-pulse:///settings
 - runFlow:
     when: { visible: "Open" }
@@ -175,5 +177,5 @@ appId: ${APP_ID}
       - tapOn: "Open"
 - extendedWaitUntil:
     visible: "Forgot your password?"
-    timeout: 20000
+    timeout: 60000
 - assertNotVisible: "Save my data"
