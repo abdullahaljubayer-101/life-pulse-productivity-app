@@ -9,32 +9,38 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { sectionIcons } from "../../../components/section-icons.ts";
 
-const kinds: { key: SectionKey; name: string; href: Href; isSoon?: boolean }[] = [
-  { key: "todos", name: "To-do", href: "/todos/new" },
-  { key: "projects", name: "Project", href: "/projects/new" },
-  { key: "habits", name: "Habit", href: "/habits", isSoon: true },
-  { key: "money", name: "Income or spending", href: "/money", isSoon: true },
-  { key: "groups", name: "Group", href: "/groups", isSoon: true },
+/** Without a `form`, this part is not built yet. */
+const kinds: { key: SectionKey; name: string; form?: Href }[] = [
+  { key: "todos", name: "To-do", form: "/todos/new" },
+  { key: "projects", name: "Project", form: "/projects/new" },
+  { key: "habits", name: "Habit" },
+  { key: "money", name: "Income or spending" },
+  { key: "groups", name: "Group" },
 ];
 
 export default function AddScreen() {
   const router = useRouter();
+  /** The list is opened below the form, so somebody who has added something then sees it there. */
+  const open = (key: SectionKey, form?: Href) => {
+    router.navigate(`/${key}`);
+    if (form) router.push(form);
+  };
   return (
     <Page header={<PageHeader title="Add" color="quietSurface" about="What do you want to add?" />}>
-      {kinds.map(({ key, name, href, isSoon }) => {
+      {kinds.map(({ key, name, form }) => {
         const { color } = sections[key];
         return (
           <Pressable
             key={key}
             accessibilityRole="link"
-            onPress={() => router.navigate(href)}
+            onPress={() => open(key, form)}
             className={`min-h-16 flex-row items-center gap-4 rounded-block px-5 py-3 active:opacity-90 ${blockColors[color]}`}
           >
             <Icon icon={sectionIcons[key]} color={iconOn(color)} />
             <AppText weight="semibold" color={textOn(color)} className="flex-1 text-lg">
               {name}
             </AppText>
-            {isSoon && (
+            {!form && (
               <AppText color={textOn(color)} className="text-sm">
                 Not built yet
               </AppText>

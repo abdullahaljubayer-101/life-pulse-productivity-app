@@ -47,7 +47,12 @@ if wanted todo-reminder; then
   wait_for_reminder Stretch 600
   date
   adb shell cmd statusbar expand-notifications
-  maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || failed="$failed todo-reminder-open"
+  maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || {
+    failed="$failed todo-reminder-open"
+    echo "What Android did after the tap:"
+    adb logcat -d | grep -E "ActivityTaskManager|expo-notifications|$app" | tail -n 40 | cut -c1-300
+    adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
+  }
 fi
 
 echo "App for phones, the file that people install"

@@ -136,6 +136,18 @@ describe(`the form for a to-do on ${Platform.OS}`, () => {
     expect(await screen.findByText("Call the landlord")).toBeTruthy();
   });
 
+  it("shows the list after adding, also when somebody came from the button in the middle", async () => {
+    await open("/home");
+    await fireEvent.press((await screen.findAllByLabelText("Add")).at(-1)!);
+    await follow("To-do");
+    await heading("New to-do");
+    await type("What do you want to do?", "Drink water");
+    await press("Add the to-do");
+    await heading("To-dos");
+    expect(await screen.findByText("Drink water")).toBeTruthy();
+    expect(screen).toHavePathname("/todos");
+  });
+
   it("asks for a title, and shows problems that only the API can find at their input", async () => {
     const api = await open("/todos/new");
     await heading("New to-do");
