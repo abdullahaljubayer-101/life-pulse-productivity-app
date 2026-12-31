@@ -48,6 +48,8 @@ appId: ${APP_ID}
     timeout: 10000
 - inputText: "Small glass"
 - takeScreenshot: ${THEME}-52-todo-steps
+# A tap next to an input closes the keyboard. On an iPhone, Maestro also finds a button that is still below it.
+- tapOn: "Steps"
 - scrollUntilVisible:
     element: "Add the to-do"
     timeout: 60000

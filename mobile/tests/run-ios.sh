@@ -34,7 +34,10 @@ echo "The reminder of a to-do, with a closed app"
 run --env APP_ID="$app" --env NOW="$(date +%H:%M)" mobile/tests/todo-reminder.yaml
 if wanted todo-reminder; then
   xcrun simctl terminate booted "$app"
-  # The simulator does not tell when a reminder has come, so the story looks for it among the notifications.
-  sleep 540
-  maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || failed="$failed todo-reminder-open"
+  # The simulator does not tell when a reminder has come, so the story itself looks for it on the screen.
+  maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || {
+    failed="$failed todo-reminder-open"
+    echo "On the screen:"
+    maestro hierarchy --compact | cut -c1-300 || true
+  }
 fi
