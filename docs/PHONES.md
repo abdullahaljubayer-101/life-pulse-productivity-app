@@ -15,6 +15,8 @@ The page **What works on this phone** in the app shows the same for the phone in
 
 Accounts, the demo, photos and the export work in all three. The key of the session is in the safe place of the phone. Expo Go keeps it apart from the installed app, so each of them asks for its own log-in.
 
+An iPhone can offer **Use Strong Password?** in place of its keyboard when you choose a new password, and **Save Password?** afterwards. Both come from iOS. To type your own password, close the first one with the X.
+
 ## Expo Go, on iPhone and Android
 
 The Expo Go in the stores supports only the newest Expo SDK ([Expo](https://docs.expo.dev/troubleshooting/expo-go-version-mismatch/)). This app uses that one, SDK 58. When Expo brings out SDK 59, the stores change to it, and the app has to be updated before it opens in Expo Go again.

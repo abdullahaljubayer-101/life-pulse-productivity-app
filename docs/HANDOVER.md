@@ -96,6 +96,14 @@ gh workflow run android.yml --ref rebuild
 gh workflow run ios.yml --ref rebuild
 ```
 
+After a failure, only the stories that failed can run again. The names are the ones of the files in `mobile/tests`:
+
+```bash
+gh workflow run ios.yml --ref rebuild -f stories="accounts phone-parts"
+```
+
+Free Macs are rare at GitHub on some days. When a run ends after 15 minutes with "The job was not acquired by Runner", nothing is wrong with the app. Start it again.
+
 ## All settings
 
 | Name | Where | What it is | Secret |
