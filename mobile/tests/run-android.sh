@@ -21,6 +21,9 @@ adb shell settings put system font_scale 2.0
 run --env APP_ID="$app" mobile/tests/big-text.yaml
 adb shell settings put system font_scale 1.0
 
+echo "A new password for an email that nobody has"
+run --env APP_ID="$app" mobile/tests/forgot.yaml
+
 echo "A photo and the share menu"
 run --env APP_ID="$app" mobile/tests/phone-parts.yaml
 

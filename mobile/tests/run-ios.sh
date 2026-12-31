@@ -18,6 +18,9 @@ xcrun simctl ui booted content_size accessibility-extra-large
 run --env APP_ID="$app" mobile/tests/big-text.yaml
 xcrun simctl ui booted content_size large
 
+echo "A new password for an email that nobody has"
+run --env APP_ID="$app" mobile/tests/forgot.yaml
+
 echo "A photo and the share menu"
 run --env APP_ID="$app" mobile/tests/phone-parts.yaml
 
