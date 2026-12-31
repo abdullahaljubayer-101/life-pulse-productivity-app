@@ -60,10 +60,15 @@ appId: ${APP_ID}
     visible: "Add spending or income"
     timeout: 60000
 - takeScreenshot: big-text-4-money
-- scrollUntilVisible:
-    element: "Spent in six months"
-    centerElement: true
-    timeout: 60000
+# There is not much room between the top and the bottom, and the usual long swipe jumps over the title.
+- repeat:
+    times: 20
+    while: { notVisible: "Spent in six months" }
+    commands:
+      - swipe:
+          start: 50%, 65%
+          end: 50%, 45%
+- assertVisible: "Spent in six months"
 - takeScreenshot: big-text-4-money-below
 - tapOn: { id: "place-Home" }
 - scrollUntilVisible:

@@ -117,7 +117,7 @@ jobs:
     name: Use ${{ matrix.app }} on an emulator
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
