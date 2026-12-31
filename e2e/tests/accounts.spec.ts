@@ -57,6 +57,8 @@ test("a forgotten password gets a new one, and other devices are logged out", as
 
   await page.goto("/login");
   await page.getByRole("link", { name: "Forgot your password?" }).click();
+  // The page before has an input with the same name.
+  await expect(page.getByRole("heading", { level: 1, name: "New password" })).toBeVisible();
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send the code" }).click();
   await page.getByLabel("Code from the email").fill(await codeFor(email, 2));
