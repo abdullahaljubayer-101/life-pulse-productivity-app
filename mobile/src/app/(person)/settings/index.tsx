@@ -40,7 +40,7 @@ const themeChoices: { value: Theme; name: string }[] = [
 
 export default function SettingsScreen() {
   const profile = useProfile();
-  const { isNew, passwordChanged } = useLocalSearchParams();
+  const { isNew } = useLocalSearchParams();
 
   const header = (
     <PageHeader title="Settings" color="quietSurface" withBack>
@@ -50,7 +50,6 @@ export default function SettingsScreen() {
   return (
     <Page header={header}>
       {isNew && <Notice>{accountTexts.newHere}</Notice>}
-      {passwordChanged && <Notice>{accountTexts.passwordChanged}</Notice>}
       <Part title="Profile">
         <PhotoPart />
         <NameForm />
@@ -122,6 +121,7 @@ function DemoAccountPart() {
 
 function AccountPart() {
   const router = useRouter();
+  const { passwordChanged } = useLocalSearchParams();
   const leave = useLeave();
   const logOutEverywhere = useMutation({
     mutationFn: () => sendToApi("POST", "/auth/sign-out-everywhere", doneSchema),
@@ -129,6 +129,8 @@ function AccountPart() {
   });
   return (
     <Part title="Account">
+      {/* The page is still scrolled down to here, so at the top nobody would see it. */}
+      {passwordChanged && <Notice>{accountTexts.passwordChanged}</Notice>}
       <View className="flex-row flex-wrap gap-2.5">
         <LogOutButton />
         <Button title="Change password" role="link" look="quiet" onPress={() => router.push("/settings/password")} />
