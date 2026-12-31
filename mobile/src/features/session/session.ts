@@ -19,8 +19,7 @@ export const sessionQuery = queryOptions({
   queryKey: key,
   queryFn: async ({ client }): Promise<Session> => {
     const { profile } = await getFromApi("/session", sessionSchema);
-    // The key of a session that is over opens nothing any more.
-    if (!profile) await safeStore.write("session", null);
+    if (!profile) await forgetSession();
     return profile ? { profile, farewell: null } : ended(client.getQueryData<Session>(key));
   },
   staleTime: 60_000,
@@ -39,13 +38,19 @@ export async function startSession(queryClient: QueryClient, { token, deviceToke
   queryClient.clear();
 }
 
+/** What the phone keeps outside of the pages. A session can also end on another device, or because a demo day is over. */
+async function forgetSession(): Promise<void> {
+  // The key opens nothing any more.
+  await safeStore.write("session", null);
+  cancelReminders();
+}
+
 /** Forgets everything that belongs to the person before. */
 export async function endSession(queryClient: QueryClient, farewell?: string): Promise<void> {
-  await safeStore.write("session", null);
+  await forgetSession();
   // The next person on this phone may like another theme.
   showTheme("system");
   removeExports();
-  cancelReminders().catch((error: unknown) => console.warn("The reminders could not be cancelled", error));
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== key[0] });
   queryClient.setQueryData<Session>(key, (before) => (farewell ? { profile: null, farewell } : ended(before)));
 }

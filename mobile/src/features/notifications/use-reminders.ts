@@ -1,4 +1,4 @@
-import type { Todo } from "@life-pulse/shared";
+import type { Profile, Todo } from "@life-pulse/shared";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -8,18 +8,18 @@ import { useTodos } from "../plans/use-todos.ts";
 import { planReminders } from "./plan-reminders.ts";
 
 /** Keeps the reminders of the phone the same as the to-dos, for as long as somebody is logged in. */
-export function useReminders(timeZone: string): void {
+export function useReminders(profile: Profile): void {
   const { data } = useTodos(todosQuery);
   const opened = useTimesOpened();
   const todos = data?.todos;
   useEffect(() => {
     // Again each time the app is opened, because to-dos that repeat are only planned for the next weeks.
-    if (todos) plan(todos, timeZone);
-  }, [todos, timeZone, opened]);
+    if (todos) plan(todos, profile);
+  }, [todos, profile, opened]);
 }
 
-function plan(todos: Todo[], timeZone: string): void {
-  planReminders(todos, timeZone).catch((error: unknown) => console.warn("The reminders could not be planned", error));
+function plan(todos: Todo[], profile: Profile): void {
+  planReminders(todos, profile).catch((error: unknown) => console.warn("The reminders could not be planned", error));
 }
 
 /** Changes each time somebody comes back to the app. */

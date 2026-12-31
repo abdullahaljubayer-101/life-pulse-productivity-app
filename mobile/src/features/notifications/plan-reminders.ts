@@ -1,4 +1,4 @@
-import { nextReminders, type Reminder, type Todo } from "@life-pulse/shared";
+import { nextReminders, type Profile, type Reminder, type Todo } from "@life-pulse/shared";
 import * as Notifications from "expo-notifications";
 import { reminderChannel } from "./reminders.ts";
 
@@ -17,9 +17,10 @@ function inOrder<T>(step: () => Promise<T>): Promise<T> {
  * Makes the phone remind of these to-dos and of nothing else. The phone keeps the reminders itself, so they also come
  * without internet and when the app is closed.
  */
-export function planReminders(todos: Todo[], timeZone: string): Promise<void> {
+export function planReminders(todos: Todo[], { timeZone, demo }: Profile): Promise<void> {
+  const until = demo ? new Date(demo.endsAt) : undefined;
   return inOrder(async () => {
-    const wanted = new Map(nextReminders(todos, { timeZone, now: new Date() }).map((one) => [prefix + one.key, one]));
+    const wanted = new Map(nextReminders(todos, { timeZone, now: new Date(), until }).map((one) => [prefix + one.key, one]));
     const planned = await plannedIds();
     for (const id of planned) if (!wanted.has(id)) await Notifications.cancelScheduledNotificationAsync(id);
     const missing = [...wanted].filter(([id]) => !planned.includes(id));
@@ -29,10 +30,10 @@ export function planReminders(todos: Todo[], timeZone: string): Promise<void> {
 }
 
 /** After somebody has left. The next person on this phone must not see them. */
-export function cancelReminders(): Promise<void> {
-  return inOrder(async () => {
+export function cancelReminders(): void {
+  inOrder(async () => {
     for (const id of await plannedIds()) await Notifications.cancelScheduledNotificationAsync(id);
-  });
+  }).catch((error: unknown) => console.warn("The reminders could not be cancelled", error));
 }
 
 async function plannedIds(): Promise<string[]> {

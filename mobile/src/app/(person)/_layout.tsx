@@ -10,7 +10,7 @@ import { StateMessage } from "../../components/state-message.tsx";
 import { usePageOptions } from "../../components/dark-clock.ts";
 import { useOpenedReminder, useReminders } from "../../features/notifications/use-reminders.ts";
 import { showTheme } from "../../features/session/theme.ts";
-import { ProfileContext, useSession } from "../../features/session/use-session.ts";
+import { ProfileContext, useProfile, useSession } from "../../features/session/use-session.ts";
 
 /** Holds every page that belongs to a person, and sends everybody else away. */
 export default function PersonLayout() {
@@ -26,7 +26,7 @@ export default function PersonLayout() {
       <ProfileContext value={data.profile}>
         <Stack screenOptions={pageOptions} />
         <ProblemBar />
-        <Reminders timeZone={data.profile.timeZone} />
+        <Reminders />
       </ProfileContext>
     );
   }
@@ -46,8 +46,8 @@ export default function PersonLayout() {
 }
 
 /** Shows nothing. It is a component because it needs somebody who is logged in. */
-function Reminders({ timeZone }: { timeZone: string }) {
-  useReminders(timeZone);
+function Reminders() {
+  useReminders(useProfile());
   useOpenedReminder();
   return null;
 }

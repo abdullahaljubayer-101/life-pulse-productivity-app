@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { AppState, Platform } from "react-native";
 import { aTodo } from "../../../shared/tests/fake-plans.ts";
 import { permissions, reminders, taps, type Planned } from "./native-parts.ts";
-import { fakeApi, openApp, tisha } from "./open-app.ts";
+import { fakeApi, nadia, ok, openApp, tisha } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
 jest.mock("@livekit/react-native", () => ({ registerGlobals: jest.fn() }));
@@ -55,6 +55,23 @@ describe(`the reminders on ${Platform.OS}`, () => {
     await waitFor(() => expect(reminders.planned.size).toBe(2));
     await fireEvent.press(screen.getByText("Log out"));
     await waitFor(() => expect([...reminders.planned.keys()]).toEqual(["test"]));
+  });
+
+  it("are gone when the session has ended somewhere else, or because the demo day is over", async () => {
+    const api = fakeApi(null);
+    const old = { identifier: "todo 1|Walk", content: {} } as Planned;
+    reminders.planned.set(old.identifier, old);
+    api.routes["GET /session"] = ok({ profile: null });
+    await openApp("/home");
+    expect(await screen.findByRole("header", { name: "Log in" })).toBeTruthy();
+    await waitFor(() => expect(reminders.planned.size).toBe(0));
+  });
+
+  it("do not come after the end of a demo, because their to-do is gone then", async () => {
+    const api = fakeApi({ ...nadia, demo: { endsAt: new Date(at("18:00")).toISOString() } });
+    api.plans.todos = [walk(), walk({ title: "Too late", dueTime: "18:30" })];
+    await openApp("/todos");
+    await waitFor(() => expect(planned()).toEqual([{ title: "Walk", at: at("17:50") }]));
   });
 
   it("open their to-do with a tap, only once", async () => {

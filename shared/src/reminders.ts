@@ -28,8 +28,15 @@ export function reminderMoment(dueDay: Day, dueTime: string | null, minutes: num
   return new Date(momentOf(day, dueTime ?? reminderTimeWithoutTime, timeZone).getTime() - minutesBefore * 60_000);
 }
 
+interface When {
+  timeZone: string;
+  now: Date;
+  /** The end of a demo visit. After it, the to-do cannot be opened any more. */
+  until?: Date;
+}
+
 /** The next reminders of all open to-dos, the earliest first. */
-export function nextReminders(todos: Todo[], { timeZone, now }: { timeZone: string; now: Date }): Reminder[] {
+export function nextReminders(todos: Todo[], { timeZone, now, until }: When): Reminder[] {
   const today = dayIn(timeZone, now);
   // Nobody looks at time zones here: on a slow phone that takes long for hundreds of days, and most of them are not needed.
   const days = todos
@@ -41,7 +48,7 @@ export function nextReminders(todos: Todo[], { timeZone, now }: { timeZone: stri
     if (reminders.length === mostReminders) break;
     const { id, title, dueTime } = todo;
     const at = reminderMoment(day, dueTime, todo.reminderMinutes ?? 0, timeZone);
-    if (at <= now) continue;
+    if (at <= now || (until && at >= until)) continue;
     const when = dayText(day, dayIn(timeZone, at));
     const body = dueTime === null ? when : `${when} at ${timeText(dueTime)}`;
     reminders.push({ key: [id, at.getTime(), body, title].join("|"), todoId: id, at, title, body });
