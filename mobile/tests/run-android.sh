@@ -8,6 +8,8 @@ key() { node mobile/scripts/build-key.mjs android "$@"; }
 
 echo "App for the emulator, with the API on this machine"
 adb install apks/life-pulse-test-emulator.apk
+# Maestro writes so much that the interesting lines would be gone soon.
+adb logcat -G 64M
 adb logcat --clear
 for theme in light dark; do
   set_theme "$theme"
@@ -50,7 +52,8 @@ if wanted todo-reminder; then
   maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || {
     failed="$failed todo-reminder-open"
     echo "What Android did after the tap:"
-    adb logcat -d | grep --invert-match UiDevice | grep -E "ActivityTaskManager|ActivityStarter|Notif|$app" | tail -n 80 | cut -c1-400
+    adb logcat -d -b main,system,events | grep --invert-match UiDevice | grep -E "notification_(clicked|canceled|action)|ActivityTaskManager|$app" \
+      | tail -n 60 | cut -c1-400
     adb shell dumpsys activity activities | grep -E "ResumedActivity" || true
   }
 fi
