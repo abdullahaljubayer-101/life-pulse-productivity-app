@@ -1,4 +1,4 @@
-import { nextAfterFinishing, ruleFrom, type Category, type Habit, type Project, type RepeatChoice, type Step, type Todo } from "../src/index.ts";
+import { nextAfterFinishing, ruleFrom, type Category, type Entry, type Habit, type Project, type RepeatChoice, type Step, type Todo } from "../src/index.ts";
 
 // To-dos, projects and categories as the API answers them, for the tests of both apps. The real rules are tested in the API.
 
@@ -52,6 +52,19 @@ export const aHabit = (fields: Partial<Omit<Habit, "days">> & { days?: Partial<H
     days: days.map((one) => ({ day: "2026-12-31", count: goal, goal, isEarlier: false, ...one })),
   };
 };
+export const anEntry = (fields: Partial<Entry> = {}): Entry => ({
+  id: newId(),
+  kind: "spending",
+  amount: 18_000,
+  currency: "BDT",
+  note: "",
+  category: null,
+  day: "2026-12-31",
+  time: null,
+  createdAt: "2026-12-31T06:00:00.000Z",
+  isSample: false,
+  ...fields,
+});
 
 type Input = Record<string, unknown>;
 

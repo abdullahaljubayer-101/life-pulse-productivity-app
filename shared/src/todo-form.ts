@@ -87,12 +87,6 @@ export function todoInputOf(form: TodoForm): ChangeTodo {
   };
 }
 
-/** Only what is new, so that saving a form does not take back what another device has changed in the meantime. */
-export function changedParts(before: ChangeTodo, after: ChangeTodo): ChangeTodo {
-  const isNew = (name: string) => JSON.stringify(before[name as keyof ChangeTodo]) !== JSON.stringify(after[name as keyof ChangeTodo]);
-  return Object.fromEntries(Object.entries(after).filter(([name]) => isNew(name)));
-}
-
 /** `null` when it does not repeat, or when there is no date to start from. */
 export function repeatOf({ dueDay, every, weekdays, until }: TodoForm): RepeatChoice | null {
   if (every === "never" || dueDay === "") return null;
