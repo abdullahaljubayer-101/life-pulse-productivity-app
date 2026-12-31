@@ -8,6 +8,7 @@ import { RequestIdMiddleware } from "./common/request/request-id.middleware.ts";
 import { ValidationPipe } from "./common/validation.pipe.ts";
 import { ConfigModule } from "./config/config.module.ts";
 import { DemoModule } from "./demo/demo.module.ts";
+import { HabitsModule } from "./habits/habits.module.ts";
 import { HealthModule } from "./health/health.module.ts";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.ts";
 import { LimitsModule } from "./limits/limits.module.ts";
@@ -34,6 +35,7 @@ import { TodosModule } from "./todos/todos.module.ts";
     DemoModule,
     TodosModule,
     ProjectsModule,
+    HabitsModule,
     CategoriesModule,
     OverviewModule,
     SamplesModule,
