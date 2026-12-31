@@ -89,6 +89,26 @@ A theme or a tick shows at once and is saved a moment later. Everything like tha
 | A person can have 5,000 to-dos, 500 open ones, 100 projects and 30 categories | All open ones go to the apps in one answer, and the free database is shared |
 | A character that Postgres cannot save (number 0) is refused in the pipe that checks every input | One place, so no schema can forget it |
 
+## Habits, money and Home
+
+Approved on 31 December 2026.
+
+| Decision | Why |
+|---|---|
+| Each entry and each budget keeps its currency. Nothing is converted, and two currencies are never added together. The app says so before somebody changes the currency | A converted number would be a guess for a day in the past. Going back to the old currency shows its entries again |
+| Today does not break a streak until it is over, in the time zone of the person | The evening is still there to do it |
+| Today and the 7 days before it can be ticked off | Somebody forgets to tap, but a habit is not written down for a whole month at once |
+| A day keeps the goal that it had | Nobody loses a streak because of a higher goal |
+| "Stop" hides a habit and keeps its days. After "Start again", the streak begins at 0, and the longest one stays. "Delete" removes everything, after a question | A break is not the end, but it is also not a streak |
+| A budget counts from its month on until the next change | Most people have the same one every month |
+| Money left is the budget minus the spending. Income does not raise it. Above the budget, the app says "৳500 over budget" | A minus in front of a number is easy to miss |
+| The samples count in the numbers of money while they are there, and the page says so with a link to remove them | A new account shows what the page can do, and nobody takes it for their own money |
+| Reminders of habits and to-dos share the 50 that the app plans, the earliest first | An iPhone keeps 64 at most. **With 20 habits that all remind, 50 are enough for about two and a half days.** Whoever does not open the app for longer gets no reminder after that. Each start and each tick fills them up again |
+| Home shows the habit with the longest streak right now | It is the one that somebody wants to keep |
+| No entries in the future, and none that repeat by themselves | Money left would count something that has not happened |
+| At most 20 habits, 5,000 money entries and 30 money categories | The free database is shared |
+| Only a new habit, entry or category counts in the limit of 60 (demo) or 300 new things a day. Ticks, taps and samples do not | Using the app should never run into a limit |
+
 ## Design
 
 | Decision | Why |

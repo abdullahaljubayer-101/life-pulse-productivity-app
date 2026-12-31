@@ -4,18 +4,18 @@ One tap on "Try the demo" opens a filled app, on the phone and on the web. No ac
 
 ## What a visitor sees today
 
-A private Nadia with her profile, photo, theme, currency, time zone, export, and the emails that a real account gets. She has 25 to-dos and 2 projects, which also fill the calendar and the search. Every date is counted from today, so something is always due today. Habits, money and groups say that they are not built yet, and get their sample data in their phase.
+A private Nadia with her profile, photo, theme, currency, time zone, export, and the emails that a real account gets. She has 25 to-dos, 2 projects, 3 habits with a history, and spending and income for half a year with a budget. They also fill Home, the calendar and the search. Every date is counted from today, so something is always due today, and this month always has ৳14,350 of ৳20,000 spent. Groups say that they are not built yet, and get their sample data in their phase.
 
 ## Each visitor gets a private copy
 
-1. `POST /api/demo` makes a visit, a person called Nadia, and her data: to-dos, projects, 3 habits with a history, money for two months, and 2 groups. That is about 250 small rows, which I estimate at 100 to 200 KB.
+1. `POST /api/demo` makes a visit, a person called Nadia, and her data: to-dos, projects, 3 habits with a history, money for six months, and from phase 7 also 2 groups. That is about 250 small rows, which I estimate at 100 to 200 KB.
 2. Every row belongs to Nadia or to a group of this visit. So the normal rule "only your own things" also keeps visitors apart. No extra filter is needed.
 3. The sample members (Rafi, Tisha, Imran and others) are fixed rows for all visits. They cannot sign in, and nobody can change them.
 4. The dates are set when the visit starts, so "today" always has something in it.
 5. Coming back on the same day in the same browser or app opens the same visit.
 6. Logging in, signing up or "Leave the demo" ends the visit at once, and its place is free.
 
-**Real accounts** start with the same data, marked with "Sample". In the settings, one tap removes all of it. Before that, the app says how many samples there are, how many of them the person has changed or ticked off, and that these are deleted too. Everything else stays. An account from before phase 4 stays as it is and has a button to add the samples.
+**Real accounts** start with the same data, marked with "Sample". In the settings, one tap removes all of it. Before that, the app says how many samples there are, how many of them the person has changed or ticked off, and that these are deleted too. Everything else stays. An account from before stays as it is and has a button to add the samples. It adds only the parts that have no sample: to-dos with projects, habits, or money. While samples are in the numbers of money, the page says so and has a link to remove them.
 
 ## Chat and calls
 
@@ -33,13 +33,15 @@ Approved on 30 and 31 December 2026. All limits are counted in the database. The
 | New visits | | 100 a day | 300 open at once |
 | Messages | 200 | 600 a day | 5,000 a day |
 | Live deliveries, see below | 2,000 | 6,000 a day | 40,000 a day |
-| New to-dos, projects and categories | 60 | | |
+| New to-dos, projects, habits, money entries and categories | 60 | | |
 | Photos | 10, up to 3 MB each | 100 a day | 300 MB together, for the demo and real accounts |
 | Calls | 45 participant minutes | 120 a day | 150 a day, 4,600 a month |
 | Test payments | 5 | 20 a day | 200 a day |
 | Guests with a link | 5 | | |
 
-A real account has: 300 new to-dos, projects and categories, 500 messages, 4,000 live deliveries, 30 photos and 90 participant minutes a day.
+Ticking something off, counting a habit and adding the samples do not count as new things.
+
+A real account has: 300 new to-dos, projects, habits, money entries and categories, 500 messages, 4,000 live deliveries, 30 photos and 90 participant minutes a day.
 
 **Visits.** A visit is open for 24 hours, so 300 open at once also means about 300 new ones a day. Whoever leaves the demo frees the place at once.
 

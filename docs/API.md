@@ -40,10 +40,10 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Demo | `POST /demo`, `GET /demo/emails`, later `POST /demo/join/:code`. Leaving the demo is `POST /auth/sign-out` |
 | To-dos | `GET, POST /todos`, `GET, PATCH, DELETE /todos/:id`, `PUT, DELETE /todos/:id/done`, `PATCH /todos/:id/steps/:stepId`. All steps are part of the to-do and are changed with it |
 | Projects | `GET, POST /projects`, `GET, PATCH, DELETE /projects/:id`. `DELETE` takes `?todos=keep` or `?todos=delete` |
-| Habits | `GET, POST /habits`, `PATCH, DELETE /habits/:id`, `PUT /habits/:id/days/:day` |
-| Money | `GET, POST /money`, `PATCH, DELETE /money/:id`, `GET /money/summary/:month`, `PUT /money/budgets/:month` |
-| Categories | `GET, POST /categories`, `PATCH, DELETE /categories/:id` |
-| Overview | `GET /calendar?from=&to=` (62 days at most), `GET /search?text=`, later `GET /home` |
+| Habits | `GET, POST /habits`, `GET, PATCH, DELETE /habits/:id`, `PUT /habits/:id/days/:day` (done or not), `POST /habits/:id/days/:day/taps` (one more or one less) |
+| Money | `GET /money/months/:month` (everything about one month), `POST /money/entries`, `GET, PATCH, DELETE /money/entries/:id`, `PUT /money/budgets/:month` |
+| Categories | `GET, POST /categories`, `PATCH, DELETE /categories/:id`, for to-dos, spending and income |
+| Overview | `GET /calendar?from=&to=` (62 days at most), `GET /search?text=`, `GET /home` |
 | Sync | `POST /sync` |
 | Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/join`, `POST /groups/:id/leave`, `POST, DELETE /groups/:id/invites`, `PATCH, DELETE /groups/:id/members/:userId` |
 | Chat | `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen` |
@@ -53,8 +53,11 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Payments | `POST /payments`, `GET /payments`, `GET /payments/:id`, `GET /payments/:id/receipt`, `POST /webhooks/sslcommerz`, `GET /pro`, `GET /reports/:month` |
 | System | `GET /health`, `GET /tasks/nightly`, later `GET /version` |
 
-Today the routes for accounts, the profile, the demo, to-dos, projects, categories, the overview and the system exist, and `/api/docs` shows them. The rest comes with its phase.
+Today the routes for accounts, the profile, the demo, to-dos, projects, habits, money, categories, the overview and the system exist, and `/api/docs` shows them. The rest comes with its phase.
 
-- `PUT /todos/:id/done` and `DELETE` of it set a state and do not switch it. So the same request twice does no harm.
+- `PUT /todos/:id/done` and `DELETE` of it set a state and do not switch it. So the same request twice does no harm. The same holds for `PUT /habits/:id/days/:day`.
+- A tap on a counted habit comes with a random number. The API remembers the last ones of each day, so a tap that is sent twice counts once, and five fast taps are five.
+- `GET /money/months/:month` and `GET /home` count only the currency that the person uses now. The answer about a month names the other currencies that have entries, and two of them are never added together.
+- Amounts are whole numbers of the smallest unit, like poisha.
 - Webhooks and tasks have no session. They are checked by their signature or secret, and a payment is always checked again at the gateway.
 - `POST /files` takes the photo itself. A Vercel function accepts 4.5 MB, so the apps make photos smaller first, and the API takes at most 3 MB.

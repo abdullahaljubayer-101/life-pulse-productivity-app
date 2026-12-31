@@ -43,7 +43,7 @@ Lint rules keep the borders: a service never imports from `adapters/`, `shared/`
 
 ## NestJS modules
 
-[NESTJS.md](NESTJS.md) explains the parts of NestJS. The modules for habits, money, groups, calls, notifications and payments come with their phases.
+[NESTJS.md](NESTJS.md) explains the parts of NestJS. The modules for groups, calls, notifications and payments come with their phases.
 
 | Module | What it does |
 |---|---|
@@ -56,7 +56,7 @@ Lint rules keep the borders: a service never imports from `adapters/`, `shared/`
 | `LimitsModule` | counts how often something happens |
 | `TodosModule`, `ProjectsModule`, `CategoriesModule`, `HabitsModule`, `MoneyModule` | one module for each part of life |
 | `SamplesModule` | the sample data of the demo and of new accounts, and removing it |
-| `OverviewModule` | calendar and search, later the numbers of Home. It only reads |
+| `OverviewModule` | calendar, search and the numbers of Home. It only reads |
 | `SyncModule` | takes changes from the phone and gives back what is new |
 | `GroupsModule`, `ChatModule`, `CallsModule` | groups and invites, messages and passes for the channel, calls and their limits |
 | `FilesModule` | checks and stores photos, makes short-lived links |
@@ -206,7 +206,7 @@ Queues are in beta, and I have not tried them with NestJS on Vercel yet. If they
 These show at once and are saved behind the scenes. Both apps do it in the same way, in `api/quick-changes.ts`:
 
 1. The app keeps only what the API has said. A change that is on its way is put on top when the page is drawn, and never into what was loaded. So a late answer cannot take back a newer change.
-2. Changes of the same thing are sent one after the other, so the last tap is the last one saved. Different things do not wait for each other.
+2. Changes of the same thing are sent one after the other, so the last tap is the last one saved. Different things do not wait for each other. A tap on a counted habit says "one more" and not "now six", so taps on two devices add up.
 3. When one fails, only this one goes away again, with a message.
 4. When the last one is back, the app asks the API once for the newest state.
 
@@ -219,7 +219,17 @@ The rules are in `shared/`, so the API and both apps count in the same way: `day
 - A due day is a day on the calendar, and "today" is worked out in the time zone of the person.
 - Finishing a to-do that repeats makes the next one, with open steps. It is always in the future, and missed days are left out.
 - The rule keeps the chosen date. So the 31st becomes 28 February and then 31 March again.
-- The phone plans the next 50 reminders itself, up to 30 days ahead for to-dos that repeat, and compares them after each change and each time it is opened. When a session ends, also from another device, they are cancelled. In a demo, none comes after its end.
+- The phone plans the next 50 reminders itself, for to-dos and habits together and the earliest first, up to 30 days ahead. It compares them after each change, each tick and each time it is opened. When a session ends, also from another device, they are cancelled. In a demo, none comes after its end.
+
+## Streaks and money
+
+Also in `shared/`, in `habit-rules.ts` and `money-rules.ts`. Nothing of it is stored.
+
+- A streak is the number of days in a row that reached their goal. Today does not break it until the day is over. A person can still correct today and the 7 days before.
+- The API sends the newest days of a habit, and what was before them as one number. So a long history does not make the answer long.
+- Amounts are whole numbers in the smallest unit from the database to the screen, so nothing is ever rounded.
+- Each entry and each budget has its currency. A sum always asks for one currency, and nothing is converted.
+- Money left is the budget minus the spending. Income stands next to it. Above the budget, both apps say how much is over it.
 
 ## Offline on the phone
 

@@ -4,9 +4,9 @@ For the person who deploys. This file and `PROGRESS.md` are removed before the m
 
 The site is online at [life-pulse-web.vercel.app](https://life-pulse-web.vercel.app). In Vercel, the production branch is `main` and stays so until the final merge. `main` still has the old app. So the branch `rebuild` is put live **by hand, at the end of each phase**.
 
-## Now: to-dos, projects and the calendar
+## Now: habits, money and Home
 
-Nothing new is needed: no setting, no key, no account and no bucket. There is one migration. **Do it before the new version goes live.** The version that is live now does not care about the new tables, but the new one cannot open the demo without them.
+Nothing new is needed: no setting, no key, no account and no bucket. There is one migration, `0004-habits-money`. **Do it before the new version goes live, and put the new version live right after it.**
 
 ### 1. The new tables
 
@@ -17,40 +17,42 @@ npm ci
 npm run migrate --workspace backend
 ```
 
-It says `Done: 0003-todos`. A second run says that everything was already up to date. It makes the tables for to-dos, steps, projects and categories, and gives each account that is there already the four categories Home, Work, Health and Study. It changes nothing else.
+It says `Done: 0004-habits-money`. A second run says that everything was already up to date. It makes the tables for habits, their days, money entries and budgets. Each account that is there already gets the categories for money: Food, Rent, Transport, Fun, Phone and internet, and Salary. It changes nothing else.
 
 ### 2. Put it live, right after that
 
 1. In Vercel, open **Deployments** and find the newest one of the branch `rebuild`. Its commit is the one in the report.
 2. Open its menu (…) and choose **Promote to Production**.
 
+Between the two steps, the old version works, with two small flaws. It shows the categories for money in the list for to-dos too. And somebody who signs up in these minutes gets no categories for money. They can add them in the settings.
+
 ### 3. Check it
 
-On `https://life-pulse-web.vercel.app`.
+On `https://life-pulse-web.vercel.app`. A demo that was open before has no habits and no money: leave it and open a new one.
 
 | Step | Expected |
 |---|---|
 | Open `/api/health` | `"status":"ok"` and `"database":"postgres"` |
-| **Try the demo**, then **To-dos** | "Football with the team", "Call the landlord" with two steps, and more. A demo that was open before stays empty: leave it and open a new one |
-| Tick off three to-dos as fast as you can, then reload | all three are still ticked |
-| Tick off "Football with the team" | it moves to "Done today", and the next one is there on the same day of next week |
-| **Calendar**, then the 31st or another day with dots | the to-dos and deadlines of this day are below the month |
-| **Projects**, "Cox's Bazar trip" | 6 of 10 done. A tick changes the number at once |
-| **Add a to-do**, with "Every month" on the 31st | the hint says that a shorter month uses its last day |
-| **Search** for "charger" | "Pack for the trip", because one of its steps has this word |
-| Log in with your own account from before | it is as empty as it was. **Settings, Add sample data** fills it |
-| Tick off one of the samples, then **Settings, Remove the sample data** | it says how many go, and that you have changed or ticked off 1 of them. Your own to-dos stay |
-| **Sign up** with a new address | the account is filled, and each sample has the mark "Sample" |
-| Settings, theme **Dark**, and then very fast another currency and time zone | after a reload, all three are saved |
-| Add a photo, open its address in an own tab, remove the photo, and reload that tab after a minute | the photo does not open any more |
+| **Try the demo** | Home shows the to-dos of today, "Read 20 minutes" with 12 days, ৳5,650 left to spend, and "Cox's Bazar trip" with 6/10 |
+| Tick off a to-do on Home | the number goes up at once, and stays after a reload |
+| **Habits**: tap **Add one** at "Drink 8 glasses" as fast as you can, five times | 11 of 8 glasses. The same after a reload |
+| **Mark done** at "Read 20 minutes" | 13 days in a row, and the longest streak on its page stays 21 |
+| On its page, **Stop the habit**, then **Start the habit again** | the streak begins again, and the longest one is still there |
+| **Money, Add spending or income**: 250 for Food | ৳5,400 left |
+| **Change the budget** to 14000 | "৳600 over budget", also on Home. The month before still has ৳20,000 |
+| Settings, another currency | the hint says before that nothing is converted. Money shows nothing, and says that there are entries in Bangladeshi taka. Back to taka, everything is there again |
+| **Calendar**, today | the habits that are done, and the money of the day |
+| **Search** for "bus" | "Bus fare" and "Bus card" |
+| Log in with your own account from before | it is as it was, with no habits and no money. The button for samples in the settings adds only the parts without samples |
+| **Remove the sample data** | the samples are gone from the numbers of money too, and your own entries stay |
 
 On a phone, in Expo Go or with the newest APK ([PHONES.md](PHONES.md)):
 
 | Step | Expected |
 |---|---|
-| Add a to-do for a few minutes from now, with the reminder **At the time** | the phone asks once if the app may send notifications |
-| Close the app and wait | the reminder comes at its minute. A tap opens the to-do |
-| Tick off another to-do that has a reminder | its reminder does not come |
+| Add a habit with a reminder a few minutes from now, close the app and wait | the reminder comes at its minute. A tap opens the habit |
+| Add another one, and tick it off before its time | no reminder comes today |
+| Look at Home, Habits and Money in the light and the dark theme | the same numbers as on the web |
 
 ### If something does not work
 

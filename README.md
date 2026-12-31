@@ -2,7 +2,7 @@
 
 To-dos, projects, habits, money and group plans in one app, on the phone and on the web.
 
-> 🚧 I am rebuilding Life Pulse from the ground up on this branch. The first version was a university project from 2024. Its code is gone, but every commit of it is still in the history. You can already make an account or try the demo, and plan with to-dos, projects and a calendar. Habits, money and all other parts are built one after the other.
+> 🚧 I am rebuilding Life Pulse from the ground up on this branch. The first version was a university project from 2024. Its code is gone, but every commit of it is still in the history. You can already make an account or try the demo, plan with to-dos, projects and a calendar, build habits, and write down your money. Groups and all other parts are built one after the other.
 
 ## 🚀 Run it on your computer
 
