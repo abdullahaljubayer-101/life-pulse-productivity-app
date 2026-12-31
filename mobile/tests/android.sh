@@ -8,9 +8,17 @@ save_log() {
   echo "Crashes on the phone, if there were any:"
   adb logcat -d -b crash | grep --max-count 60 . || true
 }
-trap save_log EXIT
+finish() {
+  local result=$?
+  save_log
+  if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi
+  exit "$result"
+}
+trap finish EXIT
 
-run() { maestro test --test-output-dir results "$@"; }
+# When one story fails, the others still run. So one start shows everything that is wrong.
+failed=""
+run() { maestro test --test-output-dir results "$@" || failed="$failed ${*: -1}"; }
 
 set_theme() { adb shell cmd uimode night "$([ "$1" = dark ] && echo yes || echo no)"; }
 

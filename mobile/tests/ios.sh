@@ -10,9 +10,17 @@ save_log() {
     --predicate 'subsystem == "com.apple.UserNotifications" AND (eventMessage CONTAINS "lifepulse" OR eventMessage CONTAINS "Exponent")' > results/notification-log.txt || true
   cut -c1-250 results/notification-log.txt | tail -n 60
 }
-trap save_log EXIT
+finish() {
+  local result=$?
+  save_log
+  if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi
+  exit "$result"
+}
+trap finish EXIT
 
-run() { maestro test --test-output-dir results "$@"; }
+# When one story fails, the others still run. So one start shows everything that is wrong.
+failed=""
+run() { maestro test --test-output-dir results "$@" || failed="$failed ${*: -1}"; }
 
 # The simulator cannot list its notifications, but the part of iOS that shows them writes to the log. Takes the id of the app.
 wait_for_reminder() {
