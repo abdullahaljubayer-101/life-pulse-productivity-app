@@ -1,0 +1,187 @@
+# To-dos, projects, the calendar, the search and the sample data in one story, the same for Android and iPhone.
+# Needs: APP_ID and THEME (light or dark).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Try the demo"
+- extendedWaitUntil:
+    visible: "Good .*, Nadia"
+    timeout: 60000
+
+# A to-do with steps that comes again every day.
+- tapOn: { id: "place-add" }
+- tapOn: "To-do"
+- extendedWaitUntil:
+    visible: "New to-do"
+    timeout: 60000
+- tapOn: "What do you want to do?"
+- inputText: "Drink water"
+- pressKey: Enter
+- tapOn: "Date, .*"
+- takeScreenshot: ${THEME}-50-todo-date
+- tapOn: "Date, .*"
+- scrollUntilVisible:
+    element: "Repeat, .*"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Repeat, .*"
+- takeScreenshot: ${THEME}-51-todo-repeat
+- tapOn: "Every day"
+- scrollUntilVisible:
+    element: { id: "choice-high" }
+    centerElement: true
+    timeout: 60000
+- tapOn: { id: "choice-high" }
+- scrollUntilVisible:
+    element: "Add a step"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Add a step"
+- inputText: "Big glass"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Step 2"
+    timeout: 10000
+- inputText: "Small glass"
+- takeScreenshot: ${THEME}-52-todo-steps
+- scrollUntilVisible:
+    element: "Add the to-do"
+    timeout: 60000
+- takeScreenshot: ${THEME}-53-todo-below
+- tapOn: "Add the to-do"
+
+- extendedWaitUntil:
+    visible: "Still to do"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Big glass"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Big glass"
+- takeScreenshot: ${THEME}-54-todo-step-done
+- tapOn: { id: "tick-Drink water" }
+# It moves down to "Done today", and the one of tomorrow comes.
+- scrollUntilVisible:
+    element: "Tomorrow"
+    centerElement: true
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Drink water, every day.*"
+    timeout: 60000
+- takeScreenshot: ${THEME}-55-todo-tomorrow
+- scrollUntilVisible:
+    element: { id: "open-search" }
+    direction: UP
+    timeout: 60000
+
+- tapOn: { id: "open-search" }
+- tapOn: "What are you looking for?"
+- inputText: "small glass"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Drink water, .*"
+    timeout: 60000
+- takeScreenshot: ${THEME}-56-search
+- tapOn: { text: "Drink water, .*Tomorrow.*" }
+- extendedWaitUntil:
+    visible: "Mark as done"
+    timeout: 60000
+- takeScreenshot: ${THEME}-57-todo
+- scrollUntilVisible:
+    element: "Delete the to-do"
+    timeout: 60000
+- tapOn: "Delete the to-do"
+- scrollUntilVisible:
+    element: "Go back"
+    timeout: 60000
+- assertVisible: "Do you want to delete it.*It will not come again."
+- takeScreenshot: ${THEME}-58-todo-delete
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "What are you looking for?"
+    timeout: 60000
+- tapOn: "Back"
+
+- tapOn: { id: "view-Calendar" }
+- tapOn: "Next month"
+- extendedWaitUntil:
+    visible: "Go to today"
+    timeout: 60000
+- takeScreenshot: ${THEME}-59-calendar-next
+- tapOn: "Go to today"
+- scrollUntilVisible:
+    element: "Add a to-do on this day"
+    timeout: 60000
+- takeScreenshot: ${THEME}-60-calendar-day
+- scrollUntilVisible:
+    element: { id: "view-Projects" }
+    direction: UP
+    timeout: 60000
+
+- tapOn: { id: "view-Projects" }
+- extendedWaitUntil:
+    visible: "Cox's Bazar trip, 6 of 10 done.*"
+    timeout: 60000
+- tapOn: "Cox's Bazar trip, .*"
+- extendedWaitUntil:
+    visible: "6/10"
+    timeout: 60000
+- scrollUntilVisible:
+    element: { id: "tick-Pack for the trip" }
+    centerElement: true
+    timeout: 60000
+- tapOn: { id: "tick-Pack for the trip" }
+- scrollUntilVisible:
+    element: "7/10"
+    direction: UP
+    timeout: 60000
+- takeScreenshot: ${THEME}-61-project
+- scrollUntilVisible:
+    element: "Edit"
+    direction: UP
+    timeout: 60000
+- tapOn: "Edit"
+- tapOn: "Delete the project"
+- scrollUntilVisible:
+    element: "Go back"
+    timeout: 60000
+- assertVisible: "Keep 10 to-dos"
+- takeScreenshot: ${THEME}-62-project-delete
+- tapOn: "Delete the project"
+- extendedWaitUntil:
+    visible: "Learn the guitar, .*"
+    timeout: 60000
+- assertNotVisible: "Cox's Bazar trip, .*"
+
+- tapOn: { id: "place-Home" }
+- tapOn: { id: "open-settings" }
+- scrollUntilVisible:
+    element: "Change the categories"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Change the categories"
+- extendedWaitUntil:
+    visible: "Rename Study"
+    timeout: 60000
+- takeScreenshot: ${THEME}-63-categories
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Remove the sample data"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Remove the sample data"
+- scrollUntilVisible:
+    element: "Go back"
+    centerElement: true
+    timeout: 60000
+# The to-do that was ticked off, and the ones that have lost their project.
+- assertVisible: "You have changed or ticked off .* of them.*"
+- takeScreenshot: ${THEME}-64-samples
+- tapOn: "Remove [0-9]+ samples"
+- extendedWaitUntil:
+    visible: "All samples are removed."
+    timeout: 60000

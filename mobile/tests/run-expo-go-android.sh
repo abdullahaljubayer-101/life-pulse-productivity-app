@@ -11,5 +11,5 @@ open_in_expo_go --android
 
 run --env APP_ID="$go" mobile/tests/expo-go.yaml
 run --env APP_ID="$go" --env REMINDER_PICTURE=expo-go-5-reminder-permission mobile/tests/reminder.yaml
-wait_for_reminder
+wait_for_reminder "This is your test reminder" 60
 adb exec-out screencap -p > results/expo-go-6-reminder-shown.png

@@ -1,0 +1,63 @@
+# Adds a to-do that reminds in a few minutes, as somebody who was never asked for permission. The scripts wait for it.
+# Needs: APP_ID and NOW, the time on the phone like "23:41".
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    permissions: { all: unset }
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Try the demo"
+- extendedWaitUntil:
+    visible: "Good .*, Nadia"
+    timeout: 60000
+# The samples do not remind, so nobody is asked for anything yet.
+- assertNotVisible: "Allow"
+- tapOn: { id: "place-To-dos" }
+- tapOn: "Add a to-do"
+- tapOn: "What do you want to do?"
+- inputText: "Stretch"
+- pressKey: Enter
+- runScript:
+    file: soon.js
+    env: { NOW: "${NOW}" }
+- tapOn: ${output.day}
+- tapOn: "Time, Any time"
+- tapOn: ${output.half}
+- tapOn: ${output.hour}
+- scrollUntilVisible:
+    element: ${output.minute}
+    centerElement: true
+    timeout: 60000
+- tapOn: ${output.minute}
+- takeScreenshot: todo-reminder-1-time
+- scrollUntilVisible:
+    element: "Use this time"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Use this time"
+- scrollUntilVisible:
+    element: "Reminder, No reminder"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Reminder, No reminder"
+- scrollUntilVisible:
+    element: "At the time"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: todo-reminder-2-choices
+- tapOn: "At the time"
+- scrollUntilVisible:
+    element: { text: "Add the to-do" }
+    timeout: 60000
+- tapOn: "Add the to-do"
+- extendedWaitUntil:
+    visible: "Allow"
+    timeout: 60000
+- takeScreenshot: todo-reminder-3-permission
+- tapOn: "Allow"
+- scrollUntilVisible:
+    element: "Stretch, .*"
+    timeout: 60000
+- takeScreenshot: todo-reminder-4-planned

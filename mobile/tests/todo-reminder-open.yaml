@@ -1,0 +1,20 @@
+# Taps the reminder of todo-reminder.yaml, while the app is closed. That opens the to-do. Needs: APP_ID.
+appId: ${APP_ID}
+---
+# The script has pulled down the list of notifications on Android. An iPhone only does that for a finger.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - swipe:
+          start: 25%, 0%
+          end: 25%, 80%
+- extendedWaitUntil:
+    visible: ".*Stretch.*"
+    timeout: 30000
+- takeScreenshot: todo-reminder-5-shown
+- tapOn: ".*Stretch.*"
+- extendedWaitUntil:
+    visible: "Mark as done"
+    timeout: 120000
+- assertVisible: "Stretch"
+- takeScreenshot: todo-reminder-6-opened

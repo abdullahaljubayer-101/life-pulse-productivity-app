@@ -39,9 +39,10 @@ run() {
 
 set_theme() { adb shell cmd uimode night "$([ "$1" = dark ] && echo yes || echo no)"; }
 
+# Takes a text of the reminder, and how many seconds it can take.
 wait_for_reminder() {
-  for _ in $(seq 60); do
-    if adb shell dumpsys notification --noredact | grep --max-count 1 "This is your test reminder"; then return; fi
+  for _ in $(seq "$2"); do
+    if adb shell dumpsys notification --noredact | grep --max-count 1 "$1"; then return; fi
     sleep 1
   done
   echo "The reminder did not come"

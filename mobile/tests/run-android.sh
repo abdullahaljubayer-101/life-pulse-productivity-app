@@ -13,6 +13,7 @@ for theme in light dark; do
   set_theme "$theme"
   run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$(key x86_64 http://10.0.2.2:3001)" mobile/tests/main.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/accounts.yaml
+  run --env APP_ID="$app" --env THEME="$theme" mobile/tests/plans.yaml
 done
 set_theme light
 
@@ -34,8 +35,19 @@ echo "A reminder that the phone makes itself"
 run --env APP_ID="$app" mobile/tests/open-phone-page.yaml
 run --env APP_ID="$app" --env REMINDER_PICTURE=reminder-1-permission mobile/tests/reminder.yaml
 if wanted reminder; then
-  wait_for_reminder
+  wait_for_reminder "This is your test reminder" 60
   adb exec-out screencap -p > results/reminder-2-shown.png
+fi
+
+echo "The reminder of a to-do, with a closed app"
+run --env APP_ID="$app" --env NOW="$(adb shell date +%H:%M)" mobile/tests/todo-reminder.yaml
+if wanted todo-reminder; then
+  adb shell input keyevent KEYCODE_HOME
+  adb shell am kill "$app"
+  wait_for_reminder Stretch 600
+  date
+  adb shell cmd statusbar expand-notifications
+  maestro test --test-output-dir results --env APP_ID="$app" mobile/tests/todo-reminder-open.yaml || failed="$failed todo-reminder-open"
 fi
 
 echo "App for phones, the file that people install"

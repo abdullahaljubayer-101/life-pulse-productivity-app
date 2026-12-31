@@ -18,19 +18,22 @@ appId: ${APP_ID}
 - takeScreenshot: ${THEME}-02-home
 
 - tapOn: { id: "place-To-dos" }
-- assertVisible: "Here you will plan your day.*"
+- assertVisible: "Football with the team, .*"
 - takeScreenshot: ${THEME}-03-todos
 - tapOn: { id: "view-Calendar" }
-- assertVisible: "Here you will see everything that has a date.*"
+- assertVisible: "Go to today"
+- extendedWaitUntil:
+    visible: ".*, today, [0-9]+ things"
+    timeout: 60000
 - takeScreenshot: ${THEME}-04-calendar
 - tapOn: { id: "view-Projects" }
-- assertVisible: "Here you will split bigger plans.*"
+- assertVisible: "Cox's Bazar trip, 6 of 10 done.*"
 - takeScreenshot: ${THEME}-05-projects
 - tapOn: { id: "view-Habits" }
 - assertVisible: "Here you will tick off each day.*"
 - takeScreenshot: ${THEME}-06-habits
 - tapOn: { id: "place-add" }
-- assertVisible: "You cannot add anything yet.*"
+- assertVisible: "What do you want to add.*"
 - takeScreenshot: ${THEME}-07-add
 - tapOn: { id: "place-Money" }
 - assertVisible: "Here you will write down what comes in.*"

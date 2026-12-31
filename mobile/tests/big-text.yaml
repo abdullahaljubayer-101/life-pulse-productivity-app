@@ -31,7 +31,16 @@ appId: ${APP_ID}
     timeout: 60000
 - takeScreenshot: big-text-3-home-below
 - tapOn: { id: "place-To-dos" }
+- assertVisible: "Add a to-do"
 - takeScreenshot: big-text-4-todos
+- tapOn: "Add a to-do"
+- extendedWaitUntil:
+    visible: "What do you want to do?"
+    timeout: 60000
+- takeScreenshot: big-text-4-todo-new
+- tapOn: "Back"
+- tapOn: { id: "view-Calendar" }
+- takeScreenshot: big-text-4-calendar
 - tapOn: { id: "place-Home" }
 - scrollUntilVisible:
     element: "Look at the building blocks"

@@ -63,9 +63,9 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
-    // Maestro runs it and gives it these.
-    files: ["mobile/tests/read-code.js"],
-    languageOptions: { globals: { http: "readonly", output: "writable", EMAIL: "readonly", COUNT: "readonly" } },
+    // Maestro runs them and gives them these.
+    files: ["mobile/tests/read-code.js", "mobile/tests/soon.js"],
+    languageOptions: { globals: { http: "readonly", output: "writable", EMAIL: "readonly", COUNT: "readonly", NOW: "readonly" } },
   },
   {
     // Babel, Metro, Tailwind and Jest load their settings the old way.
