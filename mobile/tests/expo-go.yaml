@@ -5,7 +5,7 @@ appId: ${APP_ID}
 # The first bundle takes a while on a machine of GitHub. Expo Go shows its own menu once, on top of the app.
 # On a busy machine the first try to load can fail, and then Expo Go offers a second one.
 - extendedWaitUntil:
-    visible: "Look around|Continue|Try again"
+    visible: "Try the demo|Continue|Try again"
     timeout: 300000
 - runFlow:
     when:
@@ -14,7 +14,7 @@ appId: ${APP_ID}
       - takeScreenshot: expo-go-second-try
       - tapOn: "Try again"
       - extendedWaitUntil:
-          visible: "Look around|Continue"
+          visible: "Try the demo|Continue"
           timeout: 300000
 - runFlow:
     when:
@@ -29,12 +29,12 @@ appId: ${APP_ID}
       - takeScreenshot: expo-go-menu
       - tapOn: "Close|Go back|Dismiss"
 - extendedWaitUntil:
-    visible: "Look around"
+    visible: "Try the demo"
     timeout: 60000
 - takeScreenshot: expo-go-1-welcome
-- tapOn: "Look around"
+- tapOn: "Try the demo"
 - extendedWaitUntil:
-    visible: "The server is ready.*"
+    visible: "Good .*, Nadia"
     timeout: 30000
 - takeScreenshot: expo-go-2-home
 - tapOn: { id: "place-Groups" }
@@ -43,8 +43,15 @@ appId: ${APP_ID}
 - takeScreenshot: expo-go-3-calls
 - tapOn: "Back"
 - tapOn: { id: "place-Home" }
+- tapOn: { id: "open-settings" }
+- assertVisible: "You are Nadia.*"
+- takeScreenshot: expo-go-3-settings
+- tapOn: "Back"
 - scrollUntilVisible:
     element: "What works on this phone"
 - tapOn: "What works on this phone"
+- extendedWaitUntil:
+    visible: "The server is ready.*"
+    timeout: 30000
 - assertVisible: "Need the installed app. Expo Go cannot get them."
 - takeScreenshot: expo-go-4-phone

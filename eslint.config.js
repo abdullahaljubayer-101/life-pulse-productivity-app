@@ -59,8 +59,13 @@ export default defineConfig(
     rules: { "no-restricted-imports": "off" },
   },
   {
-    files: ["mobile/scripts/*.mjs"],
+    files: ["mobile/scripts/*.mjs", "mobile/tests/*.mjs"],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Maestro runs it and gives it these.
+    files: ["mobile/tests/read-code.js"],
+    languageOptions: { globals: { http: "readonly", output: "writable", EMAIL: "readonly", COUNT: "readonly" } },
   },
   {
     // Babel, Metro, Tailwind and Jest load their settings the old way.

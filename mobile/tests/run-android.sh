@@ -12,6 +12,7 @@ adb logcat --clear
 for theme in light dark; do
   set_theme "$theme"
   run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$(key x86_64 http://10.0.2.2:3001)" mobile/tests/main.yaml
+  run --env APP_ID="$app" --env THEME="$theme" mobile/tests/accounts.yaml
 done
 set_theme light
 
@@ -19,6 +20,9 @@ echo "Very big letters, for people with weak eyes"
 adb shell settings put system font_scale 2.0
 run --env APP_ID="$app" mobile/tests/big-text.yaml
 adb shell settings put system font_scale 1.0
+
+echo "A photo and the share menu"
+run --env APP_ID="$app" mobile/tests/phone-parts.yaml
 
 echo "LiveKit writes to the log when its native part starts"
 adb logcat -d | grep --ignore-case --max-count 5 webrtc

@@ -1,0 +1,178 @@
+# Makes an account with the code from the email and uses everything that belongs to it, the same for Android and iPhone.
+# Needs: APP_ID, THEME (light or dark), and newest-code.mjs on this machine.
+appId: ${APP_ID}
+---
+- evalScript: ${output.email = "phone-" + Date.now() + "@example.com"}
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+
+# Without a log-in, a link from outside opens no page of a person.
+- tapOn: "Log in"
+- assertVisible: "Forgot your password?"
+- takeScreenshot: ${THEME}-30-login
+- tapOn: "Back"
+
+- tapOn: "Sign up"
+- assertVisible: "First we send a code.*"
+- takeScreenshot: ${THEME}-31-signup
+- tapOn: "Send the code"
+- assertVisible: "Please enter your name."
+- takeScreenshot: ${THEME}-32-signup-errors
+- tapOn: "Name"
+- inputText: "Tisha"
+- pressKey: Enter
+- tapOn: "Email"
+- inputText: ${output.email}
+- pressKey: Enter
+- tapOn: "Send the code"
+- extendedWaitUntil:
+    visible: "A code is on its way.*"
+    timeout: 20000
+- takeScreenshot: ${THEME}-33-signup-code
+- tapOn: "Code from the email"
+- inputText: "000000"
+- pressKey: Enter
+- tapOn: "Go on"
+- extendedWaitUntil:
+    visible: "This code is wrong.*"
+    timeout: 20000
+
+# The app is closed while somebody looks for the email. It still waits for the code.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Sign up"
+    timeout: 60000
+- tapOn: "Sign up"
+- runScript:
+    file: read-code.js
+    env: { EMAIL: "${output.email}", COUNT: "1" }
+- tapOn: "Code from the email"
+- inputText: ${output.code}
+- pressKey: Enter
+- tapOn: "Go on"
+- extendedWaitUntil:
+    visible: "The code is right.*"
+    timeout: 20000
+- takeScreenshot: ${THEME}-34-signup-password
+- tapOn: "Password"
+- inputText: "right password 1"
+- pressKey: Enter
+- tapOn: "Make my account"
+- extendedWaitUntil:
+    visible: "Good .*, Tisha"
+    timeout: 20000
+- assertNotVisible: "Leave the demo"
+
+# Somebody stays logged in, because the phone keeps the key in its safe place.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Good .*, Tisha"
+    timeout: 60000
+- takeScreenshot: ${THEME}-35-home
+- tapOn: { id: "open-settings" }
+- assertVisible: ${output.email}
+- tapOn: { id: "choice-dark" }
+- extendedWaitUntil:
+    visible:
+      id: "choice-dark"
+      checked: true
+    timeout: 10000
+    optional: true
+- takeScreenshot: ${THEME}-36-settings-dark
+- tapOn: { id: "choice-system" }
+
+- scrollUntilVisible:
+    element: "Change password"
+    centerElement: true
+- takeScreenshot: ${THEME}-37-settings-account
+- tapOn: "Change password"
+- takeScreenshot: ${THEME}-38-password
+- tapOn: "Password now"
+- inputText: "right password 1"
+- pressKey: Enter
+- tapOn: "New password"
+- inputText: "another password 2"
+- pressKey: Enter
+- tapOn: "Save the password"
+- extendedWaitUntil:
+    visible: "Your password is changed.*"
+    timeout: 20000
+
+- scrollUntilVisible:
+    element: "Log out"
+    centerElement: true
+- tapOn: "Log out"
+- extendedWaitUntil:
+    visible: "You are logged out."
+    timeout: 20000
+
+- tapOn: "Log in"
+- tapOn: "Email"
+- inputText: ${output.email}
+- pressKey: Enter
+- tapOn: "Password"
+- inputText: "right password 1"
+- pressKey: Enter
+# The name is also in the header, and the button is the second one.
+- tapOn: { text: "Log in", index: 1 }
+- extendedWaitUntil:
+    visible: "The email or the password is wrong."
+    timeout: 20000
+- takeScreenshot: ${THEME}-39-login-wrong
+
+- tapOn: "Forgot your password?"
+- tapOn: "Email"
+- inputText: ${output.email}
+- pressKey: Enter
+- tapOn: "Send the code"
+- extendedWaitUntil:
+    visible: "If .* has a login.*"
+    timeout: 20000
+- runScript:
+    file: read-code.js
+    env: { EMAIL: "${output.email}", COUNT: "2" }
+- tapOn: "Code from the email"
+- inputText: ${output.code}
+- pressKey: Enter
+- tapOn: { text: "New password", index: 1 }
+- inputText: "third password 3"
+- pressKey: Enter
+- takeScreenshot: ${THEME}-40-forgot
+- scrollUntilVisible:
+    element: "Save and log in"
+- tapOn: "Save and log in"
+- extendedWaitUntil:
+    visible: "Good .*, Tisha"
+    timeout: 20000
+
+- tapOn: { id: "open-settings" }
+- scrollUntilVisible:
+    element: "Delete account"
+    centerElement: true
+- tapOn: "Delete account"
+- assertVisible: "Your login stays.*"
+- takeScreenshot: ${THEME}-41-delete
+- tapOn: "Your password"
+- inputText: "third password 3"
+- pressKey: Enter
+- tapOn: "Delete everything"
+- extendedWaitUntil:
+    visible: "Everything that you had in Life Pulse is deleted."
+    timeout: 20000
+- takeScreenshot: ${THEME}-42-deleted
+
+# Nobody is logged in now, so a link from outside opens the log-in and no page of a person.
+- openLink: life-pulse:///settings
+- runFlow:
+    when: { visible: "Open" }
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Forgot your password?"
+    timeout: 20000
+- assertNotVisible: "Save my data"

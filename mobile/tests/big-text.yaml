@@ -9,10 +9,18 @@ appId: ${APP_ID}
     timeout: 120000
 - takeScreenshot: big-text-1-welcome
 - scrollUntilVisible:
-    element: "Look around"
-- tapOn: "Look around"
+    element: "Log in"
+    centerElement: true
+- takeScreenshot: big-text-1-welcome-below
+- tapOn: "Log in"
+- takeScreenshot: big-text-1-login
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Try the demo"
+    centerElement: true
+- tapOn: "Try the demo"
 - extendedWaitUntil:
-    visible: "The server is ready.*"
+    visible: "Good .*, Nadia"
     timeout: 30000
 - takeScreenshot: big-text-2-home
 - scrollUntilVisible:
@@ -27,3 +35,13 @@ appId: ${APP_ID}
 - tapOn: "Look at the building blocks"
 - assertVisible: "Building blocks"
 - takeScreenshot: big-text-5-design
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: { id: "open-settings" }
+    direction: UP
+- tapOn: { id: "open-settings" }
+- takeScreenshot: big-text-6-settings
+- scrollUntilVisible:
+    element: "Time zone, .*"
+    centerElement: true
+- takeScreenshot: big-text-7-settings-below

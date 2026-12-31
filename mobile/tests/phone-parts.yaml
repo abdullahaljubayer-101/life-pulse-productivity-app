@@ -1,0 +1,41 @@
+# What the app takes from the phone: a photo from its photos, and its share menu for the data.
+# Needs: APP_ID.
+appId: ${APP_ID}
+---
+- addMedia: "photo.jpg"
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Try the demo"
+- extendedWaitUntil:
+    visible: { id: "open-settings" }
+    timeout: 30000
+- tapOn: { id: "open-settings" }
+- tapOn: "Add a photo"
+# The picker belongs to the phone, so its words are not ours.
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: parts-1-picker
+- tapOn: "Photo.*"
+- extendedWaitUntil:
+    visible: "Change photo"
+    timeout: 30000
+- assertVisible: "Saved."
+- takeScreenshot: parts-2-photo
+- tapOn: "Remove photo"
+- extendedWaitUntil:
+    visible: "Add a photo"
+    timeout: 20000
+
+- scrollUntilVisible:
+    element: "Save my data"
+    centerElement: true
+- tapOn: "Save my data"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: parts-3-share
+- extendedWaitUntil:
+    visible: ".*life-pulse-.*"
+    timeout: 10000

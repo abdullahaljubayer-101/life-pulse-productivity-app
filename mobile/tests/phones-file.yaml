@@ -4,16 +4,15 @@ appId: ${APP_ID}
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Look around"
+    visible: "Try the demo"
     timeout: 120000
-- tapOn: "Look around"
-- extendedWaitUntil:
-    visible: "The server is ready.*|Try again"
-    timeout: 60000
-- takeScreenshot: phones-file-home
+- takeScreenshot: phones-file-welcome
 - scrollUntilVisible:
     element: "What works on this phone"
 - tapOn: "What works on this phone"
+- extendedWaitUntil:
+    visible: "The server is ready.*|Try again"
+    timeout: 60000
 - scrollUntilVisible:
     element: "Version .*, build ${BUILD_KEY}"
 - takeScreenshot: phones-file

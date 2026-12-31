@@ -6,9 +6,8 @@ appId: ${APP_ID}
     clearState: true
     permissions: { all: unset }
 - extendedWaitUntil:
-    visible: "Look around"
+    visible: "Try the demo"
     timeout: 120000
-- tapOn: "Look around"
 - scrollUntilVisible:
     element: "What works on this phone"
 - tapOn: "What works on this phone"

@@ -14,7 +14,10 @@ export function TextField({ label, hint, error, ...props }: TextFieldProps) {
   const about = error ?? hint;
   return (
     <View className="gap-1.5">
-      <AppText weight="medium">{label}</AppText>
+      {/* The input has the same name, so a screen reader does not need this one too. */}
+      <AppText accessibilityElementsHidden importantForAccessibility="no" weight="medium">
+        {label}
+      </AppText>
       <TextInput
         {...props}
         accessibilityLabel={label}
