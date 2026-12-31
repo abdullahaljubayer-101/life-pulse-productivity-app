@@ -296,8 +296,8 @@ describe("the settings for plans", () => {
   it("add, rename and delete categories", async () => {
     const { api } = await open("/settings/categories");
     await screen.findByText("Study");
-    type("New category", "Garden");
-    press("Add");
+    type("New category for to-dos", "Garden");
+    fireEvent.click(screen.getAllByRole("button", { name: "Add" })[0]!);
     expect(await screen.findByText("Garden")).toBeTruthy();
     press("Rename Garden");
     type("New name for Garden", "Plants");
@@ -306,9 +306,9 @@ describe("the settings for plans", () => {
     press("Delete Plants");
     await waitFor(() => expect(screen.queryByText("Plants")).toBeNull());
     api.routes["POST /categories"] = refused(400, "invalid_input", "x", { name: "You have a category with this name already." });
-    type("New category", "home");
-    press("Add");
-    await waitFor(() => expect(errorOf("New category")).toBe("You have a category with this name already."));
+    type("New category for to-dos", "home");
+    fireEvent.click(screen.getAllByRole("button", { name: "Add" })[0]!);
+    await waitFor(() => expect(errorOf("New category for to-dos")).toBe("You have a category with this name already."));
   });
 
   it("say how many samples go and how many of them were changed, before anything is removed", async () => {

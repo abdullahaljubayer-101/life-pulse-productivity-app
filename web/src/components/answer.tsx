@@ -5,7 +5,7 @@ import { Loading } from "./loading.tsx";
 import { StateMessage } from "./state-message.tsx";
 
 interface AnswerProps<Data> {
-  /** The question to the API, from `useQuery` or `useTodos`. */
+  /** The question to the API, from `useQuery` or `usePlans`. */
   question: { data: Data | undefined; error: Error | null; isFetching: boolean; refetch: () => unknown };
   children: (data: Data) => ReactNode;
 }

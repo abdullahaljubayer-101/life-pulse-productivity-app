@@ -1,7 +1,8 @@
 import type { Day } from "./days.ts";
-import { amountInput, kindNames, readAmount } from "./money-rules.ts";
+import { amountInput, kindNames, noCategory, readAmount } from "./money-rules.ts";
 import { entryKinds, type Entry, type EntryKind, type NewEntry } from "./money.ts";
 import type { Currency } from "./preferences.ts";
+import type { MoneyCategory } from "./todo.ts";
 
 /** What stands in the inputs. An empty text means that nothing is chosen. */
 export interface EntryForm {
@@ -42,3 +43,7 @@ export const entryInputOf = (form: EntryForm, currency: Currency): NewEntry => (
 });
 
 export const kindOptions = entryKinds.map((value) => ({ value, name: kindNames[value] }));
+export const moneyCategoryOptions = (categories: MoneyCategory[], kind: EntryKind) => [
+  { value: "", name: noCategory },
+  ...categories.filter((one) => one.kind === kind).map(({ id, name }) => ({ value: id, name })),
+];

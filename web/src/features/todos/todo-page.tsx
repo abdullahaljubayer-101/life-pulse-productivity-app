@@ -11,13 +11,13 @@ import { Button } from "../../components/button.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
 import { todoQuery, useRefreshPlans } from "../plans/plans.ts";
 import { useBack } from "../plans/use-back.ts";
-import { useTick, useTodos } from "../plans/use-todos.ts";
+import { useTick, usePlans } from "../plans/use-plans.ts";
 import { TodoForm } from "./todo-form.tsx";
 
 export function TodoPage() {
   const { id = "" } = useParams();
   usePageTitle("To-do");
-  const question = useTodos(todoQuery(id));
+  const question = usePlans(todoQuery(id));
   return <Answer question={question}>{({ todos: [todo] }) => todo && <OneTodo key={todo.id} todo={todo} />}</Answer>;
 }
 

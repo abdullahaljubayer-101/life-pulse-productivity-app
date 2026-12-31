@@ -19,7 +19,7 @@ test("a phone has the bottom bar, and To-dos holds calendar, projects and habits
 
   await bar.getByRole("link", { name: "Add" }).click();
   await page.getByRole("link", { name: "Income or spending" }).click();
-  await expect(page).toHaveURL("/money");
+  await expect(page).toHaveURL("/money/new");
 });
 
 for (const width of [768, 1280]) {

@@ -1,19 +1,17 @@
-import { greetingAt, hourOf, longDate, sections, type SectionKey } from "@life-pulse/shared";
+import { greetingAt, homeTexts, hourOf, longDate, sections, type Home } from "@life-pulse/shared";
 import { Link } from "react-router";
-import { blockColors } from "../components/block-colors.ts";
+import { Answer } from "../components/answer.tsx";
 import { ButtonLink } from "../components/button.tsx";
-import { sectionIcons } from "../components/section-icons.ts";
+import { HomeTile, TileText } from "../features/home/home-tile.tsx";
+import { HabitTile } from "../features/home/habit-tile.tsx";
+import { MoneyTile } from "../features/home/money-tile.tsx";
+import { ProjectTile } from "../features/home/project-tile.tsx";
+import { TodosTile } from "../features/home/todos-tile.tsx";
+import { homeQuery } from "../features/plans/plans.ts";
+import { usePlans } from "../features/plans/use-plans.ts";
 import { MyAvatar } from "../features/session/my-avatar.tsx";
 import { useProfile } from "../features/session/use-session.ts";
 import { usePageTitle } from "./use-page-title.ts";
-
-const tiles: { key: SectionKey; place: string }[] = [
-  { key: "todos", place: "col-span-full min-h-44 lg:col-span-2" },
-  { key: "habits", place: "min-h-36" },
-  { key: "money", place: "min-h-36" },
-  { key: "groups", place: "col-span-full min-h-24 lg:col-span-2 lg:min-h-36" },
-  { key: "projects", place: "col-span-full min-h-24 lg:col-span-2 lg:min-h-36" },
-];
 
 export function HomePage() {
   usePageTitle("Home");
@@ -36,29 +34,21 @@ export function HomePage() {
           <MyAvatar size={48} />
         </Link>
       </header>
-      <ul className="grid grid-pair gap-2.5 lg:grid-cols-4">
-        {tiles.map(({ key, place }) => {
-          const Icon = sectionIcons[key];
-          return (
-            <li key={key} className={`flex ${place}`}>
-              <Link
-                to={`/${key}`}
-                className={`flex grow flex-col justify-between gap-4 rounded-block p-5 transition-opacity hover:opacity-90 ${blockColors[sections[key].color]}`}
-              >
-                <Icon aria-hidden size={28} />
-                <span className="text-2xl font-semibold">{sections[key].name}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="px-1 text-quiet-text">
-        These parts are built one after the other. The{" "}
-        <Link to="/design" className="font-medium text-text underline">
-          building blocks
-        </Link>{" "}
-        are ready.
-      </p>
+      <Answer question={usePlans(homeQuery)}>{(home) => <Tiles home={home} />}</Answer>
     </>
+  );
+}
+
+function Tiles({ home: { todos, habits, money, project } }: { home: Home }) {
+  return (
+    <div className="grid grid-pair gap-2.5 lg:grid-cols-3">
+      <TodosTile todos={todos} className="col-span-full lg:col-span-1 lg:row-span-2" />
+      <MoneyTile money={money} className="order-2 lg:order-none lg:row-span-2" />
+      <HabitTile habits={habits} className="order-1 lg:order-none" />
+      <ProjectTile project={project} className="order-4 col-span-full lg:order-none lg:col-span-1" />
+      <HomeTile section="groups" name={sections.groups.name} className="order-3 col-span-full lg:order-none">
+        <TileText>{homeTexts.notBuilt}</TileText>
+      </HomeTile>
+    </div>
   );
 }

@@ -9,8 +9,8 @@ import { usePageTitle } from "./use-page-title.ts";
 const kinds: { key: SectionKey; name: string; to: string; isSoon?: boolean }[] = [
   { key: "todos", name: "To-do", to: "/todos/new" },
   { key: "projects", name: "Project", to: "/projects/new" },
-  { key: "habits", name: "Habit", to: "/habits", isSoon: true },
-  { key: "money", name: "Income or spending", to: "/money", isSoon: true },
+  { key: "habits", name: "Habit", to: "/habits/new" },
+  { key: "money", name: "Income or spending", to: "/money/new" },
   { key: "groups", name: "Group", to: "/groups", isSoon: true },
 ];
 

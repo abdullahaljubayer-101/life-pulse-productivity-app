@@ -26,6 +26,11 @@ const openTrip = async (page: Page) => {
   await page.getByRole("heading", { name: "Next" }).waitFor();
 };
 
+const openHabit = async (page: Page, name: string) => {
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("heading", { name: "The last days" }).waitFor();
+};
+
 /** Every page of the web app. A new page only needs a line here to get all checks and pictures. */
 export const pages: Record<string, PageToCheck> = {
   welcome: { path: "/" },
@@ -53,8 +58,8 @@ export const pages: Record<string, PageToCheck> = {
   "login-needed": { path: "/home", prepare: (page) => page.getByText("Please log in first.").waitFor() },
   forgot: { path: "/forgot" },
   "forgot-code": { path: "/forgot", prepare: waitForCode("reset") },
-  home: { path: "/home", as: "visitor" },
-  "home-account": { path: "/home", as: "person" },
+  home: { path: "/home", as: "visitor", prepare: (page) => page.getByText("12 days").waitFor() },
+  "home-account": { path: "/home", as: "person", prepare: (page) => page.getByText("12 days").waitFor() },
   todos: { path: "/todos", as: "visitor", prepare: (page) => page.getByText("Call the landlord").waitFor() },
   "todos-account": { path: "/todos", as: "person", prepare: (page) => page.getByText("Call the landlord").waitFor() },
   "todo-new": { path: "/todos/new", as: "visitor" },
@@ -93,9 +98,59 @@ export const pages: Record<string, PageToCheck> = {
   },
   search: { path: "/search?text=trip", as: "visitor", prepare: (page) => page.getByText("Pack for the trip").waitFor() },
   "search-nothing": { path: "/search?text=xyz", as: "visitor", prepare: (page) => page.getByText("Nothing found").waitFor() },
-  habits: { path: "/habits", as: "visitor" },
+  "search-money": { path: "/search?text=re", as: "visitor", prepare: (page) => page.getByText("Read 20 minutes").waitFor() },
+  habits: { path: "/habits", as: "visitor", prepare: (page) => page.getByText("6 of 8 glasses today").waitFor() },
+  "habits-account": { path: "/habits", as: "person", prepare: (page) => page.getByText("6 of 8 glasses today").waitFor() },
+  "habit-new": { path: "/habits/new", as: "visitor" },
+  "habit-new-errors": {
+    path: "/habits/new",
+    as: "visitor",
+    prepare: async (page) => {
+      await page.getByText("Many times a day").click();
+      await page.getByLabel("How many times a day?").fill("1000");
+      await page.getByRole("button", { name: "Add the habit" }).click();
+      await page.getByText("Please write a name.").waitFor();
+    },
+  },
+  habit: { path: "/habits", as: "visitor", prepare: (page) => openHabit(page, "Read 20 minutes") },
+  "habit-counted": {
+    path: "/habits",
+    as: "visitor",
+    prepare: async (page) => {
+      await openHabit(page, "Drink 8 glasses");
+      await page.getByRole("button", { name: "Delete the habit" }).click();
+      await page.getByText("To keep them, stop the habit instead.").waitFor();
+    },
+  },
   groups: { path: "/groups", as: "visitor" },
-  money: { path: "/money", as: "visitor" },
+  money: { path: "/money", as: "visitor", prepare: (page) => page.getByText("Where it went").waitFor() },
+  "money-account": {
+    path: "/money",
+    as: "person",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Change the budget" }).click();
+      await page.getByLabel(/^Budget for/).waitFor();
+    },
+  },
+  "money-nothing": { path: "/money?month=2020-01", as: "visitor", prepare: (page) => page.getByText("Nothing in this month").waitFor() },
+  "money-new": { path: "/money/new", as: "visitor" },
+  "money-new-errors": {
+    path: "/money/new",
+    as: "visitor",
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Add it" }).click();
+      await page.getByText("Please write an amount, like 250 or 250.50.").waitFor();
+    },
+  },
+  "money-entry": {
+    path: "/money",
+    as: "visitor",
+    prepare: async (page) => {
+      await page.getByRole("link", { name: /^Lunch/ }).click();
+      await page.getByRole("button", { name: "Delete the entry" }).click();
+      await page.getByText("Do you want to delete this entry?").waitFor();
+    },
+  },
   add: { path: "/add", as: "visitor" },
   design: { path: "/design", as: "visitor" },
   "settings-demo": { path: "/settings", as: "visitor" },

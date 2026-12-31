@@ -2,6 +2,7 @@ import {
   accountTexts,
   currencies,
   doneSchema,
+  moneyTexts,
   nameSchema,
   planTexts,
   profileSchema,
@@ -106,6 +107,7 @@ function LooksPart() {
       <ChoiceRow label="Theme" choices={themeChoices} value={theme} onChange={(value) => save.mutate({ theme: value })} />
       <SelectField
         label="Currency"
+        hint={moneyTexts.currency}
         choices={currencyChoices}
         value={currency}
         onChange={(event) => save.mutate({ currency: event.target.value as Currency })}

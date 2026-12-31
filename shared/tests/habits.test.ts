@@ -109,7 +109,7 @@ test("the texts say how a habit goes", () => {
   expect(habitRuleText(aHabit({ reminderTime: "20:00" }))).toBe("Every day, reminder at 8:00 pm");
   expect([habitRuleText(aHabit(water)), habitRuleText(aHabit({ goal: 3 }))]).toEqual(["8 glasses a day", "3 a day"]);
   expect(daysToTick(today).map((day) => shortDayText(day, today))).toEqual([
-    "Today", "Yesterday", "Tuesday", "Monday", "Sunday", "Saturday", "Friday", "Thursday",
+    "Today", "Yesterday", "Tuesday", "Monday", "Sunday", "Saturday", "Friday", "Last Thursday",
   ]);
 });
 

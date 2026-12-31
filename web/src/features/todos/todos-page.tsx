@@ -8,7 +8,7 @@ import { PageHeader } from "../../components/page-header.tsx";
 import { SearchLink } from "../../components/search-link.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { todosQuery } from "../plans/plans.ts";
-import { useCalmTodos, useTodos } from "../plans/use-todos.ts";
+import { useCalmTodos, usePlans } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { TodoList } from "./todo-list.tsx";
 
@@ -20,7 +20,7 @@ export function TodosPage() {
       <PageHeader title={name} color={color} action={<SearchLink />}>
         <DayTabs />
       </PageHeader>
-      <Answer question={useTodos(todosQuery)}>{({ todos }) => <Lists todos={todos} />}</Answer>
+      <Answer question={usePlans(todosQuery)}>{({ todos }) => <Lists todos={todos} />}</Answer>
     </>
   );
 }

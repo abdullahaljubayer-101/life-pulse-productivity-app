@@ -13,14 +13,14 @@ import { ErrorText } from "../../components/error-text.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { projectQuery, useRefreshPlans } from "../plans/plans.ts";
-import { useCalmTodos, useTodos } from "../plans/use-todos.ts";
+import { useCalmTodos, usePlans } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { TodoList } from "../todos/todo-list.tsx";
 
 export function ProjectPage() {
   const { id = "" } = useParams();
   usePageTitle("Project");
-  return <Answer question={useTodos(projectQuery(id))}>{({ project, todos }) => <OneProject project={project} todos={todos} />}</Answer>;
+  return <Answer question={usePlans(projectQuery(id))}>{({ project, todos }) => <OneProject project={project} todos={todos} />}</Answer>;
 }
 
 function OneProject({ project, todos }: { project: Project; todos: Todo[] }) {

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aProject, aTodo } from "../../shared/tests/fake-plans.ts";
+import { aHabit, anEntry, aProject, aTodo } from "../../shared/tests/fake-plans.ts";
 import { ErrorPage } from "../src/app/error-page.tsx";
 import { pageFrom } from "../src/app/load-page.ts";
 import { heading, press } from "./helpers.ts";
@@ -83,8 +83,9 @@ describe("the pages", () => {
     ["/projects/new", "New project"],
     ["/search", "Search"],
     ["/habits", "Habits"],
+    ["/habits/new", "New habit"],
+    ["/money/new", "Spending or income"],
     ["/groups", "Groups"],
-    ["/money", "Money"],
     ["/add", "Add"],
     ["/design", "Building blocks"],
     ["/settings", "Settings"],
@@ -101,7 +102,7 @@ describe("the pages", () => {
 
   it("say so when a part is not built yet", async () => {
     fakeApi(tisha);
-    await openApp("/money");
+    await openApp("/groups");
     expect(await screen.findByRole("heading", { name: "Not built yet" })).toBeTruthy();
   });
 
@@ -109,19 +110,20 @@ describe("the pages", () => {
     fakeApi(tisha);
     await openApp("/home");
     await heading(/Tisha/);
-    fireEvent.click(within(screen.getAllByRole("navigation", { name: "Main" })[0]!).getByRole("link", { name: "Money" }));
-    await heading("Money");
+    fireEvent.click(within(screen.getAllByRole("navigation", { name: "Main" })[0]!).getByRole("link", { name: "Groups" }));
+    await heading("Groups");
     expect(document.activeElement).toBe(screen.getByRole("main"));
   });
 });
 
 const publicPages = ["/", "/forgot", "/login", "/signup"];
 const privatePages = [
-  "/add", "/calendar", "/calendar?day=DAY", "/design", "/groups", "/habits", "/home", "/money", "/projects", "/projects/ID", "/projects/ID/edit", "/projects/new", "/search",
+  "/add", "/calendar", "/calendar?day=DAY", "/groups", "/habits", "/habits/ID", "/habits/new", "/home", "/money", "/money/ID", "/money/new",
+  "/money?month=MONTH", "/projects", "/projects/ID", "/projects/ID/edit", "/projects/new", "/search",
   "/settings", "/settings/categories", "/todos", "/todos/ID", "/todos/new", "/todos/new?day=DAY", "/todos/new?project=ID",
 ];
 /** Without the parts that are different in each run. */
-const withoutIds = (path: string) => path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "ID").replace(/\d{4}-\d\d-\d\d/, "DAY");
+const withoutIds = (path: string) => path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "ID").replace(/\d{4}-\d\d-\d\d/, "DAY").replace(/\d{4}-\d\d$/, "MONTH");
 
 it.each([
   ["a visitor", null, publicPages],
@@ -132,6 +134,8 @@ it.each([
   routes["GET /demo/emails"] = ok({ emails: [] });
   plans.projects.push(aProject());
   plans.todos.push(aTodo({ dueDay: dayIn("Asia/Dhaka", new Date()), project: plans.projects[0] }));
+  plans.habits.push(aHabit(), aHabit({ stoppedAt: "2026-12-30T12:00:00.000Z" }));
+  plans.entries.push(anEntry({ day: dayIn("Asia/Dhaka", new Date()) }));
   const [open, seen] = [["/", ...(profile ? ["/home"] : [])], new Set<string>()];
   while (open.length > 0) {
     const path = open.pop()!;
@@ -139,8 +143,7 @@ it.each([
     seen.add(path);
     await openApp(path);
     if (!publicPages.includes(path)) await screen.findAllByRole("navigation", { name: "Main" });
-    // The page with the building blocks shows how loading looks.
-    if (profile && ![...publicPages, "/design"].includes(path)) await waitFor(() => expect(screen.queryByText("Loading")).toBeNull());
+    if (profile && !publicPages.includes(path)) await waitFor(() => expect(screen.queryByText("Loading")).toBeNull());
     if (profile && path === "/") await screen.findByRole("link", { name: "Open Life Pulse" });
     expect(screen.queryByText("This page does not exist")).toBeNull();
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href")!);

@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { Link } from "react-router";
 import { Tag } from "../../components/tag.tsx";
 import { useHere } from "../plans/use-back.ts";
-import { useTick } from "../plans/use-todos.ts";
+import { useTick } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 
 interface TodoRowProps {

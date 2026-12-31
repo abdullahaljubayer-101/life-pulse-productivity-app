@@ -100,7 +100,10 @@ export function habitRuleText({ goal, unit, reminderTime }: Habit): string {
   return reminderTime === null ? often : `${often}, reminder at ${timeText(reminderTime)}`;
 }
 
-/** "Today", "Yesterday" or the weekday, because it is never more than a week ago. */
+/** "Today", "Yesterday", "Tuesday" or "Last Thursday", because it is never more than a week ago. */
 export function shortDayText(day: Day, today: Day): string {
-  return day >= addDays(today, -1) ? dayText(day, today) : weekdayNames[weekdayOf(day) - 1]!;
+  if (day >= addDays(today, -1)) return dayText(day, today);
+  const name = weekdayNames[weekdayOf(day) - 1]!;
+  // It has the same name as today.
+  return day === addDays(today, -7) ? `Last ${name}` : name;
 }

@@ -11,7 +11,7 @@ import { DayTabs } from "../../components/day-tabs.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
 import { SearchLink } from "../../components/search-link.tsx";
 import { calendarQuery } from "../plans/plans.ts";
-import { useTodos } from "../plans/use-todos.ts";
+import { usePlans } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { DayItem } from "./day-item.tsx";
 import { MonthGrid } from "./month-grid.tsx";
@@ -28,7 +28,7 @@ export function CalendarPage() {
 
   const { year, month } = partsOfDay(day);
   const [from, to] = [dayFrom(year, month, 1), dayFrom(year, month, daysInMonth(year, month))];
-  const { data, ...question } = useTodos(calendarQuery(from, to));
+  const { data, ...question } = usePlans(calendarQuery(from, to));
   const items = useMemo(() => data && calendarItems(data, { from, to, today }), [data, from, to, today]);
 
   return (

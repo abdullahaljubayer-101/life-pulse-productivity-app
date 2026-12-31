@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   amountInput, changeEntryForm, changedParts, checkInputs, currencyCodes, emptyEntryForm, emptyHabitForm, entriesByDay, entryAmount, entryDetail, entryFormOf, entryInputOf,
   entryTitle, firstEntries, habitFormOf, habitInputOf, isMonth, moneyLeft, moneyText, monthAfter, monthNameText, monthOf, mostMoney, newEntrySchema, newHabitSchema,
-  readAmount, setBudgetSchema, shareOf, shortMonthName, spentText,
+  moneyTexts, nextMonthOf, pictureOf, readAmount, setBudgetSchema, shareOf, shortAmount, shortMonthName, spentText,
 } from "../src/index.ts";
 import { aHabit, anEntry } from "./fake-plans.ts";
 
@@ -125,4 +125,19 @@ test("the form for a habit", () => {
   expect(checkInputs(newHabitSchema, habitInputOf({ ...emptyHabitForm, name: "x", often: "counted", goal: "two" }))).toEqual({
     errors: { goal: "Please use a whole number from 1 to 999." },
   });
+});
+
+test("short amounts fit below a bar", () => {
+  const texts = [0, 49, 99_900, 99_950, 1_435_000, 9_996_000, 12_345_600, 99_949_900, 99_950_000, 125_000_000, 99_999_999_999, 500_000_000_000];
+  expect(texts.map(shortAmount)).toEqual(["0", "0", "999", "1k", "14.4k", "100k", "123k", "999k", "1m", "1.3m", "1bn", "5bn"]);
+});
+
+test("the pictures of entries follow the first categories, and the texts name every other currency", () => {
+  const pictures = [{ name: "Food" }, { name: "PHONE AND INTERNET" }, { name: "Own" }, null].map((one) =>
+    pictureOf({ kind: "spending", category: one && { id: "1", ...one } }),
+  );
+  expect([...pictures, pictureOf({ kind: "income", category: null })]).toEqual(["food", "phone", "other", "other", "income"]);
+  expect(moneyTexts.otherCurrencies(["USD"])).toContain("another currency: US dollar.");
+  expect(moneyTexts.otherCurrencies(["USD", "EUR", "GBP"])).toContain("US dollar, Euro and British pound.");
+  expect([nextMonthOf("2026-11", "2026-12"), nextMonthOf("2026-12", "2026-12")]).toEqual(["2026-12", null]);
 });

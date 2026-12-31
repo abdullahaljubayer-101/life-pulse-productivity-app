@@ -1,14 +1,16 @@
-import { dayIn, daysLeftText, maxLengths, planTexts, type Project, type Todo } from "@life-pulse/shared";
+import { dayIn, daysLeftText, maxLengths, planTexts, sections, type Day, type Found, type Project } from "@life-pulse/shared";
 import { SearchX } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { usePageTitle } from "../../app/use-page-title.ts";
 import { Answer } from "../../components/answer.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { TextField } from "../../components/text-field.tsx";
+import { HabitRows } from "../habits/habit-rows.tsx";
+import { EntryRow } from "../money/entry-row.tsx";
 import { searchQuery } from "../plans/plans.ts";
-import { useTodos } from "../plans/use-todos.ts";
+import { usePlans } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { TodoList } from "../todos/todo-list.tsx";
 
@@ -48,12 +50,12 @@ export function SearchPage() {
 function Results({ text }: { text: string }) {
   return (
     <div aria-live="polite" className="flex max-w-2xl flex-col gap-6 px-1">
-      <Answer question={useTodos(searchQuery(text))}>
-        {({ todos, projects }) =>
-          todos.length + projects.length === 0 ? (
+      <Answer question={usePlans(searchQuery(text))}>
+        {(found) =>
+          Object.values(found).every((list) => list.length === 0) ? (
             <StateMessage icon={SearchX} title="Nothing found" text={planTexts.nothingFound} />
           ) : (
-            <Found todos={todos} projects={projects} />
+            <Lists found={found} />
           )
         }
       </Answer>
@@ -61,27 +63,55 @@ function Results({ text }: { text: string }) {
   );
 }
 
-function Found({ todos, projects }: { todos: Todo[]; projects: Project[] }) {
+function Lists({ found: { todos, projects, habits, entries } }: { found: Found }) {
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
   return (
     <>
-      <TodoList name="To-dos" todos={todos} now={todos} />
+      <TodoList name={sections.todos.name} todos={todos} now={todos} />
       {projects.length > 0 && (
-        <section>
-          <h2 className="pb-1 text-xl font-semibold">Projects</h2>
+        <FoundPart name={sections.projects.name}>
+          <ProjectRows projects={projects} today={today} />
+        </FoundPart>
+      )}
+      {habits.length > 0 && (
+        <FoundPart name={sections.habits.name}>
+          <HabitRows habits={habits} />
+        </FoundPart>
+      )}
+      {entries.length > 0 && (
+        <FoundPart name={sections.money.name}>
           <ul>
-            {projects.map(({ id, name, deadline, finishedAt }) => (
-              <li key={id} className="border-b border-line">
-                <Link to={`/projects/${id}`} className="flex min-h-14 flex-col justify-center py-2">
-                  <span className="font-medium wrap-anywhere">{name}</span>
-                  <span className="text-sm text-quiet-text">{finishedAt ? "Finished" : deadline && daysLeftText(deadline, today)}</span>
-                </Link>
-              </li>
+            {entries.map((entry) => (
+              <EntryRow key={entry.id} entry={entry} today={today} />
             ))}
           </ul>
-        </section>
+        </FoundPart>
       )}
     </>
+  );
+}
+
+function FoundPart({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="pb-1 text-xl font-semibold">{name}</h2>
+      {children}
+    </section>
+  );
+}
+
+function ProjectRows({ projects, today }: { projects: Project[]; today: Day }) {
+  return (
+    <ul>
+      {projects.map(({ id, name, deadline, finishedAt }) => (
+        <li key={id} className="border-b border-line">
+          <Link to={`/projects/${id}`} className="flex min-h-14 flex-col justify-center py-2">
+            <span className="font-medium wrap-anywhere">{name}</span>
+            <span className="text-sm text-quiet-text">{finishedAt ? "Finished" : deadline && daysLeftText(deadline, today)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -49,8 +49,10 @@ export function monthNameText(month: Month, today: Day): string {
   const name = monthNames[number - 1]!;
   return year === partsOfDay(today).year ? name : `${name} ${year}`;
 }
+/** Like "December". */
+export const monthName = (month: Month): string => monthNames[partsOfDay(firstDayOf(month)).month - 1]!;
 /** Like "Dec", for below a chart. */
-export const shortMonthName = (month: Month): string => monthNames[partsOfDay(firstDayOf(month)).month - 1]!.slice(0, 3);
+export const shortMonthName = (month: Month): string => monthName(month).slice(0, 3);
 
 export interface MoneyLeft {
   label: string;
@@ -80,8 +82,9 @@ export const kindNames: Record<EntryKind, string> = { spending: "Spending", inco
 export const entryTitle = ({ note, category, kind }: Pick<Entry, "note" | "category" | "kind">): string => note || category?.name || kindNames[kind];
 /** The line below the title, like "4:00 pm, Food". What is the title already is left out. */
 export function entryDetail(entry: Entry, today?: Day): string {
-  const { day, time, note, category } = entry;
-  return [today !== undefined && dayText(day, today), time !== null && timeText(time), note && category?.name].filter(Boolean).join(", ");
+  const { day, time, category } = entry;
+  const name = category?.name === entryTitle(entry) ? null : category?.name;
+  return [today !== undefined && dayText(day, today), time !== null && timeText(time), name].filter(Boolean).join(", ");
 }
 /** Income has a plus. */
 export const entryAmount = ({ kind, amount, currency }: Entry): string => `${kind === "income" ? "+" : ""}${moneyText(amount, currency)}`;

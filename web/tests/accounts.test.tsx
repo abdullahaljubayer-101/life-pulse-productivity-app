@@ -50,7 +50,7 @@ describe("the demo", () => {
 describe("a page that needs a log-in", () => {
   it("is not shown to a stranger, and comes back after the log-in", async () => {
     const api = fakeApi(null);
-    const { pathNow } = await openApp("/money");
+    const { pathNow } = await openApp("/groups");
     await heading("Log in");
     expect(screen.getByRole("status").textContent).toBe("Please log in first.");
     expect(screen.queryByText("Not built yet")).toBeNull();
@@ -66,8 +66,8 @@ describe("a page that needs a log-in", () => {
       return signedIn()();
     };
     press("Log in");
-    await heading("Money");
-    expect(pathNow()).toBe("/money");
+    await heading("Groups");
+    expect(pathNow()).toBe("/groups");
   });
 
   it("closes as soon as the API says that the session is over", async () => {

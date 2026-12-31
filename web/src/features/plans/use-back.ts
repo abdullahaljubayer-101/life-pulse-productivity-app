@@ -6,7 +6,9 @@ interface Back {
   name: string;
 }
 
-const names: Record<string, string> = { todos: "To-dos", projects: "Project", calendar: "Calendar", search: "Search" };
+const names: Record<string, string> = {
+  home: "Home", todos: "To-dos", projects: "Project", habits: "Habits", money: "Money", calendar: "Calendar", search: "Search",
+};
 
 /** Give it to a link as its state. The next page then knows where somebody has come from. */
 export function useHere(): { back: Back } {

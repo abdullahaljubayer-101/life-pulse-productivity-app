@@ -1,4 +1,6 @@
-import { categorySchema, maxLengths, newCategorySchema, nothingSchema, planTexts, type Category } from "@life-pulse/shared";
+import {
+  categorySchema, maxLengths, nothingSchema, planTexts, renameCategorySchema, type Categories, type Category, type CategoryKind,
+} from "@life-pulse/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { sendToApi } from "../../api/client.ts";
@@ -7,36 +9,60 @@ import { Answer } from "../../components/answer.tsx";
 import { Button } from "../../components/button.tsx";
 import { ErrorText } from "../../components/error-text.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
+import { Part } from "../../components/part.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { useForm } from "../../components/use-form.ts";
 import { categoriesQuery, useRefreshPlans } from "../plans/plans.ts";
 
 export function CategoriesPage() {
   usePageTitle("Categories");
-  const refresh = useRefreshPlans();
   return (
     <>
       <PageHeader title="Categories" color="quietSurface" back={{ to: "/settings", name: "Settings" }}>
         <p>{planTexts.categories}</p>
       </PageHeader>
-      <div className="flex max-w-md flex-col gap-6 px-1">
-        <Answer question={useQuery(categoriesQuery)}>
-          {({ categories }) => (
-            <ul>
-              {categories.map((category) => (
-                <CategoryRow key={category.id} category={category} />
-              ))}
-            </ul>
-          )}
-        </Answer>
-        <NameForm
-          label="New category"
-          button="Add"
-          send={(input) => sendToApi("POST", "/categories", categorySchema, input)}
-          onDone={() => refresh()}
-        />
-      </div>
+      <Answer question={useQuery(categoriesQuery)}>
+        {(categories) => (
+          <div className="grid items-start gap-10 px-1 lg:grid-cols-3">
+            {kinds.map((kind) => (
+              <KindPart key={kind.name} {...kind} categories={kind.of(categories)} />
+            ))}
+          </div>
+        )}
+      </Answer>
     </>
+  );
+}
+
+interface Kind {
+  kind: CategoryKind;
+  name: string;
+  /** The name of the input, because there are three of them on this page. */
+  add: string;
+  of: (all: Categories) => Category[];
+}
+const kinds: Kind[] = [
+  { kind: "todo", name: "For to-dos", add: "New category for to-dos", of: ({ categories }) => categories },
+  { kind: "spending", name: "For spending", add: "New category for spending", of: ({ money }) => money.filter(({ kind }) => kind === "spending") },
+  { kind: "income", name: "For income", add: "New category for income", of: ({ money }) => money.filter(({ kind }) => kind === "income") },
+];
+
+function KindPart({ kind, name, add, categories }: Kind & { categories: Category[] }) {
+  const refresh = useRefreshPlans();
+  return (
+    <Part title={name}>
+      <ul className="-mt-3 empty:hidden">
+        {categories.map((category) => (
+          <CategoryRow key={category.id} category={category} />
+        ))}
+      </ul>
+      <NameForm
+        label={add}
+        button="Add"
+        send={(input) => sendToApi("POST", "/categories", categorySchema, { ...input, kind })}
+        onDone={() => refresh()}
+      />
+    </Part>
   );
 }
 
@@ -88,7 +114,7 @@ interface NameFormProps {
 function NameForm({ label, first = "", button, send, onDone }: NameFormProps) {
   const [name, setName] = useState(first);
   const { form, errors, message, isSending } = useForm({
-    schema: newCategorySchema,
+    schema: renameCategorySchema,
     read: () => ({ name }),
     send,
     onDone: async () => {
