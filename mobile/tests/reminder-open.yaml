@@ -7,12 +7,15 @@ appId: ${APP_ID}
     visible: ".*Stretch.*"
     timeout: 540000
 - takeScreenshot: ${KIND}-reminder-5-shown
-- tapOn: ".*Stretch.*"
+# On an iPhone, it stays at the top only for some seconds, so this does not wait until nothing moves any more.
+- tapOn:
+    text: ".*Stretch.*"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "${TEXT}"
     timeout: 60000
     optional: true
-# On an iPhone, it stays at the top only for some seconds. If the tap came too late, it is in the list of notifications.
+# If the tap came too late, it is in the list of notifications.
 - runFlow:
     when: { platform: iOS, notVisible: "${TEXT}" }
     commands:
@@ -25,11 +28,13 @@ appId: ${APP_ID}
           visible: "${TEXT}"
           timeout: 15000
           optional: true
-      # When there are several, the first tap only spreads them out.
+      # In this list, a push to the right opens it too.
       - runFlow:
           when: { notVisible: "${TEXT}" }
           commands:
-            - tapOn: ".*Stretch.*"
+            - swipe:
+                from: ".*Stretch.*"
+                direction: RIGHT
 - extendedWaitUntil:
     visible: "${TEXT}"
     timeout: 60000

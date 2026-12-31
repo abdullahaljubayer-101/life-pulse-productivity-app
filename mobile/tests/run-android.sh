@@ -44,7 +44,7 @@ fi
 
 # Takes the kind, and a text that is only on the page that the reminder opens.
 tap_reminder() {
-  run --env APP_ID="$app" --env NOW="$(adb shell date +%H:%M)" "mobile/tests/$1-reminder.yaml"
+  run --env APP_ID="$app" --env NOW="$(adb shell date +%H:%M)" --env STARTED="$(date +%s)" "mobile/tests/$1-reminder.yaml"
   wanted "$1-reminder" || return 0
   adb shell input keyevent KEYCODE_HOME
   adb shell am kill "$app"

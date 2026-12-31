@@ -33,7 +33,7 @@ if wanted reminder; then wait_for_reminder "$app"; fi
 
 # Takes the kind, and a text that is only on the page that the reminder opens.
 tap_reminder() {
-  run --env APP_ID="$app" --env NOW="$(date +%H:%M)" "mobile/tests/$1-reminder.yaml"
+  run --env APP_ID="$app" --env NOW="$(date +%H:%M)" --env STARTED="$(date +%s)" "mobile/tests/$1-reminder.yaml"
   wanted "$1-reminder" || return 0
   xcrun simctl terminate booted "$app"
   # The simulator does not tell when a reminder has come, so the story itself looks for it on the screen.

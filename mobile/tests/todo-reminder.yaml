@@ -1,5 +1,5 @@
 # Adds a to-do that reminds in a few minutes, as somebody who was never asked for permission. The scripts wait for it.
-# Needs: APP_ID and NOW, the time on the phone like "23:41".
+# Needs: APP_ID, NOW, the time on the phone like "23:41", and STARTED, the same moment as "date +%s" writes it.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -21,7 +21,7 @@ appId: ${APP_ID}
 - pressKey: Enter
 - runScript:
     file: soon.js
-    env: { NOW: "${NOW}" }
+    env: { NOW: "${NOW}", STARTED: "${STARTED}" }
 - tapOn: ${output.day}
 - tapOn: "Time, Any time"
 - runFlow:
