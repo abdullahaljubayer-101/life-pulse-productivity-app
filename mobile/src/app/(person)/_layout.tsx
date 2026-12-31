@@ -8,6 +8,7 @@ import { Loading } from "../../components/loading.tsx";
 import { ProblemBar } from "../../components/problem-bar.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { usePageOptions } from "../../components/dark-clock.ts";
+import { useOpenedReminder, useReminders } from "../../features/notifications/use-reminders.ts";
 import { showTheme } from "../../features/session/theme.ts";
 import { ProfileContext, useSession } from "../../features/session/use-session.ts";
 
@@ -25,6 +26,7 @@ export default function PersonLayout() {
       <ProfileContext value={data.profile}>
         <Stack screenOptions={pageOptions} />
         <ProblemBar />
+        <Reminders timeZone={data.profile.timeZone} />
       </ProfileContext>
     );
   }
@@ -41,4 +43,11 @@ export default function PersonLayout() {
       )}
     </View>
   );
+}
+
+/** Shows nothing. It is a component because it needs somebody who is logged in. */
+function Reminders({ timeZone }: { timeZone: string }) {
+  useReminders(timeZone);
+  useOpenedReminder();
+  return null;
 }

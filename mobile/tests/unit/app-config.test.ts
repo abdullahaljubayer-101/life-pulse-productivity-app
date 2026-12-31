@@ -52,4 +52,8 @@ describe("the Android app", () => {
     expect(names(false).filter((name) => /STORAGE|MEDIA/.test(name!))).toEqual([]);
     expect(names(true)).toEqual(expect.arrayContaining(["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"]));
   });
+
+  it("may remind at the exact minute", () => {
+    expect(names(false)).toEqual(expect.arrayContaining(["USE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM"]));
+  });
 });

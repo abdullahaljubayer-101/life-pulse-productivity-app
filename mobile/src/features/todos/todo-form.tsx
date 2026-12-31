@@ -13,6 +13,7 @@ import { PickField } from "../../components/pick-field.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { TimeField } from "../../components/time-field.tsx";
 import { useSend } from "../../components/use-form.ts";
+import { RemindersOff } from "../notifications/reminders-off.tsx";
 import { categoriesQuery, projectsQuery } from "../plans/plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { StepsField } from "./steps-field.tsx";
@@ -109,6 +110,7 @@ function WhenPart({ inputs, change, errors }: PartProps) {
             error={errors.reminderMinutes}
             onChange={(value) => change({ reminder: value })}
           />
+          {reminder !== "" && <RemindersOff />}
         </>
       )}
     </>

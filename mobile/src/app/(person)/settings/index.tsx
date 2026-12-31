@@ -25,6 +25,7 @@ import { Part } from "../../../components/part.tsx";
 import { TextField } from "../../../components/text-field.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { useForm } from "../../../components/use-form.ts";
+import { RemindersOff } from "../../../features/notifications/reminders-off.tsx";
 import { LogOutButton } from "../../../features/session/log-out-button.tsx";
 import { saveProfile } from "../../../features/session/session.ts";
 import { useLeave, useProfile } from "../../../features/session/use-session.ts";
@@ -62,6 +63,7 @@ export default function SettingsScreen() {
       <SamplesPart />
       <Part title="Reminders">
         <AppText color="quiet">{accountTexts.reminders}</AppText>
+        <RemindersOff />
       </Part>
       <Part title="My data">
         <AppText color="quiet">{accountTexts.exportHint}</AppText>

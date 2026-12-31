@@ -10,6 +10,9 @@ const channelId = "reminders";
  */
 const hasOwnChannel = () => Platform.OS === "android" && !isRunningInExpoGo();
 
+/** Belongs into every trigger. */
+export const reminderChannel = () => (hasOwnChannel() ? { channelId } : {});
+
 // Without this, a phone shows no reminder while the app is open.
 Notifications.setNotificationHandler({
   handleNotification: () =>
@@ -39,7 +42,7 @@ export async function sendTestReminder(): Promise<"planned" | "not-allowed"> {
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds: 5,
-      ...(hasOwnChannel() && { channelId }),
+      ...reminderChannel(),
     },
   });
   return "planned";

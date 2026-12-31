@@ -1,6 +1,7 @@
 import { accountTexts, sessionSchema, type Profile, type SignedIn } from "@life-pulse/shared";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { getFromApi } from "../../api/client.ts";
+import { cancelReminders } from "../notifications/plan-reminders.ts";
 import { safeStore } from "./safe-store.ts";
 import { removeExports } from "../settings/export-file.ts";
 import { showTheme } from "./theme.ts";
@@ -44,6 +45,7 @@ export async function endSession(queryClient: QueryClient, farewell?: string): P
   // The next person on this phone may like another theme.
   showTheme("system");
   removeExports();
+  cancelReminders().catch((error: unknown) => console.warn("The reminders could not be cancelled", error));
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== key[0] });
   queryClient.setQueryData<Session>(key, (before) => (farewell ? { profile: null, farewell } : ended(before)));
 }

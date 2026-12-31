@@ -2,10 +2,35 @@
 const modules = (globalThis.expo.modules ??= {});
 
 modules.ExpoNotificationChannelManager = { setNotificationChannelAsync: jest.fn(async () => null) };
+const allowed = async () => ({ granted: true, status: "granted", canAskAgain: true, expires: "never" });
 modules.ExpoNotificationPermissionsModule = {
-  requestPermissionsAsync: jest.fn(async () => ({ granted: true, status: "granted", canAskAgain: true, expires: "never" })),
+  getPermissionsAsync: jest.fn(allowed),
+  requestPermissionsAsync: jest.fn(allowed),
 };
-modules.ExpoNotificationScheduler = { scheduleNotificationAsync: jest.fn(async (id) => id) };
+/** What the phone has planned. A test can look into it. */
+const planned = new Map();
+modules.ExpoNotificationScheduler = {
+  planned,
+  scheduleNotificationAsync: jest.fn(async (identifier, content, trigger) => {
+    planned.set(identifier, { identifier, content, trigger });
+    return identifier;
+  }),
+  getAllScheduledNotificationsAsync: async () =>
+    [...planned.values()].map((one) => ({ ...one, content: { ...one.content, dataString: JSON.stringify(one.content.data ?? {}) } })),
+  cancelScheduledNotificationAsync: jest.fn(async (identifier) => void planned.delete(identifier)),
+};
+/** The tap that has opened the app, and somebody who listens for the next one. */
+const listeners = {};
+modules.ExpoNotificationsEmitter = {
+  last: null,
+  getLastNotificationResponse: () => modules.ExpoNotificationsEmitter.last,
+  clearLastNotificationResponse: () => void (modules.ExpoNotificationsEmitter.last = null),
+  addListener: (name, listener) => {
+    (listeners[name] ??= new Set()).add(listener);
+    return { remove: () => listeners[name].delete(listener) };
+  },
+  emit: (name, event) => listeners[name]?.forEach((listener) => listener(event)),
+};
 modules.ExpoPushTokenManager = {
   addListener: jest.fn(() => ({ remove: jest.fn() })),
   getDevicePushTokenAsync: jest.fn(async () => "token-of-this-phone"),
@@ -13,7 +38,6 @@ modules.ExpoPushTokenManager = {
 for (const name of [
   "ExpoNotificationChannelGroupManager",
   "ExpoNotificationPresenter",
-  "ExpoNotificationsEmitter",
   "ExpoNotificationsHandlerModule",
   "ExpoNotificationCategoriesModule",
   "ExpoBackgroundNotificationTasksModule",
