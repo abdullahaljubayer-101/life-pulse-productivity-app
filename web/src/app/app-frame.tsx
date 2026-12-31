@@ -1,6 +1,6 @@
 import { sections } from "@life-pulse/shared";
 import { House, Plus, Search, type LucideIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { Logo } from "../components/logo.tsx";
 import { ProblemBar } from "../components/problem-bar.tsx";
@@ -26,10 +26,12 @@ export function AppFrame() {
   const shownPath = useRef(pathname);
 
   // The browser does not notice that the page has changed. Moving the focus lets a screen reader read the new one.
-  useEffect(() => {
+  // It happens before the page is shown, so it never takes an input away from somebody who types already. A page like
+  // the search has put the focus into its input by then, and keeps it.
+  useLayoutEffect(() => {
     if (shownPath.current === pathname) return;
     shownPath.current = pathname;
-    content.current?.focus({ preventScroll: true });
+    if (!content.current?.contains(document.activeElement)) content.current?.focus({ preventScroll: true });
   }, [pathname]);
 
   return (

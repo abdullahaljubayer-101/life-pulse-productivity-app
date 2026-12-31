@@ -270,8 +270,11 @@ describe("the calendar", () => {
 
 describe("the search", () => {
   it("finds to-dos and projects while somebody types", async () => {
-    open("/search", { todos: [aTodo({ title: "Pack for the trip" }), aTodo({ title: "Walk" })], projects: [aProject()] });
+    open("/todos", { todos: [aTodo({ title: "Pack for the trip" }), aTodo({ title: "Walk" })], projects: [aProject()] });
+    fireEvent.click((await screen.findAllByRole("link", { name: "Search" }))[0]!);
     await heading("Search");
+    // So somebody can type at once.
+    expect(document.activeElement).toBe(screen.getByLabelText("What are you looking for?"));
     type("What are you looking for?", "trip");
     expect(await screen.findByRole("link", { name: "Pack for the trip" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Cox's Bazar trip" })).toBeTruthy();
