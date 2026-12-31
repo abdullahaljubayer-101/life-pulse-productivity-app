@@ -18,22 +18,12 @@ appId: ${APP_ID}
     timeout: 60000
 - tapOn: "Code from the email"
 - inputText: "123456"
-- takeScreenshot: forgot-1-code
 - tapOn: { text: "New password", below: "Code from the email" }
-- takeScreenshot: forgot-2-password
+- runFlow: iphone-strong-password.yaml
 - inputText: "right password 1"
-- takeScreenshot: forgot-3-typed
 - pressKey: Enter
 - tapOn: "Save and log in"
-- runFlow:
-    when: { visible: "Please use at least 10 characters." }
-    commands:
-      - takeScreenshot: forgot-4-lost
-      - tapOn: { text: "New password", below: "Code from the email" }
-      - takeScreenshot: forgot-5-second-try
-      - inputText: "right password 1"
-      - takeScreenshot: forgot-6-typed-again
-      - tapOn: "Save and log in"
 - extendedWaitUntil:
     visible: "This code is wrong.*"
     timeout: 60000
+- takeScreenshot: forgot

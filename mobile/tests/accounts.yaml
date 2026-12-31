@@ -103,7 +103,7 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Your password is changed.*"
     timeout: 60000
-- runFlow: no-saved-password.yaml
+- runFlow: iphone-saves-password.yaml
 
 - scrollUntilVisible:
     element: "Log out"
@@ -129,7 +129,7 @@ appId: ${APP_ID}
 - takeScreenshot: ${THEME}-39-login-wrong
 
 - tapOn: "Forgot your password?"
-- runFlow: no-saved-password.yaml
+- runFlow: iphone-saves-password.yaml
 - tapOn: "Email"
 - inputText: ${output.email}
 - pressKey: Enter
@@ -145,6 +145,7 @@ appId: ${APP_ID}
 - pressKey: Enter
 # The title of the page has the same words, and so has the label.
 - tapOn: { text: "New password", below: "Code from the email" }
+- runFlow: iphone-strong-password.yaml
 - inputText: "third password 3"
 - pressKey: Enter
 - takeScreenshot: ${THEME}-40-forgot
@@ -155,7 +156,7 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Good .*, Tisha"
     timeout: 60000
-- runFlow: no-saved-password.yaml
+- runFlow: iphone-saves-password.yaml
 
 - tapOn: { id: "open-settings" }
 - scrollUntilVisible:
