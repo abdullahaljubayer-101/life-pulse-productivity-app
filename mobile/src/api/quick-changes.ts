@@ -25,9 +25,27 @@ interface QuickChangeOptions<Change, Answer> {
   readAgain?: boolean;
 }
 
+interface Count {
+  onTheirWay: number;
+  hasToRead: boolean;
+}
+const counts = new WeakMap<QueryClient, Map<string, Count>>();
+
+/**
+ * Counted here and not asked from TanStack: two answers can come at the same moment, and then each of them would still
+ * see the other one on its way, and nobody would read again.
+ */
+function countOf(queryClient: QueryClient, kind: string): Count {
+  const kinds = counts.get(queryClient) ?? new Map<string, Count>();
+  counts.set(queryClient, kinds);
+  const count = kinds.get(kind) ?? { onTheirWay: 0, hasToRead: false };
+  kinds.set(kind, count);
+  return count;
+}
+
 export function useQuickChange<Change, Answer>({ kind, id, send, keep, reads, readAgain = false }: QuickChangeOptions<Change, Answer>) {
   const queryClient = useQueryClient();
-  const isOnlyOne = () => queryClient.isMutating({ mutationKey: [root, kind] }) === 1;
+  const count = countOf(queryClient, kind);
   const throwAwayOldAnswers = () => Promise.all(reads.map((queryKey) => queryClient.cancelQueries({ queryKey })));
 
   return useMutation({
@@ -35,7 +53,8 @@ export function useQuickChange<Change, Answer>({ kind, id, send, keep, reads, re
     scope: { id: `${kind} ${id}` },
     mutationFn: send,
     onMutate: () => {
-      if (isOnlyOne()) showProblem(queryClient, null);
+      count.onTheirWay += 1;
+      if (count.onTheirWay === 1) showProblem(queryClient, null);
       return throwAwayOldAnswers();
     },
     onSuccess: async (answer, change) => {
@@ -44,9 +63,12 @@ export function useQuickChange<Change, Answer>({ kind, id, send, keep, reads, re
     },
     onError: (error) => showProblem(queryClient, error.message),
     onSettled: (_answer, error) => {
+      count.onTheirWay -= 1;
       // After a problem, nobody knows if the API has saved it. It can have answered too late.
-      if (!error && !readAgain) return;
-      if (isOnlyOne()) for (const queryKey of reads) void queryClient.invalidateQueries({ queryKey });
+      if (error || readAgain) count.hasToRead = true;
+      if (!count.hasToRead || count.onTheirWay > 0) return;
+      count.hasToRead = false;
+      for (const queryKey of reads) void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
