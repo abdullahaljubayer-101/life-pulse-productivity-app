@@ -20,7 +20,7 @@ The web app opens at `http://localhost:5173`, and the reference of the API at `h
 | `npm test` | All tests, except the ones in a browser and on phones |
 | `npm run e2e` | Tests the built web app in Chrome and Safari. Needs `npm run build`, and once `npx playwright install` |
 | `npm start --workspace mobile` | The phone app in Expo Go, see [the app on real phones](docs/PHONES.md) |
-| `npm run supabase --workspace backend` | Starts a real Supabase Auth and Storage in Docker, for the tests of the adapters. It says how the tests find them |
+| `npm run supabase --workspace backend` | Starts a real Supabase Auth and Storage in Docker, for the tests of the adapters. `ci.yml` shows the addresses for the tests |
 | `npm run lint`, `npm run typecheck` | Checks the code |
 | `npm run build` | Builds the API and the web app |
 
