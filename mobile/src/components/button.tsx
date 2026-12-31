@@ -45,7 +45,13 @@ export function Button({ title, onPress, look = "primary", icon, disabled = fals
       className={`min-h-touch flex-row items-center justify-center gap-2 rounded-full px-6 py-2.5 active:opacity-80 ${disabled ? "opacity-50" : ""} ${box} ${className}`}
     >
       {icon && <Icon icon={icon} size={20} color={iconColor} />}
-      <AppText weight="semibold" color={text} className="text-center text-base">
+      {/* The bar of the demo is on every page, so its button grows less. */}
+      <AppText
+        maxFontSizeMultiplier={look === "inverted" ? 1.4 : undefined}
+        weight="semibold"
+        color={text}
+        className="text-center text-base"
+      >
         {title}
       </AppText>
     </Pressable>
