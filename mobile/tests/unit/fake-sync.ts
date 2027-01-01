@@ -2,17 +2,16 @@ import {
   addDays, categoriesAnswer, dayIn, emptyPlanData, entryAnswer, firstDayToTick, habitAnswer, hasToWait, missingWithout, playChange, projectAnswer, putRow,
   rowKinds, todoAnswer, type ApiError, type Change, type ChangeResult, type PlanData, type SyncAnswer, type SyncQuestion, type Viewer,
 } from "@life-pulse/shared";
-import type { fakePlans } from "../../../shared/tests/fake-plans.ts";
+import { myId, type fakePlans } from "../../../shared/tests/fake-plans.ts";
 
 type Plans = ReturnType<typeof fakePlans>;
 
 const timeZone = "Asia/Dhaka";
-/** The person of these tests. */
-const myId = "4c1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f";
 
 /** The plans of a test, in the form in which the API sends them to a phone. */
-function rowsOf({ todos, projects, habits, entries, budgets, currency, categories, moneyCategories }: Plans): PlanData {
+function rowsOf({ groups, todos, projects, habits, entries, budgets, currency, categories, moneyCategories }: Plans): PlanData {
   const data = emptyPlanData();
+  for (const { group } of groups) data.groups.set(group.id, { ...group, myId, others: [] });
   const firstDay = firstDayToTick(dayIn(timeZone, new Date()));
   for (const { id, name } of categories) putRow(data, "categories", { id, name, kind: "todo" });
   for (const one of moneyCategories) putRow(data, "categories", one);
@@ -71,8 +70,23 @@ export function answerSync(plans: Plans, known: Set<string>, refuse: (change: Ch
     }
   }
   if (results.length > 0) keep(plans, data);
+  const ofList = (groupId: string | null) => ({
+    projects: [...data.projects.values()].filter((row) => row.groupId === groupId),
+    todos: [...data.todos.values()].filter((row) => row.groupId === groupId),
+  });
   const rows = Object.fromEntries(
     rowKinds.map((kind) => [kind, kind === "habitDays" ? [...data.habitDays.values()].flatMap((days) => [...days.values()]) : [...data[kind].values()]]),
   );
-  return { now: new Date().toISOString(), results, isWhole: true, rows: rows as SyncAnswer["rows"], deleted: [], cursor: "1", hasMore: false };
+  // Every answer has everything, so nothing in it has to be compared with what the phone knows.
+  const groups = [...data.groups.values()].map((row) => ({ id: row.id, row, version: JSON.stringify(row), isWhole: true, rows: ofList(row.id), deleted: [], cursor: "1" }));
+  return {
+    now: new Date().toISOString(),
+    results,
+    isWhole: true,
+    rows: { ...(rows as SyncAnswer["rows"]), ...ofList(null) },
+    deleted: [],
+    cursor: "1",
+    groups,
+    hasMore: false,
+  };
 }

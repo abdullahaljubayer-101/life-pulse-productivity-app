@@ -1,5 +1,6 @@
 import { dayIn, momentOf, placeOfDay, type Day } from "../days.ts";
 import { daysToShow, firstDayToTick } from "../habit-days.ts";
+import type { Group } from "../group.ts";
 import { isReached } from "../habit-rules.ts";
 import type { Habit } from "../habit.ts";
 import { monthAfter, monthOf } from "../money-rules.ts";
@@ -82,6 +83,14 @@ export const todosAnswer = (data: PlanData, viewer: Viewer): { todos: Todo[] } =
 export function todoAnswer(data: PlanData, _viewer: Viewer, id: string): { todos: Todo[] } | null {
   const todo = data.todos.get(id);
   return todo ? { todos: [toTodo(data, todo)] } : null;
+}
+
+/** What the API says about a group, without what only the phone needs. */
+const toGroup = ({ id, name, isOwner, isSample, members }: GroupRow): Group => ({ id, name, isOwner, isSample, members });
+export const groupsAnswer = (data: PlanData): { groups: Group[] } => ({ groups: [...data.groups.values()].map(toGroup) });
+export function groupAnswer(data: PlanData, _viewer: Viewer, id: string): { group: Group; projects: Project[] } | null {
+  const group = data.groups.get(id);
+  return group ? { group: toGroup(group), projects: projectsOf(data, ({ groupId }) => groupId === id) } : null;
 }
 
 const toProject = (data: PlanData, { groupId, sharedBy, ...project }: ProjectRow): Project => ({

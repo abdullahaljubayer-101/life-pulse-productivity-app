@@ -1,4 +1,4 @@
-import { changedParts, deleteProjectOptions, projectAnswer, type NewProject, type Project } from "@life-pulse/shared";
+import { changedParts, deleteProjectOptions, groupTexts, projectAnswer, type NewProject, type Project } from "@life-pulse/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -40,19 +40,22 @@ function Edit({ project }: { project: Project }) {
 }
 
 function DeletePart({ project }: { project: Project }) {
-  const { id, todoCount } = project;
+  const { id, todoCount, group, canDelete } = project;
   const router = useRouter();
   const [todos, setTodos] = useState<"keep" | "delete">("keep");
   const remove = useMutation({
-    mutationFn: () => change("project.remove", id, { todos }),
+    mutationFn: () => change("project.remove", id, { todos: group ? "delete" : todos }),
     // Past the page of the project, which is not there any more.
     onSuccess: () => router.dismissTo("/projects"),
   });
+  if (!canDelete) return <AppText color="quiet">{groupTexts.onlySharerDeletes(project)}</AppText>;
   return (
     <AskFirst
       button="Delete the project"
       question={
-        todoCount > 0 ? (
+        group ? (
+          <AppText>{groupTexts.deleteShared}</AppText>
+        ) : todoCount > 0 ? (
           <ChoiceRow label="What happens to its to-dos?" choices={deleteProjectOptions(project)} value={todos} onChange={setTodos} />
         ) : (
           <AppText>Do you want to delete it?</AppText>

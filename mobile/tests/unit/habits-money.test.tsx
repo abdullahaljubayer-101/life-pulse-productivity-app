@@ -236,7 +236,7 @@ describe(`Home on ${Platform.OS}`, () => {
       projects: [aProject({ name: "Trip" })],
     });
     expect(await screen.findByRole("link", { name: "To-dos today, 1/2" })).toBeTruthy();
-    for (const name of ["Read 20 minutes, 3 days in a row", "Left to spend, ৳5,650, ৳14,350 spent", "Groups, Not built yet", "Trip, 0 of 0 done"]) {
+    for (const name of ["Read 20 minutes, 3 days in a row", "Left to spend, ৳5,650, ৳14,350 spent", "Groups, No groups yet", "Trip, 0 of 0 done"]) {
       expect(screen.getByRole("link", { name })).toBeTruthy();
     }
     expect(screen.getByText("Next, at 5:30 pm")).toBeTruthy();
@@ -252,7 +252,7 @@ describe(`Home on ${Platform.OS}`, () => {
   it("says when there is nothing yet", async () => {
     await open("/home");
     expect(await screen.findByText("Nothing is planned for today.")).toBeTruthy();
-    expect([screen.getByText("No habits yet"), screen.getByText("No open project"), screen.getByText("Not built yet")]).toHaveLength(3);
+    expect([screen.getByText("No habits yet"), screen.getByText("No open project"), screen.getByText("No groups yet")]).toHaveLength(3);
   });
 });
 

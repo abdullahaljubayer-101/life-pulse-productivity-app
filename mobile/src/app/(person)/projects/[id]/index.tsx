@@ -15,6 +15,7 @@ import { Page } from "../../../../components/page.tsx";
 import { StateMessage } from "../../../../components/state-message.tsx";
 import { change, useCalmTodos, usePlan } from "../../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../../features/session/use-session.ts";
+import { SharePart } from "../../../../features/projects/share-part.tsx";
 import { TodoList } from "../../../../features/todos/todo-list.tsx";
 
 interface Loaded {
@@ -37,14 +38,14 @@ export default function ProjectScreen() {
   );
 }
 
-function ProjectHeader({ project: { name, deadline, finishedAt }, todos }: Loaded) {
+function ProjectHeader({ project: { name, deadline, finishedAt, group }, todos }: Loaded) {
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
   // Counted here and not by the API, so the number moves with the first tap.
   const doneCount = todos.filter(({ completedAt }) => completedAt !== null).length;
   const when = finishedAt ? "Finished" : deadline && `${longDayText(deadline, today)}, ${daysLeftText(deadline, today)}`;
   return (
-    <PageHeader title={name} color="projects" withBack backTo="/projects">
+    <PageHeader title={name} color="projects" withBack backTo={group ? `/groups/${group.id}` : "/projects"}>
       <View className="flex-row flex-wrap items-end justify-between gap-x-6">
         <AppText maxFontSizeMultiplier={1.3} weight="semibold" color="block" className="text-5xl">
           {`${doneCount}/${todos.length}`}
@@ -84,6 +85,7 @@ function Content({ project, todos }: Loaded) {
       </AppText>
       <TodoList name="Next" todos={next} now={todos} isInProject />
       <TodoList name="Done" todos={done} now={todos} isInProject />
+      <SharePart key={project.group?.id} project={project} />
       {todos.length === 0 && <StateMessage icon={ListPlus} title="No to-dos yet" text={planTexts.noTodosInProject} />}
     </>
   );

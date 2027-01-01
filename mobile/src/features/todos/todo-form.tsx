@@ -1,6 +1,6 @@
 import {
-  addDays, categoriesAnswer, categoryOptions, changeTodoForm, dayIn, maxLengths, maxSteps, newTodoSchema, planTexts, priorityOptions, projectOptions, projectsAnswer, reminderOptions,
-  repeatOf, repeatOptions, shortMonthText, startsOnOtherDay, todoInputOf, type NewTodo, type TodoForm as Inputs,
+  addDays, assigneeOptions, categoriesAnswer, categoryOptions, changeTodoForm, dayIn, groupsAnswer, maxLengths, maxSteps, newTodoSchema, planTexts, priorityOptions, projectOptions, projectsAnswer, reminderOptions,
+  repeatOf, repeatOptions, shortMonthText, startsOnOtherDay, todoInputOf, withProject, type NewTodo, type TodoForm as Inputs,
 } from "@life-pulse/shared";
 import { useState } from "react";
 import { View } from "react-native";
@@ -20,19 +20,25 @@ import { WeekdaysField } from "./weekdays-field.tsx";
 
 interface TodoFormProps {
   first: Inputs;
+  /** The group of a to-do that is there already. It cannot leave it. */
+  groupId?: string;
   button: string;
   send: (input: NewTodo) => Promise<unknown>;
 }
 
-const names = ["title", "notes", "dueDay", "dueTime", "categoryId", "projectId", "repeat", "reminderMinutes"];
+const names = ["title", "notes", "dueDay", "dueTime", "categoryId", "projectId", "assigneeId", "repeat", "reminderMinutes"];
 
 /** For a new to-do and for one that is there already. */
-export function TodoForm({ first, button, send }: TodoFormProps) {
+export function TodoForm({ first, groupId, button, send }: TodoFormProps) {
   const [inputs, setInputs] = useState(first);
   const change = (some: Partial<Inputs>) => setInputs((before) => changeTodoForm(before, some));
   const { errors, submit, message, isSending } = useSend({ names, schema: newTodoSchema, send });
   const { data: { projects = [] } = {} } = usePlans(projectsAnswer);
   const { data: { categories = [] } = {} } = usePlans(categoriesAnswer);
+  const { data: { groups = [] } = {} } = usePlans(groupsAnswer);
+  const { id: myId } = useProfile();
+  const project = projects.find(({ id }) => id === inputs.projectId);
+  const assignees = assigneeOptions(groups.find(({ id }) => id === project?.group?.id), myId);
 
   return (
     <View className="gap-5 px-1">
@@ -46,19 +52,24 @@ export function TodoForm({ first, button, send }: TodoFormProps) {
       <WhenPart inputs={inputs} change={change} errors={errors} />
       <ChoiceRow label="Priority" choices={priorityOptions} value={inputs.priority} onChange={(priority) => change({ priority })} />
       <PickField
-        label="Category"
-        choices={categoryOptions(categories)}
-        value={inputs.categoryId}
-        error={errors.categoryId}
-        onChange={(categoryId) => change({ categoryId })}
-      />
-      <PickField
         label="Project"
-        choices={projectOptions(projects)}
+        choices={projectOptions(projects, groupId)}
         value={inputs.projectId}
         error={errors.projectId}
-        onChange={(projectId) => change({ projectId })}
+        onChange={(projectId) => change(withProject(projects, inputs, projectId))}
       />
+      {/* Each person has other categories, so the to-dos of a group have none. */}
+      {project?.group ? (
+        <PickField label="Who does it?" choices={assignees} value={inputs.assigneeId} error={errors.assigneeId} onChange={(assigneeId) => change({ assigneeId })} />
+      ) : (
+        <PickField
+          label="Category"
+          choices={categoryOptions(categories)}
+          value={inputs.categoryId}
+          error={errors.categoryId}
+          onChange={(categoryId) => change({ categoryId })}
+        />
+      )}
       <StepsField steps={inputs.steps} most={maxSteps} onChange={(steps) => change({ steps })} />
       <TextField
         label="Notes"

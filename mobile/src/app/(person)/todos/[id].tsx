@@ -1,5 +1,5 @@
 import {
-  changedParts, planTexts, todoAnswer, todoFormOf, todoInputOf, type ChangeTodo, type Todo,
+  changedParts, groupTexts, planTexts, todoAnswer, todoFormOf, todoInputOf, type ChangeTodo, type Todo,
 } from "@life-pulse/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
@@ -43,7 +43,7 @@ function TodoHeader({ todo: { id, title, completedAt, repeat } }: { todo: Todo }
 }
 
 function OneTodo({ todo }: { todo: Todo }) {
-  const { id, completedAt, repeat } = todo;
+  const { id, completedAt, repeat, group, canDelete } = todo;
   const leave = useLeavePage("/todos");
   // The to-do can change while the page is open. The inputs stay as they were when it was opened.
   const [first] = useState(() => todoFormOf(todo));
@@ -57,15 +57,19 @@ function OneTodo({ todo }: { todo: Todo }) {
 
   return (
     <>
-      <TodoForm first={first} button="Save" send={save} />
-      <AskFirst
-        button="Delete the to-do"
-        question={<AppText>{`Do you want to delete it?${repeat && !completedAt ? ` ${planTexts.deleteRepeating}` : ""}`}</AppText>}
-        confirm="Delete"
-        isSending={remove.isPending || remove.isSuccess}
-        error={remove.error}
-        onConfirm={() => remove.mutate()}
-      />
+      <TodoForm first={first} groupId={group?.id} button="Save" send={save} />
+      {canDelete ? (
+        <AskFirst
+          button="Delete the to-do"
+          question={<AppText>{`Do you want to delete it?${repeat && !completedAt ? ` ${planTexts.deleteRepeating}` : ""}`}</AppText>}
+          confirm="Delete"
+          isSending={remove.isPending || remove.isSuccess}
+          error={remove.error}
+          onConfirm={() => remove.mutate()}
+        />
+      ) : (
+        <AppText color="quiet">{groupTexts.onlyAdderDeletes}</AppText>
+      )}
     </>
   );
 }

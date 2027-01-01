@@ -19,12 +19,12 @@ interface TodoRowProps {
 /** One line of a list: the circle ticks it off, and the title opens it. In a list with hundreds, a tap draws only its own line. */
 export const TodoRow = memo(function TodoRow({ todo, day, isInProject }: TodoRowProps) {
   const router = useRouter();
-  const { demo } = useProfile();
+  const { demo, id: myId } = useProfile();
   const today = useToday();
   const tick = useTick(todo.id);
   const { id, title, completedAt, steps, priority, isSample } = todo;
   const isDone = completedAt !== null;
-  const detail = todoDetail(todo, { today, day, isInProject });
+  const detail = todoDetail(todo, { today, day, isInProject, myId });
 
   return (
     <View className="border-b border-line py-1.5">

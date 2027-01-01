@@ -1,12 +1,12 @@
-import { greetingAt, homeAnswer, homeTexts, hourOf, longDate, sections, type Home } from "@life-pulse/shared";
+import { greetingAt, homeAnswer, hourOf, longDate, type Home } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Answer } from "../../../components/answer.tsx";
 import { AppText } from "../../../components/app-text.tsx";
 import { SideBySide } from "../../../components/side-by-side.tsx";
+import { GroupsTile } from "../../../features/home/groups-tile.tsx";
 import { HabitTile } from "../../../features/home/habit-tile.tsx";
-import { HomeTile, TileText } from "../../../features/home/home-tile.tsx";
 import { MoneyTile } from "../../../features/home/money-tile.tsx";
 import { ProjectTile } from "../../../features/home/project-tile.tsx";
 import { TodosTile } from "../../../features/home/todos-tile.tsx";
@@ -52,9 +52,7 @@ function Tiles({ home: { todos, habits, money, project } }: { home: Home }) {
         <HabitTile habits={habits} />
         <MoneyTile money={money} />
       </SideBySide>
-      <HomeTile section="groups" name={sections.groups.name} label={homeTexts.notBuilt}>
-        <TileText>{homeTexts.notBuilt}</TileText>
-      </HomeTile>
+      <GroupsTile />
       <ProjectTile project={project} />
     </>
   );
