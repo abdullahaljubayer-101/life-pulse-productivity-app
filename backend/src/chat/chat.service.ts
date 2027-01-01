@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { liveTimes, mayAnswerMessage, mayDeleteMessage, mayEditMessage, tooLateToEdit, type Chat, type Message, type Messages, type NewMessage, type ReactionEmoji, type Seen } from "@life-pulse/shared";
+import { liveTimes, mayAnswerMessage, mayDeleteMessage, mayEditMessage, tooLateToEdit, type Chat, type Message, type Messages, type NewMessage, type NewPhoto, type PhotoLink, type ReactionEmoji, type Seen } from "@life-pulse/shared";
 import { AppError, fieldError } from "../common/errors/app-error.ts";
 import { notHere } from "../common/request/id.pipe.ts";
+import { chatLinkSeconds, FilesService } from "../files/files.service.ts";
 import { noGroup } from "../groups/group-role.guard.ts";
 import { LiveService, type Sender } from "../live/live.service.ts";
+import { FreeRoom } from "../limits/free-room.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
+import type { StoredFile } from "../ports/file-repository.ts";
 import type { OwnGroup } from "../ports/group-repository.ts";
 import type { StoredMessage } from "../ports/message-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
@@ -25,6 +28,8 @@ export class ChatService {
     @Inject(DATABASE) private readonly database: Database,
     private readonly limiter: Limiter,
     private readonly live: LiveService,
+    private readonly room: FreeRoom,
+    private readonly files: FilesService,
   ) {}
 
   /** One line for each group of this person. */
@@ -51,8 +56,30 @@ export class ChatService {
     return { messages: part.map(toMessage), change: part.at(-1)?.change ?? since, firstNumber, hasMore: found.length > part.length };
   }
 
-  async send(user: User, group: OwnGroup, { id = randomUUID(), text, replyToId, todoId }: NewMessage, network: string): Promise<Message> {
+  async send(user: User, group: OwnGroup, input: NewMessage, network: string): Promise<Message> {
     await this.limiter.take(limits.changes, user.id);
+    await this.room.requireRoomForMessage();
+    return this.write(user, group, input, network, null);
+  }
+
+  async sendPhoto(user: User, group: OwnGroup, { id = randomUUID(), text, replyToId }: NewPhoto, file: Uint8Array, network: string): Promise<Message> {
+    await this.limiter.take(limits.changes, user.id);
+    await this.room.requireRoomForMessage();
+    // Sent again after a lost answer, it should not count and not be stored a second time.
+    const isKnown = (await this.database.repositories.messages.find(group.id, id)) !== null;
+    const photo = isKnown ? null : await this.files.upload(user, file, network, group.id, "whole");
+    return this.write(user, group, { id, text, replyToId: replyToId ?? null, todoId: null }, network, photo);
+  }
+
+  /** The address of a photo in this chat. It opens the photo for everybody who has it, so it works for only some minutes. */
+  async linkToPhoto({ id }: OwnGroup, photoId: string): Promise<PhotoLink> {
+    const now = Date.now();
+    const url = await this.files.linkTo(id, photoId, chatLinkSeconds);
+    if (!url) throw notHere("photo");
+    return { url, expiresAt: new Date(now + chatLinkSeconds * 1000).toISOString() };
+  }
+
+  private write(user: User, group: OwnGroup, { id = randomUUID(), text, replyToId, todoId }: NewMessage, network: string, photo: StoredFile | null): Promise<Message> {
     return this.change({ user, network }, group.id, async (own) => {
       const known = await own.messages.find(group.id, id);
       // The answer to the first try got lost, so the app sends it again.
@@ -62,6 +89,7 @@ export class ChatService {
       }
       await this.countMessage(own, user, network);
       if (todoId && !(await own.todos.find(group.id, todoId))) throw fieldError("todoId", "This to-do is not in the group any more.");
+      if (photo) await own.files.add(photo);
       const first = replyToId ? await own.messages.find(group.id, replyToId) : null;
       const isNew = await own.messages.add({
         id,
@@ -69,7 +97,7 @@ export class ChatService {
         authorId: user.id,
         kind: todoId ? "todo" : "text",
         text,
-        fileId: null,
+        fileId: photo?.id ?? null,
         todoId,
         // Somebody can have deleted the other message in the meantime. What was written still counts.
         replyToId: first && mayAnswerMessage({ ...first, isDeleted: first.deletedAt !== null }) ? first.id : null,
@@ -108,7 +136,7 @@ export class ChatService {
       }
       await own.messages.empty(group.id, [id], new Date());
       return find(own, group.id, id);
-    });
+    }).finally(() => this.files.cleanUpSoon());
   }
 
   async react(user: User, group: OwnGroup, id: string, emoji: ReactionEmoji, isOn: boolean, network: string): Promise<Message> {
@@ -141,6 +169,7 @@ export class ChatService {
       reads: (await messages.listReads(id)).map(({ userId, number }) => ({ personId: userId, number })),
       change: (await messages.stateOf(id)).change,
       isLive: await this.live.hasRoomFor(user),
+      room: await this.room.left(),
     };
   }
   async typing(user: User, { id }: OwnGroup, network: string): Promise<void> {

@@ -103,6 +103,25 @@ export type Chat = z.infer<typeof chatsSchema>["chats"][number];
 export type NoticeKind = (typeof noticeKinds)[number];
 export type ReactionEmoji = (typeof reactionEmojis)[number];
 
+export const roomLeftSchema = z.enum(["enough", "little", "none"]);
+export type RoomLeft = z.infer<typeof roomLeftSchema>;
+/** An app says it in the chat, before something does not work. */
+export const roomTexts = {
+  messages: {
+    little: "Our free database is nearly full. Soon nobody can send new messages until there is room again. Everything else still works.",
+    full: "Our free database is full, so nobody can send new messages right now. Everything else still works.",
+  },
+  photos: {
+    little: "Our free storage for photos is nearly full. Soon nobody can add new photos until there is room again. Everything else still works.",
+    full: "Our free storage for photos is full, so nobody can add new photos right now. Everything else still works.",
+  },
+} as const;
+
+/** The address of a photo works for some minutes. The app asks for a new one after that. */
+export const photoLinkSchema = z.object({ url: z.string(), expiresAt: z.iso.datetime() });
+/** The parts of the form next to the photo. */
+export const newPhotoSchema = z.object({ id: newIdSchema, text: textSchema.default(""), replyToId: z.uuid().optional() });
+
 /** Where and how an app listens. It needs a new pass before this one ends. */
 export const channelSchema = z.object({
   /** `null` when there are no live messages now. The app then asks for new ones every 15 seconds. */
@@ -116,6 +135,8 @@ export const seenSchema = z.object({
   /** The newest change. If the app is not that far, something did not arrive. */
   change: z.number(),
   isLive: z.boolean(),
+  /** How much room the free database and the free storage still have for everybody. */
+  room: z.object({ messages: roomLeftSchema, photos: roomLeftSchema }),
 });
 
 /** Everything that comes on a live channel. An app leaves out what it does not know. */
@@ -142,5 +163,7 @@ export const liveTimes = {
   typingShown: 6,
 } as const;
 
+export type PhotoLink = z.infer<typeof photoLinkSchema>;
+export type NewPhoto = z.infer<typeof newPhotoSchema>;
 export type Seen = z.infer<typeof seenSchema>;
 export type Channel = z.infer<typeof channelSchema>;

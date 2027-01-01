@@ -50,7 +50,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/:id/leave`, `DELETE /groups/:id/members/:memberId` (remove somebody), `DELETE /groups/:id/removed/:memberId` (let them come back), `PUT, DELETE /groups/:id/invite` |
 | Invite links | `GET /invites/:code` (without a login: only the name and the number of people), `POST /invites/join` |
 | Chat | `GET /chats` (how many are new in each group, and the last message), `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen` |
-| Photos | `POST /files`, `GET /files/:id/link` |
+| Photos in a chat | `POST /groups/:id/photos`, `GET /groups/:id/photos/:photoId` (an address that works for 5 minutes) |
 | Calls | `POST /groups/:id/calls`, `POST /calls/:id/join`, `POST /calls/:id/leave`, `POST /webhooks/livekit` |
 | Notifications | `GET /notifications`, `PUT /notifications/read`, `GET, PATCH /notifications/choices`, `POST, DELETE /push-targets` |
 | Payments | `POST /payments`, `GET /payments`, `GET /payments/:id`, `GET /payments/:id/receipt`, `POST /webhooks/sslcommerz`, `GET /pro`, `GET /reports/:month` |
@@ -75,4 +75,4 @@ Today the routes for accounts, the profile, the demo, to-dos, projects, habits, 
 - A to-do of a group has no category, because each person has other ones. It can go to another project of the same group, but never out of the group.
 - An owner who leaves names the next owner. Guests of a demo and sample people can never be it. When nobody else is left, the group is deleted.
 - Webhooks and tasks have no session. They are checked by their signature or secret, and a payment is always checked again at the gateway.
-- `POST /files` takes the photo itself. A Vercel function accepts 4.5 MB, so the apps make photos smaller first, and the API takes at most 3 MB.
+- `POST /groups/:id/photos` and `PUT /me/photo` take the photo itself. A Vercel function accepts 4.5 MB, so the apps make photos smaller first, and the API takes at most 3 MB.

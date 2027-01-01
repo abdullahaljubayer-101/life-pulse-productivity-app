@@ -21,6 +21,14 @@ describe("a photo", () => {
     expect(Buffer.from(bytes).toString("latin1")).not.toContain("Secret camera");
   });
 
+  it("for a chat stays whole, and never gets bigger", async () => {
+    // Held upright, so the long side is the height.
+    expect(await shrinkPhoto(await aPhoto("jpeg", 3000, 2000), "whole")).toMatchObject({ width: 853, height: 1280, type: "image/webp" });
+    const small = await shrinkPhoto(await aPhoto("png", 90, 60), "whole");
+    expect(small).toMatchObject({ width: 60, height: 90 });
+    expect((await sharp(small.bytes).metadata()).exif).toBeUndefined();
+  });
+
   it("is turned like the phone was held", async () => {
     // The left half is red. After a quarter turn to the right, red is on top.
     const half = await sharp({ create: { width: 100, height: 200, channels: 3, background: "#ff0000" } }).png().toBuffer();

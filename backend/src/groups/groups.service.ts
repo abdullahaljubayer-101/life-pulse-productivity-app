@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { requireRoomForGroup, type Group, type GroupPage, type LeftGroup, type NewGroup } from "@life-pulse/shared";
 import { AppError, fieldError } from "../common/errors/app-error.ts";
 import { notHere } from "../common/request/id.pipe.ts";
+import { FilesService } from "../files/files.service.ts";
 import { LiveService } from "../live/live.service.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits, newThingsOf } from "../limits/limits.ts";
@@ -24,6 +25,7 @@ export class GroupsService {
     @Inject(DATABASE) private readonly database: Database,
     private readonly limiter: Limiter,
     private readonly live: LiveService,
+    private readonly files: FilesService,
   ) {}
 
   async list(user: User): Promise<Group[]> {
@@ -81,6 +83,7 @@ export class GroupsService {
       await own.groups.remove(id);
     });
     this.live.tellMoved(group);
+    this.files.cleanUpSoon();
   }
 
   async removeMember(user: User, id: string, memberId: string): Promise<GroupPage> {
@@ -109,6 +112,7 @@ export class GroupsService {
       return chosen;
     }));
     this.live.tellMoved(group);
+    if (isDeleted) this.files.cleanUpSoon();
     return { isDeleted };
   }
 

@@ -52,6 +52,9 @@ export interface Database {
    */
   change<T>(ownerId: string, work: (repositories: Repositories) => Promise<T>): Promise<T>;
 
+  /** How much room all tables of this app need, in bytes. */
+  size(): Promise<number>;
+
   /** Makes a small real query. Throws when the database cannot answer or its tables are missing. */
   check(): Promise<void>;
 

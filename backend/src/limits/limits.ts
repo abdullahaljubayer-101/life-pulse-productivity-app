@@ -97,5 +97,7 @@ export const triesPerCode = 5;
 /** Demo visits that are open at once. With what they hold, the shared database stays far below its 500 MB. */
 export const maxOpenVisits = 300;
 
+/** All tables of Life Pulse together. The free database has 500 MB for all my apps. Above this, nobody can send messages, and everything else still works. */
+export const maxDatabaseSize = 150 * 1024 * 1024;
 /** All photos of everybody together. The free storage has 1 GB, and my other apps use it too. */
 export const maxPhotoStorage = 300 * 1024 * 1024;

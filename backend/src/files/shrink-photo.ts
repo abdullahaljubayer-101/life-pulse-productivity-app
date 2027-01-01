@@ -11,21 +11,29 @@ export interface SmallPhoto {
 /** A phone makes photos with about 12 to 50 million points. A file can claim more, only to fill the memory. */
 const maxPoints = 60_000_000;
 
+/** A square for a round picture of a person, or all of the photo for a chat. */
+const shapes = {
+  square: { width: 512, height: 512, fit: "cover", quality: 80 },
+  whole: { width: 1280, height: 1280, fit: "inside", quality: 75 },
+} as const;
+export type PhotoShape = keyof typeof shapes;
+
 /**
- * Makes a small square photo out of a JPEG, PNG or WebP file.
+ * Makes a small photo out of a JPEG, PNG or WebP file.
  *
  * The photo is painted again, point by point. So everything else in the file is gone: the place where it was taken, the
  * name of the camera, and anything that somebody has hidden in it.
  */
-export async function shrinkPhoto(file: Uint8Array, side = 512): Promise<SmallPhoto> {
+export async function shrinkPhoto(file: Uint8Array, shape: PhotoShape = "square"): Promise<SmallPhoto> {
+  const { width, height, fit, quality } = shapes[shape];
   // The name and the type that come with a file can be wrong on purpose, so only its first bytes count.
   if (!isPhoto(file)) throw notAPhoto();
   try {
     const { data, info } = await sharp(file, { limitInputPixels: maxPoints })
       // The camera only writes down how the phone was held. This turns the photo itself.
       .autoOrient()
-      .resize(side, side, { fit: "cover" })
-      .webp({ quality: 80 })
+      .resize(width, height, { fit, withoutEnlargement: fit === "inside" })
+      .webp({ quality })
       .toBuffer({ resolveWithObject: true });
     return { bytes: new Uint8Array(data), type: "image/webp", width: info.width, height: info.height };
   } catch (error) {

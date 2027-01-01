@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { roomTexts } from "@life-pulse/shared";
 import { AppError } from "../common/errors/app-error.ts";
 import { describeError } from "../common/errors/describe-error.ts";
 import { Limiter } from "../limits/limiter.ts";
@@ -10,7 +11,7 @@ import type { StoredFile } from "../ports/file-repository.ts";
 import type { FileStorage } from "../ports/file-storage.ts";
 import { BACKGROUND_TASKS, DATABASE, FILE_STORAGE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
-import { shrinkPhoto } from "./shrink-photo.ts";
+import { shrinkPhoto, type PhotoShape } from "./shrink-photo.ts";
 
 const minute = 60_000;
 /** An upload that takes longer than this has failed. */
@@ -20,6 +21,8 @@ const uploadTime = 60 * minute;
  * as the link lives, also when the photo is deleted. So it is also the longest time that a deleted photo can be seen.
  */
 const linkSeconds = 60;
+/** A chat has many photos, and somebody looks at them for longer. Whoever is removed from the group can use an old link for at most this time. */
+export const chatLinkSeconds = 5 * 60;
 
 /** Checks and stores photos. A photo opens only with a link that works for a few minutes. */
 @Injectable()
@@ -40,29 +43,37 @@ export class FilesService {
     network: string,
     change: (repositories: Repositories, photo: StoredFile) => Promise<void>,
   ): Promise<void> {
-    await this.countPhoto(owner, network);
-    const { bytes, type, width, height } = await shrinkPhoto(file);
-
-    const { files } = this.database.repositories;
-    if ((await files.totalSize()) + bytes.length > maxPhotoStorage) {
-      throw new AppError("unavailable", "The free storage for photos is full. Please try again on another day.");
-    }
-    const id = randomUUID();
-    const photo = { id, ownerId: owner.id, storageKey: `photos/${id}`, type, size: bytes.length, width, height, createdAt: new Date() };
-    await files.announce(photo.storageKey, new Date(Date.now() + uploadTime));
-    await this.storage.put(photo.storageKey, bytes, type);
+    const photo = await this.upload(owner, file, network, owner.id, "square");
     await this.database.transaction(async (repositories) => {
       await repositories.files.add(photo);
       await change(repositories, photo);
     });
   }
 
+  /**
+   * Puts a photo into the storage that will belong to `ownerId`, a person or a group. Its row comes next, with
+   * `files.add` in the transaction that needs it. Without a row, the photo is removed again after an hour.
+   */
+  async upload(user: User, file: Uint8Array, network: string, ownerId: string, shape: PhotoShape): Promise<StoredFile> {
+    await this.countPhoto(user, network);
+    const { bytes, type, width, height } = await shrinkPhoto(file, shape);
+    const { files } = this.database.repositories;
+    if ((await files.totalSize()) + bytes.length > maxPhotoStorage) {
+      throw new AppError("unavailable", roomTexts.photos.full);
+    }
+    const id = randomUUID();
+    const photo = { id, ownerId, storageKey: `photos/${id}`, type, size: bytes.length, width, height, createdAt: new Date() };
+    await files.announce(photo.storageKey, new Date(Date.now() + uploadTime));
+    await this.storage.put(photo.storageKey, bytes, type);
+    return photo;
+  }
+
   /** `null` when there is no file, or when the storage does not answer. A page without its photo is better than no page. */
-  async linkTo(ownerId: string, fileId: string | null): Promise<string | null> {
+  async linkTo(ownerId: string, fileId: string | null, seconds = linkSeconds): Promise<string | null> {
     const file = fileId ? await this.database.repositories.files.find(ownerId, fileId) : null;
     if (!file) return null;
     try {
-      return await this.storage.temporaryLink(file.storageKey, linkSeconds);
+      return await this.storage.temporaryLink(file.storageKey, seconds);
     } catch (error) {
       this.logger.error({ message: "No link to a photo", error: describeError(error) });
       return null;

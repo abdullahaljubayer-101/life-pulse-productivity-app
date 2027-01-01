@@ -42,6 +42,7 @@ export function createMemoryDatabase(): Database {
     transaction,
     // All steps come one after the other anyway.
     change: (_ownerId, work) => transaction(work),
+    size: () => Promise.resolve(0),
     check: () => Promise.resolve(),
     close: () => Promise.resolve(),
   };

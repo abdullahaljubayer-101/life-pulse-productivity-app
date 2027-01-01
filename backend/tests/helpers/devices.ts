@@ -22,6 +22,8 @@ export class WhoController {
 /** Sends requests like one of the two apps, and keeps what it gets like a browser or a phone. */
 export interface Device {
   send(method: "get" | "post" | "put" | "patch" | "delete", path: string, body?: object): Promise<Response>;
+  /** Sends a form with a photo and some texts. */
+  sendPhoto(path: string, file: Uint8Array, fields?: Record<string, string>): Promise<Response>;
   /** Uploads a file as `photo`, like a form does. */
   upload(path: string, file: Uint8Array): Promise<Response>;
   /** The name of the person who is signed in, or `null`. */
@@ -46,6 +48,7 @@ export function openBrowser(app: App, network = "203.0.113.1"): Device & { cooki
       }
       return answer;
     },
+    sendPhoto: (path, file, fields = {}) => request(app.getHttpServer()).post(`/api${path}`).set(headers()).field(fields).attach("photo", Buffer.from(file), "photo"),
     upload: (path, file) => request(app.getHttpServer()).put(`/api${path}`).set(headers()).attach("photo", Buffer.from(file), "photo"),
     who: () => whoIsOn(device),
   };
@@ -69,6 +72,7 @@ export function openPhone(app: App, network = "203.0.113.1"): Device {
       deviceToken = given.deviceToken ?? deviceToken;
       return answer;
     },
+    sendPhoto: (path, file, fields = {}) => request(app.getHttpServer()).post(`/api${path}`).set(headers()).field(fields).attach("photo", Buffer.from(file), "photo"),
     upload: (path, file) => request(app.getHttpServer()).put(`/api${path}`).set(headers()).attach("photo", Buffer.from(file), "photo"),
     who: () => whoIsOn(device),
   };

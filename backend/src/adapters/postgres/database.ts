@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Database, Repositories } from "../../ports/database.ts";
 import { createCategoryRepository } from "./repositories/categories.ts";
 import { createEmailCodeRepository } from "./repositories/email-codes.ts";
@@ -15,7 +15,7 @@ import { createTaskRunRepository } from "./repositories/task-runs.ts";
 import { createTodoRepository } from "./repositories/todos.ts";
 import { createUserRepository } from "./repositories/users.ts";
 import { createVisitRepository } from "./repositories/visits.ts";
-import type { Tables } from "./schema.ts";
+import { schemaName, type Tables } from "./schema.ts";
 
 export function createPostgresDatabase(db: Kysely<Tables>): Database {
   return {
@@ -31,6 +31,13 @@ export function createPostgresDatabase(db: Kysely<Tables>): Database {
           return work(own);
         }),
       ),
+    async size() {
+      const { rows } = await sql<{ size: string | null }>`
+        select sum(pg_total_relation_size(pg_class.oid)) as size from pg_class
+        join pg_namespace on pg_namespace.oid = pg_class.relnamespace
+        where pg_namespace.nspname = ${schemaName} and pg_class.relkind = 'r'`.execute(db);
+      return Number(rows[0]?.size ?? 0);
+    },
     async check() {
       // From the newest migration, so a forgotten one is noticed at once.
       await db.selectFrom("messages").select("id").limit(1).execute();

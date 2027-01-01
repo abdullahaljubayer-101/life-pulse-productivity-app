@@ -32,6 +32,10 @@ export function describeDatabase(name: string, open: () => Promise<Database>) {
       await expect(database.check()).resolves.toBeUndefined();
     });
 
+    it("knows how much room its tables need", async () => {
+      expect(await database.size()).toBeGreaterThanOrEqual(database.kind === "postgres" ? 100_000 : 0);
+    });
+
     describe("transactions", () => {
       it("save everything and return the result", async () => {
         const hits = await database.transaction(async ({ rateLimits }) => {

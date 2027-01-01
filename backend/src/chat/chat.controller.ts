@@ -1,12 +1,16 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
-import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   changeMessageSchema,
   channelSchema,
   chatsSchema,
+  maxPhotoSize,
   messageSchema,
   messagesSchema,
   newMessageSchema,
+  newPhotoSchema,
+  photoLinkSchema,
   reactionSchema,
   readSchema,
   seenSchema,
@@ -15,10 +19,13 @@ import {
   type Message,
   type Messages,
   type NewMessage,
+  type NewPhoto,
+  type PhotoLink,
   type ReactionEmoji,
   type Seen,
 } from "@life-pulse/shared";
 import { z } from "zod";
+import { fieldError } from "../common/errors/app-error.ts";
 import { IdPipe } from "../common/request/id.pipe.ts";
 import { Network } from "../common/request/network.pipe.ts";
 import { CurrentGroup, GroupRoleGuard } from "../groups/group-role.guard.ts";
@@ -64,6 +71,38 @@ export class ChatController {
   @ApiCreatedResponse({ standardSchema: messageSchema })
   send(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Body({ schema: newMessageSchema }) input: NewMessage, @Network() network: string): Promise<Message> {
     return this.chat.send(user, group, input, network);
+  }
+
+  @Post("groups/:id/photos")
+  @UseGuards(GroupRoleGuard)
+  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: maxPhotoSize, files: 1, fields: 3, fieldSize: 8_000 } }))
+  @ApiOperation({ summary: "Sends a photo with an optional text. JPEG, PNG or WebP, up to 3 MB. It gets smaller, and the place where it was taken is removed" })
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: { photo: { type: "string", format: "binary" }, id: { type: "string" }, text: { type: "string" }, replyToId: { type: "string" } },
+    },
+  })
+  @ApiCreatedResponse({ standardSchema: messageSchema })
+  sendPhoto(
+    @Current() { user }: CurrentSession,
+    @CurrentGroup() group: OwnGroup,
+    @Body({ schema: newPhotoSchema }) input: NewPhoto,
+    @UploadedFile() photo: { buffer: Uint8Array } | undefined,
+    @Network() network: string,
+  ): Promise<Message> {
+    if (!photo) throw fieldError("photo", "Please choose a photo.");
+    return this.chat.sendPhoto(user, group, input, photo.buffer, network);
+  }
+
+  @Get("groups/:id/photos/:photoId")
+  @UseGuards(GroupRoleGuard)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "The address of a photo in this chat, for 5 minutes" })
+  @ApiOkResponse({ standardSchema: photoLinkSchema })
+  photo(@CurrentGroup() group: OwnGroup, @Param("photoId", IdPipe) id: string): Promise<PhotoLink> {
+    return this.chat.linkToPhoto(group, id);
   }
 
   @Patch("groups/:id/messages/:messageId")
