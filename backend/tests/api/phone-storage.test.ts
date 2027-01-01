@@ -1,15 +1,31 @@
-import { copyFileSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Logger, type INestApplication } from "@nestjs/common";
-import { addDays, habitAnswer, homeAnswer, moneyAnswer, newId, nextIdOf, todosAnswer, type Habit, type Home, type Profile, type Todo } from "@life-pulse/shared";
+import {
+  PhoneFile,
+  addDays,
+  habitAnswer,
+  homeAnswer,
+  isBrokenFile,
+  moneyAnswer,
+  newId,
+  nextIdOf,
+  rescue,
+  todosAnswer,
+  type Habit,
+  type Home,
+  type Profile,
+  type Todo,
+} from "@life-pulse/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
 import type { Database } from "../../src/ports/database.ts";
 import { openPhone, type Device } from "../helpers/devices.ts";
+import { phoneSql } from "../helpers/phone-sql.ts";
 import { RealPhone } from "../helpers/real-phone.ts";
 import { signedIn } from "../helpers/signed-in.ts";
 import { startApp } from "../helpers/start-app.ts";
@@ -173,6 +189,77 @@ describe("the file on the phone", () => {
       expect([...other.file.saved().habitDays.get(walk)!.values()]).toMatchObject([{ day: today, count: 2 }]);
       other.close();
     }
+  });
+});
+
+describe("a problem of the phone itself", () => {
+  const openAgain = () => new PhoneFile(phoneSql(join(folder, "file")));
+
+  it("does not show a change that could not be written down", async () => {
+    await phone.loop.now();
+    phone.do("todo.add", { title: "Written" });
+    phone.sql.isOff = true;
+    expect(() => phone.do("todo.add", { title: "Lost" })).toThrow("This phone could not save it. Maybe its storage is full.");
+    expect([...phone.shown.todos.values()].map(({ title }) => title)).toEqual(["Written"]);
+    phone.sql.isOff = false;
+    await phone.loop.now();
+    expect(await titles()).toEqual(["Written"]);
+  });
+
+  it("saves the waiting list out of a broken file, and everything else comes back from the API", async () => {
+    for (let count = 0; count < 100; count += 1) await addOnWeb("/todos", { title: `Old ${count}`, notes: "x".repeat(900) });
+    await phone.loop.now();
+    await addOnWeb("/habits", { name: "Later" });
+    phone.internet = "off";
+    const walk = phone.do("habit.add", { name: "Walk", goal: 5 });
+    phone.do("habit.tap", { day: today, add: 1 }, walk);
+    phone.close();
+    // A part of the big table in the middle is not readable any more.
+    const path = join(folder, "file");
+    const bytes = readFileSync(path);
+    bytes.fill(7, bytes.length - 60_000, bytes.length - 20_000);
+    writeFileSync(path, bytes);
+
+    let error: unknown;
+    const sql = phoneSql(path);
+    try {
+      new PhoneFile(sql);
+    } catch (one) {
+      error = one;
+    }
+    expect(isBrokenFile(error)).toBe(true);
+    const rescued = rescue(sql);
+    sql.close();
+    rmSync(path);
+    const file = openAgain();
+    file.takeOver(rescued);
+    file.close();
+    phone.start();
+    expect([phone.file.personId, phone.waiting]).toEqual([tisha.id, 2]);
+    phone.internet = "on";
+    await phone.loop.now();
+    expect(await countOn(walk)).toBe(1);
+    expect(phone.shown.todos.size).toBe(100);
+  });
+
+  it("is not taken for a broken file when it is only full or busy", () => {
+    for (const text of ["database or disk is full", "database is locked", "unable to open database file", "disk I/O error"]) {
+      expect(isBrokenFile(new Error(`Error code 13: ${text}`))).toBe(false);
+    }
+    expect(isBrokenFile(new Error("Error code 26: file is not a database"))).toBe(true);
+    // Nothing at all can be read of this one.
+    writeFileSync(join(folder, "nonsense"), "This is a text, and not a database. ".repeat(200));
+    const sql = phoneSql(join(folder, "nonsense"));
+    expect(() => new PhoneFile(sql)).toThrow("not a database");
+    expect(rescue(sql)).toEqual({ personId: null, profile: null, waiting: [], notSaved: [] });
+    sql.close();
+  });
+
+  it("knows the clock of the server, also after a restart", async () => {
+    await phone.loop.now();
+    expect(Math.abs(phone.file.clockDifference!)).toBeLessThan(1000);
+    phone.restart();
+    expect(phone.file.clockDifference).not.toBeNull();
   });
 });
 

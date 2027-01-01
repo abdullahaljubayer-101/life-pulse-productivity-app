@@ -1,3 +1,4 @@
+import { ApiError } from "../api-error.ts";
 import { newId } from "../new-id.ts";
 import { addsSomething, completeChange, hasToWait, missingWithout, tooOld, type NewChange } from "./changes.ts";
 import type { NotSaved, PhoneFile, Waiting } from "./phone-file.ts";
@@ -10,6 +11,7 @@ import { mostChangesAtOnce, type ChangeResult, type SyncAnswer } from "./sync.ts
 const mostFailures = 10;
 /** The API takes 100 KB at once, and a letter of Bangla needs three bytes. */
 const mostBytes = 90_000;
+const minute = 60_000;
 
 /** What the pages show. Each change makes a new one, so a page knows that it has to look again. */
 export interface PhoneState {
@@ -61,7 +63,14 @@ export class PhonePlans {
   change(wanted: NewChange, timeZone: string): void {
     const change = completeChange(wanted, { id: newId(), at: this.nextMoment(), timeZone });
     playChange(this.shown, change);
-    this.file.addWaiting([change]);
+    try {
+      this.file.addWaiting([change]);
+    } catch {
+      // Nobody may see a change that is gone after a restart.
+      this.playAgain();
+      this.tell();
+      throw new ApiError("internal_error", "This phone could not save it. Maybe its storage is full.");
+    }
     this.waiting = this.file.waiting();
     this.tell();
   }
@@ -86,6 +95,7 @@ export class PhonePlans {
 
   /** Takes in everything that the API has answered to these changes. */
   saveTalk(sent: Waiting[], results: ChangeResult[], answers: SyncAnswer[]): void {
+    this.compareClocks(answers.at(-1)!);
     const resultOf = new Map(results.map((result) => [result.id, result]));
     const [done, failed, notSaved]: [number[], number[], NotSaved[]] = [[], [], []];
     const moved = new Set<Waiting>();
@@ -110,6 +120,13 @@ export class PhonePlans {
     this.notSaved = this.file.notSaved();
     this.playAgain();
     this.tell();
+  }
+
+  private compareClocks({ now }: SyncAnswer): void {
+    const difference = new Date(now).getTime() - Date.now();
+    // A request takes a moment, so a few seconds say nothing.
+    const isNew = this.file.clockDifference === null || Math.abs(difference - this.file.clockDifference) > minute;
+    if (isNew) this.file.saveClockDifference(difference);
   }
 
   /** A habit that was refused takes its ticks along, also the ones that somebody has made in the meantime. */

@@ -1,8 +1,9 @@
-import { addDays, dayIn, longDayText, type Profile, type Project, type Todo } from "@life-pulse/shared";
+import { addDays, ApiError, dayIn, longDayText, type Profile, type Project, type Todo } from "@life-pulse/shared";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import { aProject, aStep, aTodo } from "../../../shared/tests/fake-plans.ts";
-import { fakeApi, held, nadia, ok, openApp, refused, tisha } from "./open-app.ts";
+import { phone } from "../../src/features/offline/phone.ts";
+import { allSent, fakeApi, held, nadia, openApp, tisha } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
 jest.mock("@livekit/react-native", () => ({ registerGlobals: jest.fn() }));
@@ -52,31 +53,26 @@ describe(`ticking off to-dos on ${Platform.OS}`, () => {
     expect(texts().indexOf("First")).toBeLessThan(texts().indexOf("Second"));
     expect(await screen.findByText("Done today", {}, { timeout: 3000 })).toBeTruthy();
     expect(texts().indexOf("First")).toBeGreaterThan(texts().indexOf("Done today"));
-    expect(api.sent.filter(({ route }) => !route.startsWith("GET")).map(({ route }) => route)).toEqual([`PUT /todos/${todos[0]!.id}/done`]);
+    await allSent();
+    expect(api.changes).toMatchObject([{ kind: "todo.done", rowId: todos[0]!.id, input: { isDone: true } }]);
   });
 
-  it("keeps every quick tick, also when the answers come late and in another order", async () => {
+  it("keeps every quick tick while the answer is on its way, and takes back only the one that was refused", async () => {
     const todos = ["One", "Two", "Three"].map((title) => aTodo({ title, dueDay: today }));
     const api = await open("/todos", { todos });
+    await box("One");
+    await allSent();
     const answers = held();
-    for (const { id } of todos) api.routes[`PUT /todos/${id}/done`] = answers.answer;
+    const sync = api.routes["POST /sync"]!;
+    api.routes["POST /sync"] = answers.answer;
     for (const { title } of todos) await tick(title);
-    // Different to-dos do not wait for each other.
-    await waitFor(() => expect(answers.waiting).toHaveLength(3));
+    await waitFor(() => expect(answers.waiting).toHaveLength(1), { timeout: 8000 });
+    expect([await isTicked("One"), await isTicked("Two"), await isTicked("Three")]).toEqual([true, true, true]);
 
-    // The third one fails, and the other two are saved.
-    await act(() => answers.waiting[2]!.go(refused(503, "unavailable", "The database is not ready.")));
-    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Three" })).not.toBeChecked());
-    expect([await isTicked("One"), await isTicked("Two")]).toEqual([true, true]);
-    expect(await screen.findByText("The database is not ready.")).toBeTruthy();
-    const reads = () => api.sent.filter(({ route }) => route === "GET /todos").length;
-    const before = reads();
-    for (const place of [1, 0]) {
-      const todo = { ...todos[place]!, completedAt: new Date().toISOString() };
-      api.plans.todos = api.plans.todos.map((one) => (one.id === todo.id ? todo : one));
-      await act(() => answers.waiting[place]!.go(ok(todo)));
-    }
-    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    api.refuse = ({ rowId }) => (rowId === todos[2]!.id ? new ApiError("not_allowed", "There is no room.") : null);
+    api.routes["POST /sync"] = sync;
+    await act(() => answers.waiting[0]!.go(sync));
+    await allSent();
     expect([await isTicked("One"), await isTicked("Two"), await isTicked("Three")]).toEqual([true, true, false]);
   });
 
@@ -86,8 +82,9 @@ describe(`ticking off to-dos on ${Platform.OS}`, () => {
     await tick("Find the receipt");
     await tick("Ask about the tap");
     await tick("Find the receipt");
-    const changes = () => api.sent.filter(({ route }) => route.startsWith("PATCH")).map(({ body }) => body);
-    await waitFor(() => expect(changes()).toEqual([{ isDone: true }, { isDone: true }, { isDone: false }]));
+    await allSent();
+    expect(api.changes.map(({ input }) => input)).toMatchObject([{ isDone: true }, { isDone: true }, { isDone: false }]);
+    expect(api.plans.todos[0]!.steps.map(({ isDone }) => isDone)).toEqual([false, true]);
     expect([await isTicked("Find the receipt"), await isTicked("Ask about the tap")]).toEqual([false, true]);
   });
 
@@ -128,11 +125,11 @@ describe(`the form for a to-do on ${Platform.OS}`, () => {
     await type("Notes", "About the kitchen");
     await press("Add the to-do");
     await heading("To-dos");
-    expect(api.sent.find(({ route }) => route === "POST /todos")?.body).toEqual({
-      id: expect.any(String) as string,
+    await allSent();
+    expect(api.changes[0]!.input).toEqual({
       title: "Call the landlord", notes: "About the kitchen", dueDay: "2027-01-31", dueTime: "20:00", priority: "high",
       categoryId: api.plans.categories[1]!.id, projectId: api.plans.projects[0]!.id, repeat: { every: "month", until: null },
-      reminderMinutes: 60, steps: [{ title: "Find the receipt" }, { title: "Ask about the tap" }],
+      reminderMinutes: 60, steps: [expect.objectContaining({ title: "Find the receipt" }), expect.objectContaining({ title: "Ask about the tap" })],
     });
     expect(await screen.findByText("Call the landlord")).toBeTruthy();
   });
@@ -149,13 +146,15 @@ describe(`the form for a to-do on ${Platform.OS}`, () => {
     expect(screen).toHavePathname("/todos");
   });
 
-  it("asks for a title, and shows problems that only the API can find at their input", async () => {
-    const api = await open("/todos/new");
+  it("asks for a title, and shows problems that only the whole form has at their input", async () => {
+    await open("/todos/new");
     await heading("New to-do");
     await press("Add the to-do");
     expect(await screen.findByText("Please write what you want to do.")).toBeTruthy();
-    api.routes["POST /todos"] = refused(400, "invalid_input", "Please check the marked fields.", { "repeat.until": "Please choose a later day." });
     await type("What do you want to do?", "Walk");
+    jest.spyOn(phone, "change").mockImplementationOnce(() => {
+      throw new ApiError("invalid_input", "Please check the marked fields.", { "repeat.until": "Please choose a later day." });
+    });
     await pick("Repeat", "Every day");
     await press("Add the to-do");
     expect(await screen.findByText("Please choose a later day.")).toBeTruthy();
@@ -177,18 +176,20 @@ describe(`the form for a to-do on ${Platform.OS}`, () => {
   it("sends only what was changed, and nothing when nothing was changed", async () => {
     const todo = aTodo({ title: "Walk", dueDay: today, notes: "In the park", repeat: { every: "month", date: 31, until: null } });
     const api = await open("/todos", { todos: [todo] });
-    const changes = () => api.sent.filter(({ route }) => !route.startsWith("GET"));
     await fireEvent.press(await screen.findByRole("link", { name: /^Walk/ }));
     await heading("Walk");
     await press("Save");
     await heading("To-dos");
-    expect(changes()).toEqual([]);
+    await allSent();
+    expect(api.changes).toEqual([]);
     await follow(/^Walk/);
     await heading("Walk");
     await type("Notes", "Around the lake");
     await press("Save");
     await heading("To-dos");
-    expect(changes()).toEqual([expect.objectContaining({ route: `PATCH /todos/${todo.id}`, body: { notes: "Around the lake" } })]);
+    await allSent();
+    expect(api.changes).toMatchObject([{ kind: "todo.change", rowId: todo.id, input: { notes: "Around the lake" } }]);
+    expect(Object.keys(api.changes[0]!.input)).toEqual(["notes"]);
   });
 
   it("deletes only after a question, which says that it will not come again", async () => {
@@ -201,13 +202,12 @@ describe(`the form for a to-do on ${Platform.OS}`, () => {
     await press("Delete");
     await heading("To-dos");
     expect(await screen.findByText("Nothing to do")).toBeTruthy();
+    await allSent();
     expect(plans.todos).toEqual([]);
   });
 
   it("says so when the to-do is not here any more", async () => {
-    const api = fakeApi(tisha);
-    api.routes["GET /todos/1"] = refused(404, "not_found", "This to-do is not here any more.");
-    await openApp("/todos/1");
+    await open("/todos/1");
     expect(await screen.findByText("This to-do is not here any more.")).toBeTruthy();
   });
 });
@@ -232,6 +232,7 @@ describe(`projects on ${Platform.OS}`, () => {
     await heading("Move");
     // At once, and not only after the list has been quiet for a moment.
     expect(await screen.findByText("Pack the books")).toBeTruthy();
+    await allSent();
     expect(plans.todos[0]!.project?.name).toBe("Move");
   });
 
@@ -247,8 +248,20 @@ describe(`projects on ${Platform.OS}`, () => {
     if (choice) await fireEvent.press(screen.getByRole("radio", { name: choice }));
     await press("Delete the project");
     await heading("Projects");
+    await allSent();
     expect(plans.projects).toEqual([]);
     expect(plans.todos.map(({ title }) => title)).toEqual(left);
+  });
+
+  it("send only what was changed, so nothing from another device is taken back", async () => {
+    const trip = aProject();
+    const api = await open(`/projects/${trip.id}/edit`, { projects: [trip] });
+    await heading("Edit project");
+    await type("Name", "Long trip");
+    await press("Save");
+    await screen.findByText("Long trip");
+    await allSent();
+    expect(api.changes.map(({ input }) => input)).toEqual([{ name: "Long trip" }]);
   });
 
   it("are finished and opened again", async () => {
@@ -296,7 +309,7 @@ describe(`the calendar and the search on ${Platform.OS}`, () => {
 
 describe(`the settings for plans on ${Platform.OS}`, () => {
   it("add, rename and delete categories", async () => {
-    const api = await open("/settings/categories");
+    await open("/settings/categories");
     await screen.findByText("Study");
     await type("New category for to-dos", "Garden");
     await press("Add a category for to-dos");
@@ -307,7 +320,6 @@ describe(`the settings for plans on ${Platform.OS}`, () => {
     expect(await screen.findByText("Plants")).toBeTruthy();
     await press("Delete Plants");
     await waitFor(() => expect(screen.queryByText("Plants")).toBeNull());
-    api.routes["POST /categories"] = refused(400, "invalid_input", "x", { name: "You have a category with this name already." });
     await type("New category for to-dos", "home");
     await press("Add a category for to-dos");
     expect(await screen.findByText("You have a category with this name already.")).toBeTruthy();

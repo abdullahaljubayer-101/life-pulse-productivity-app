@@ -1,5 +1,5 @@
 import {
-  dayIn, dayText, entriesByDay, firstEntries, isMonth, monthAfter, moneyLeft, moneyText, moneyTexts, monthNameText, monthOf, nextMonthOf, shareOf,
+  dayIn, dayText, entriesByDay, firstEntries, isMonth, monthAfter, moneyAnswer, moneyLeft, moneyText, moneyTexts, monthNameText, monthOf, nextMonthOf, shareOf,
   type Day, type MoneyMonth, type Month,
 } from "@life-pulse/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -21,7 +21,6 @@ import { TextLink } from "../../../components/text-link.tsx";
 import { BudgetPart } from "../../../features/money/budget-part.tsx";
 import { EntryRow } from "../../../features/money/entry-row.tsx";
 import { MonthChart } from "../../../features/money/month-chart.tsx";
-import { moneyQuery } from "../../../features/plans/plans.ts";
 import { usePlans } from "../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 
@@ -32,7 +31,7 @@ export default function MoneyScreen() {
   const today = dayIn(timeZone, new Date());
   const { month: asked = "" } = useLocalSearchParams<{ month?: string }>();
   const month = isMonth(asked) && asked <= monthOf(today) ? asked : monthOf(today);
-  const question = usePlans(moneyQuery(month));
+  const question = usePlans(moneyAnswer, month);
   const { data } = question;
   const [isChanging, setIsChanging] = useState(false);
 

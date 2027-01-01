@@ -1,4 +1,4 @@
-import { dayIn, daysLeftText, maxLengths, planTexts, sections, type Day, type Found, type Project } from "@life-pulse/shared";
+import { dayIn, daysLeftText, maxLengths, planTexts, searchAnswer, sections, type Day, type Found, type Project } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -11,7 +11,6 @@ import { StateMessage } from "../../components/state-message.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { HabitRows } from "../../features/habits/habit-rows.tsx";
 import { EntryRow } from "../../features/money/entry-row.tsx";
-import { searchQuery } from "../../features/plans/plans.ts";
 import { usePlans } from "../../features/plans/use-plans.ts";
 import { useProfile } from "../../features/session/use-session.ts";
 import { TodoList } from "../../features/todos/todo-list.tsx";
@@ -45,7 +44,7 @@ export default function SearchScreen() {
 
 function Results({ text }: { text: string }) {
   return (
-    <Answer question={usePlans(searchQuery(text))}>
+    <Answer question={usePlans(searchAnswer, text)}>
       {(found) =>
         Object.values(found).every((list) => list.length === 0) ? (
           <StateMessage icon={SearchX} title="Nothing found" text={planTexts.nothingFound} />

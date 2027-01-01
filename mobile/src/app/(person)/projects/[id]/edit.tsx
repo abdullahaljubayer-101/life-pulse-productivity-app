@@ -1,42 +1,39 @@
-import { deleteProjectOptions, nothingSchema, projectSchema, type Project } from "@life-pulse/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { changedParts, deleteProjectOptions, projectAnswer, type NewProject, type Project } from "@life-pulse/shared";
+import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { sendToApi } from "../../../../api/client.ts";
 import { Answer } from "../../../../components/answer.tsx";
 import { AppText } from "../../../../components/app-text.tsx";
 import { AskFirst } from "../../../../components/ask-first.tsx";
 import { ChoiceRow } from "../../../../components/choice-row.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
 import { Page } from "../../../../components/page.tsx";
-import { projectQuery, useRefreshPlans } from "../../../../features/plans/plans.ts";
 import { useLeavePage } from "../../../../features/plans/use-leave-page.ts";
+import { change, usePlan } from "../../../../features/plans/use-plans.ts";
 import { ProjectForm } from "../../../../features/projects/project-form.tsx";
 
 export default function EditProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <Page header={<PageHeader title="Edit project" color="projects" withBack backTo={`/projects/${id}`} />}>
-      <Answer question={useQuery(projectQuery(id))}>{({ project }) => <Edit project={project} />}</Answer>
+      <Answer question={usePlan("project", projectAnswer, id)}>{({ project }) => <Edit project={project} />}</Answer>
     </Page>
   );
 }
 
 function Edit({ project }: { project: Project }) {
-  const { id } = project;
-  const refresh = useRefreshPlans();
+  // As it was when this page opened, so that only the person's own changes count.
+  const [first] = useState(project);
+  const { id, name, deadline } = first;
   const leave = useLeavePage(`/projects/${id}`);
+  const save = async (input: NewProject) => {
+    const parts = changedParts<NewProject>({ name, deadline }, input);
+    if (Object.keys(parts).length > 0) await change("project.change", id, parts);
+    leave();
+  };
   return (
     <>
-      <ProjectForm
-        first={project}
-        button="Save"
-        send={(input) => sendToApi("PATCH", `/projects/${id}`, projectSchema, input)}
-        onDone={async () => {
-          await refresh();
-          leave();
-        }}
-      />
+      <ProjectForm first={first} button="Save" send={save} />
       <DeletePart project={project} />
     </>
   );
@@ -45,17 +42,11 @@ function Edit({ project }: { project: Project }) {
 function DeletePart({ project }: { project: Project }) {
   const { id, todoCount } = project;
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const refresh = useRefreshPlans();
   const [todos, setTodos] = useState<"keep" | "delete">("keep");
   const remove = useMutation({
-    mutationFn: () => sendToApi("DELETE", `/projects/${id}?todos=${todos}`, nothingSchema),
-    onSuccess: async () => {
-      // Past the page of the project, which is not there any more.
-      router.dismissTo("/projects");
-      queryClient.removeQueries({ queryKey: projectQuery(id).queryKey });
-      await refresh();
-    },
+    mutationFn: () => change("project.remove", id, { todos }),
+    // Past the page of the project, which is not there any more.
+    onSuccess: () => router.dismissTo("/projects"),
   });
   return (
     <AskFirst

@@ -1,5 +1,5 @@
 import { countAllSamples, missingSamples, planTexts, samplesSchema, type Samples } from "@life-pulse/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { View } from "react-native";
 import { sendToApi } from "../../api/client.ts";
 import { Answer } from "../../components/answer.tsx";
@@ -8,14 +8,19 @@ import { AskFirst } from "../../components/ask-first.tsx";
 import { Button } from "../../components/button.tsx";
 import { ErrorText } from "../../components/error-text.tsx";
 import { Part } from "../../components/part.tsx";
-import { samplesQuery, useRefreshPlans } from "../plans/plans.ts";
+import { phone } from "../offline/phone.ts";
+import { samplesQuery } from "./samples.ts";
 
 /** The examples of a new account. One tap shows what would go, and the second one removes it. */
 export function SamplesPart() {
-  const refresh = useRefreshPlans();
+  const queryClient = useQueryClient();
   const change = useMutation({
-    mutationFn: (method: "POST" | "DELETE") => sendToApi(method, "/me/sample-data", samplesSchema),
-    onSuccess: () => refresh(),
+    mutationFn: async (method: "POST" | "DELETE") => {
+      const samples = await sendToApi(method, "/me/sample-data", samplesSchema);
+      // They are on the phone too before the page says that it is done.
+      await phone.open?.loop.now();
+      queryClient.setQueryData(samplesQuery.queryKey, samples);
+    },
   });
   const add = (title: string) => (
     <>

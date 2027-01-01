@@ -1,6 +1,8 @@
 import type { ApiError, Change, Profile, SyncQuestion } from "@life-pulse/shared";
 import { File, Paths } from "expo-file-system";
 import { renderRouter } from "expo-router/testing-library";
+import { waitFor } from "@testing-library/react-native";
+import { phone } from "../../src/features/offline/phone.ts";
 import { fakePlans } from "../../../shared/tests/fake-plans.ts";
 import { answerSync } from "./fake-sync.ts";
 import { forgetFiles } from "./native-parts.ts";
@@ -80,6 +82,16 @@ export function fakeApi(profile: Profile | null) {
   }) as typeof fetch;
   return api;
 }
+
+/** Waits until the API knows everything that somebody has done on the phone. */
+export const allSent = () =>
+  waitFor(
+    () => {
+      expect(phone.open!.plans.getState().waitingCount).toBe(0);
+      expect(phone.open!.loop.getState().isBusy).toBe(false);
+    },
+    { timeout: 15_000 },
+  );
 
 /** An answer that waits until the test lets it go, for answers that come late or in another order. */
 export function held() {

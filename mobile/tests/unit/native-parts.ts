@@ -23,4 +23,10 @@ export const permissions = modules.ExpoNotificationPermissionsModule as {
 export const pushTokens = modules.ExpoPushTokenManager as { addListener: jest.Mock; getDevicePushTokenAsync: jest.Mock };
 export const network = modules.ExpoNetwork as { change: (isConnected: boolean) => void };
 /** A phone on which nobody has used the app before. */
-export const forgetFiles = () => (modules.ExpoSQLite as { forgetFiles: () => void }).forgetFiles();
+export const forgetFiles = () => database.forgetFiles();
+export const database = modules.ExpoSQLite as {
+  forgetFiles: () => void;
+  /** Nothing in the file can be read any more. */
+  destroyFile: () => void;
+  NativeDatabase: { prototype: { initSync: jest.Mock } };
+};

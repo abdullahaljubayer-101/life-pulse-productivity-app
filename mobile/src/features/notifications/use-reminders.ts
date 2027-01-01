@@ -1,16 +1,15 @@
-import type { Profile } from "@life-pulse/shared";
+import { habitsAnswer, todosAnswer, type Profile } from "@life-pulse/shared";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { habitsQuery, todosQuery } from "../plans/plans.ts";
 import { usePlans } from "../plans/use-plans.ts";
 import { planReminders } from "./plan-reminders.ts";
 
 /** Keeps the reminders of the phone the same as the to-dos and habits, for as long as somebody is logged in. */
 export function useReminders(profile: Profile): void {
-  const todos = usePlans(todosQuery).data?.todos;
-  const habits = usePlans(habitsQuery).data?.habits;
+  const todos = usePlans(todosAnswer).data?.todos;
+  const habits = usePlans(habitsAnswer).data?.habits;
   const opened = useTimesOpened();
   useEffect(() => {
     // Again each time the app is opened, because only the next ones are planned. Each tick plans again too.

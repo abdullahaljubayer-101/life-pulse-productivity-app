@@ -1,11 +1,10 @@
 import {
-  dayIn, daysLeftText, longDayText, planTexts, projectListsOf, projectSchema, type ChangeProject, type Project, type Todo,
+  dayIn, daysLeftText, longDayText, planTexts, projectAnswer, projectListsOf, type Project, type Todo,
 } from "@life-pulse/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ListPlus, Pencil, Plus } from "lucide-react-native";
 import { View } from "react-native";
-import { sendToApi } from "../../../../api/client.ts";
 import { Answer } from "../../../../components/answer.tsx";
 import { AppText } from "../../../../components/app-text.tsx";
 import { Button } from "../../../../components/button.tsx";
@@ -14,8 +13,7 @@ import { ErrorText } from "../../../../components/error-text.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
 import { Page } from "../../../../components/page.tsx";
 import { StateMessage } from "../../../../components/state-message.tsx";
-import { projectQuery, useRefreshPlans } from "../../../../features/plans/plans.ts";
-import { useCalmTodos, usePlans } from "../../../../features/plans/use-plans.ts";
+import { change, useCalmTodos, usePlan } from "../../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../../features/session/use-session.ts";
 import { TodoList } from "../../../../features/todos/todo-list.tsx";
 
@@ -26,7 +24,7 @@ interface Loaded {
 
 export default function ProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const question = usePlans(projectQuery(id));
+  const question = usePlan("project", projectAnswer, id);
   const header = question.data ? (
     <ProjectHeader {...question.data} />
   ) : (
@@ -64,12 +62,8 @@ function ProjectHeader({ project: { name, deadline, finishedAt }, todos }: Loade
 
 function Content({ project: { id, finishedAt }, todos }: Loaded) {
   const router = useRouter();
-  const refresh = useRefreshPlans();
   const isFinished = finishedAt !== null;
-  const finish = useMutation({
-    mutationFn: (change: ChangeProject) => sendToApi("PATCH", `/projects/${id}`, projectSchema, change),
-    onSuccess: refresh,
-  });
+  const finish = useMutation({ mutationFn: () => change("project.change", id, { isFinished: !isFinished }) });
   const { next, done } = projectListsOf(useCalmTodos(todos));
   return (
     <>
@@ -79,8 +73,7 @@ function Content({ project: { id, finishedAt }, todos }: Loaded) {
         <Button
           title={isFinished ? "Open it again" : "Finish the project"}
           look="quiet"
-          disabled={finish.isPending}
-          onPress={() => finish.mutate({ isFinished: !isFinished })}
+          onPress={() => finish.mutate()}
         />
       </View>
       {finish.error && <ErrorText>{finish.error.message}</ErrorText>}

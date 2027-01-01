@@ -33,7 +33,9 @@ interface Ends {
   onDemoOver: () => void;
 }
 
-const isOver = ({ demo }: Profile) => demo !== null && new Date(demo.endsAt) <= new Date();
+/** The clock of a phone can be a day ahead. So this counts by the one of the server, as soon as it is known. */
+const timeLeft = ({ demo }: Profile, { clockDifference }: PhoneFile) =>
+  demo ? new Date(demo.endsAt).getTime() - Date.now() - (clockDifference ?? 0) : Infinity;
 
 /**
  * Everything that this phone keeps of the person who uses it. There is one file, and it belongs to one person. Nobody
@@ -41,6 +43,8 @@ const isOver = ({ demo }: Profile) => demo !== null && new Date(demo.endsAt) <= 
  */
 class Phone {
   private visit: Visit | null = null;
+  /** `false` when the file could not be opened yet. */
+  isStarted = false;
   /** How many changes wait in the file while nobody is logged in. */
   private waitingForLogin = 0;
   private ends: Ends = { onLoginOver: () => undefined, onDemoOver: () => undefined };
@@ -51,11 +55,9 @@ class Phone {
     return () => this.listeners.delete(listener);
   };
   readonly countWaitingForLogin = (): number => this.waitingForLogin;
-  get plans(): PhonePlans | null {
-    return this.visit?.plans ?? null;
-  }
-  get loop(): SyncLoop | null {
-    return this.visit?.loop ?? null;
+  /** The plans that are open now. It stays the same object for as long as nobody else logs in. */
+  get open(): Visit | null {
+    return this.visit;
   }
 
   /**
@@ -65,10 +67,11 @@ class Phone {
   start(session: string | null, ends: Ends): { profile: Profile | null; isDemoOver: boolean } {
     this.stop();
     this.ends = ends;
-    const file = openOrStartAgain();
+    const file = openFile();
+    this.isStarted = true;
     const { profile } = file;
-    if (session && profile && !isOver(profile)) {
-      this.open(file, profile, session);
+    if (session && profile && timeLeft(profile, file) > 0) {
+      this.show(file, profile, session);
       return { profile, isDemoOver: false };
     }
     if (session && !profile) {
@@ -80,6 +83,7 @@ class Phone {
   }
   /** When the app is closed. What is in the file stays. */
   stop(): void {
+    this.isStarted = false;
     if (!this.visit) return;
     const { file } = this.visit;
     this.leave();
@@ -93,16 +97,16 @@ class Phone {
       return 0;
     }
     this.end();
-    let file = openOrStartAgain();
+    let file = openFile();
     if (file.personId !== null && file.personId !== profile.id) {
       const count = file.countUnsent();
       file.close();
       if (count > 0) return count;
       deletePhoneFile();
-      file = openOrStartAgain();
+      file = openFile();
     }
     file.saveProfile(profile);
-    this.open(file, profile, session);
+    this.show(file, profile, session);
     return 0;
   }
   /** So that a new name or currency is also there after a start without internet. */
@@ -122,6 +126,7 @@ class Phone {
   /** Removes everything, also what was not sent. */
   forgetAll(): void {
     this.stop();
+    this.isStarted = true;
     deletePhoneFile();
     this.setWaiting(0);
   }
@@ -149,7 +154,7 @@ class Phone {
     return plans.unsentCount;
   }
 
-  private open(file: PhoneFile, profile: Profile, session: string): void {
+  private show(file: PhoneFile, profile: Profile, session: string): void {
     const plans = new PhonePlans(file);
     const loop = new SyncLoop({
       plans,
@@ -158,11 +163,15 @@ class Phone {
     });
     this.visit = { profile, file, plans, loop };
     this.setWaiting(0);
-    // Without this, a demo that is over would stay on the phone until there is internet again.
-    if (profile.demo && !isOver(profile)) {
-      this.visit.timer = setTimeout(() => this.ends.onDemoOver(), new Date(profile.demo.endsAt).getTime() - Date.now());
-    }
+    if (profile.demo) this.watchDemo(this.visit);
     loop.setAwake(AppState.currentState !== "background");
+  }
+  /** Without this, a demo that is over would stay on the phone until there is internet again. */
+  private watchDemo(visit: Visit): void {
+    const left = timeLeft(visit.profile, visit.file);
+    // The API has just opened this demo. If it looks over already, the clock is wrong, and the next answer shows by how much.
+    if (left <= 0 && visit.file.clockDifference !== null) return this.ends.onDemoOver();
+    visit.timer = setTimeout(() => this.watchDemo(visit), Math.min(Math.max(left, 1000), 60_000));
   }
   /** Nothing of this person happens any more, also when an answer is still on its way. */
   private leave(): void {
@@ -188,14 +197,13 @@ class Phone {
   }
 }
 
-/** A file that nobody can read must not keep the app closed for ever. What the API has comes back with the next answer. */
-function openOrStartAgain(): PhoneFile {
+/** A problem of the phone can be over in a moment. The file stays as it is, and the page has a button to try again. */
+function openFile(): PhoneFile {
   try {
     return openPhoneFile();
   } catch (error) {
-    console.warn("The file with the plans cannot be read, so there is a new one", error);
-    deletePhoneFile();
-    return openPhoneFile();
+    console.warn("The file with the plans could not be opened", error);
+    throw new Error("This phone cannot open your plans right now. Maybe its storage is full. Nothing is lost.", { cause: error });
   }
 }
 

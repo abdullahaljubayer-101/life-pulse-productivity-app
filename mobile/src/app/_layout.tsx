@@ -11,7 +11,7 @@ import { network } from "../features/offline/network.ts";
 import { phone } from "../features/offline/phone.ts";
 import { endOldSessions } from "../features/session/old-sessions.ts";
 import { startSafeStore } from "../features/session/safe-store.ts";
-import { openSession } from "../features/session/session.ts";
+import { openSession, sessionQuery } from "../features/session/session.ts";
 import { showLastTheme } from "../features/session/theme.ts";
 import { removeExports } from "../features/settings/export-file.ts";
 import { useAppFonts } from "../fonts.ts";
@@ -48,12 +48,14 @@ export default function RootLayout() {
     // Somebody who comes back to the app sees what was changed on another device, and the numbers of the new day.
     const subscription = AppState.addEventListener("change", (state) => {
       focusManager.setFocused(state === "active");
-      phone.loop?.setAwake(state === "active");
+      phone.open?.loop.setAwake(state === "active");
     });
     const stopNetwork = network.start();
     const stopListening = network.subscribe(() => {
       if (!network.isConnected()) return;
-      phone.loop?.quietly();
+      if (phone.open) phone.open.loop.quietly();
+      // It asks at once, and does not wait for the end of a pause after the last try.
+      else void queryClient.resetQueries(sessionQuery);
       endOldSessions();
     });
     return () => {
@@ -61,7 +63,7 @@ export default function RootLayout() {
       stopListening();
       stopNetwork();
     };
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     if (isReady) SplashScreen.hide();

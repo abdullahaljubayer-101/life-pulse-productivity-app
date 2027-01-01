@@ -1,5 +1,4 @@
-import { dayIn, daysLeftText, planTexts, projectOrder, sections, type Project } from "@life-pulse/shared";
-import { useQuery } from "@tanstack/react-query";
+import { dayIn, daysLeftText, planTexts, projectOrder, projectsAnswer, sections, type Project } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Folder } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -13,7 +12,7 @@ import { HeaderSearch } from "../../../components/header-search.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { StateMessage } from "../../../components/state-message.tsx";
-import { projectsQuery } from "../../../features/plans/plans.ts";
+import { usePlans } from "../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 
 export default function ProjectsScreen() {
@@ -26,7 +25,7 @@ export default function ProjectsScreen() {
   return (
     <Page header={header}>
       <AddLink title="Add a project" href="/projects/new" />
-      <Answer question={useQuery(projectsQuery)}>
+      <Answer question={usePlans(projectsAnswer)}>
         {({ projects }) =>
           projects.length === 0 ? (
             <StateMessage icon={Folder} title="No projects yet" text={planTexts.noProjects} />

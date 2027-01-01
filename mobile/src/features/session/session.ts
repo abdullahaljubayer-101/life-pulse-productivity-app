@@ -22,6 +22,9 @@ const key = ["session"];
 export const sessionQuery = queryOptions({
   queryKey: key,
   queryFn: async ({ client }): Promise<Session> => {
+    // The file could not be opened when the app has started, and now somebody has tried again.
+    const opened = phone.isStarted ? null : startPhone(client).profile;
+    if (opened) return { profile: opened, farewell: null };
     const session = safeStore.read("session");
     // Without a key nobody is logged in, and the phone knows that also without internet.
     const { profile } = session ? await getFromApi("/session", sessionSchema) : { profile: null };
@@ -37,13 +40,15 @@ export const sessionQuery = queryOptions({
 
 /** When the app opens. Somebody who was here before sees the plans at once, and the API is asked a moment later. */
 export async function openSession(queryClient: QueryClient): Promise<void> {
-  const { profile, isDemoOver } = phone.start(safeStore.read("session"), {
-    onLoginOver: () => void endSession(queryClient),
-    onDemoOver: () => void endSession(queryClient, accountTexts.demoOver),
-  });
+  const { profile, isDemoOver } = startPhone(queryClient);
   if (profile) queryClient.setQueryData<Session>(key, { profile, farewell: null }, { updatedAt: 0 });
   if (isDemoOver) await endSession(queryClient, accountTexts.demoOver);
 }
+const startPhone = (queryClient: QueryClient) =>
+  phone.start(safeStore.read("session"), {
+    onLoginOver: () => void endSession(queryClient),
+    onDemoOver: () => void endSession(queryClient, accountTexts.demoOver),
+  });
 
 /** A demo ends by itself, so a visitor needs to hear why the page has changed. */
 const ended = (before: Session | undefined): Session => ({

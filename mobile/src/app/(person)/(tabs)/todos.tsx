@@ -1,4 +1,4 @@
-import { addDays, dayIn, planTexts, sections, todoListsOf, type Todo } from "@life-pulse/shared";
+import { addDays, dayIn, planTexts, sections, todoListsOf, todosAnswer, type Todo } from "@life-pulse/shared";
 import { CircleCheck } from "lucide-react-native";
 import { AddLink } from "../../../components/add-link.tsx";
 import { Answer } from "../../../components/answer.tsx";
@@ -7,7 +7,6 @@ import { HeaderSearch } from "../../../components/header-search.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { StateMessage } from "../../../components/state-message.tsx";
-import { todosQuery } from "../../../features/plans/plans.ts";
 import { useCalmTodos, usePlans } from "../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 import { TodoList } from "../../../features/todos/todo-list.tsx";
@@ -22,7 +21,7 @@ export default function TodosScreen() {
   return (
     <Page header={header}>
       <AddLink title="Add a to-do" href="/todos/new" />
-      <Answer question={usePlans(todosQuery)}>{({ todos }) => <Lists todos={todos} />}</Answer>
+      <Answer question={usePlans(todosAnswer)}>{({ todos }) => <Lists todos={todos} />}</Answer>
     </Page>
   );
 }

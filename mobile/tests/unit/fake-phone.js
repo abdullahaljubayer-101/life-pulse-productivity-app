@@ -60,7 +60,7 @@ modules.ExpoSecureStore = {
 };
 
 // The database of the phone is SQLite, and Node has one too. The files are real, so they are still there after a restart.
-const { mkdtempSync, readdirSync, rmSync } = require("node:fs");
+const { mkdtempSync, readdirSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
@@ -97,7 +97,10 @@ class NativeStatement {
   }
   finalizeSync() {}
 }
+const { initSync } = NativeDatabase.prototype;
+NativeDatabase.prototype.initSync = jest.fn(initSync);
 modules.ExpoSQLite = {
+  destroyFile: () => writeFileSync(join(databases, "plans.db"), "This is a text, and not a database. ".repeat(200)),
   forgetFiles: () => {
     for (const file of readdirSync(databases)) rmSync(join(databases, file));
     modules.ExpoNetwork.state = { isConnected: true, isInternetReachable: true, type: "WIFI" };

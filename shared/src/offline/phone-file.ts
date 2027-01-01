@@ -42,6 +42,38 @@ export interface Talk {
   notSaved: NotSaved[];
 }
 
+interface Rescued {
+  personId: string | null;
+  profile: Profile | null;
+  waiting: Change[];
+  notSaved: NotSaved[];
+}
+
+/** SQLite says this only when the file itself is broken. A full disk or a file that is locked has other words. */
+export const isBrokenFile = (error: unknown): boolean => /not a database|malformed/i.test(String(error));
+
+/** What can still be read of a broken file. Each part is tried alone. */
+export function rescue(sql: Sql): Rescued {
+  const attempt = <Result>(work: () => Result, otherwise: Result): Result => {
+    try {
+      return work();
+    } catch {
+      return otherwise;
+    }
+  };
+  const fact = (name: string) => attempt(() => sql.all<{ value: string }>("select value from facts where name = ?", name)[0]?.value ?? null, null);
+  return {
+    personId: fact("person"),
+    profile: attempt(() => JSON.parse(fact("profile") ?? "null") as Profile | null, null),
+    waiting: attempt(() => sql.all<{ change: string }>("select change from waiting order by place").map(({ change }) => JSON.parse(change) as Change), []),
+    notSaved: attempt(() => readNotSaved(sql), []),
+  };
+}
+const readNotSaved = (sql: Sql): NotSaved[] =>
+  sql
+    .all<Omit<NotSaved, "changes"> & { changes: string }>("select id, code, message, changes from not_saved order by place")
+    .map(({ changes, ...one }) => ({ ...one, changes: JSON.parse(changes) as Change[] }));
+
 const layout = 1;
 const tables = `
   create table if not exists facts (name text primary key, value text not null) without rowid;
@@ -65,6 +97,21 @@ export class PhoneFile {
     sql.run("pragma secure_delete = on");
     for (const table of tables.split(";")) sql.run(table);
     sql.run(`pragma user_version = ${layout}`);
+    const [answer] = sql.all<{ quick_check: string }>("pragma quick_check(1)");
+    if (answer?.quick_check !== "ok") throw new Error(`The file is malformed: ${answer?.quick_check}`);
+  }
+
+  /**
+   * Takes over what an older file has not sent. Only for one that is broken: everything else comes back from the API,
+   * but these changes are nowhere else.
+   */
+  takeOver({ personId, profile, waiting, notSaved }: Rescued): void {
+    this.sql.inOneStep(() => {
+      if (personId) this.setFact("person", personId);
+      if (profile) this.setFact("profile", JSON.stringify(profile));
+      for (const change of waiting) this.sql.run("insert into waiting (change) values (?)", JSON.stringify(change));
+      for (const one of notSaved) this.insertNotSaved(one);
+    });
   }
 
   get personId(): string | null {
@@ -78,6 +125,14 @@ export class PhoneFile {
   /** `null` until the API has given everything once. */
   get cursor(): string | null {
     return this.fact("cursor");
+  }
+  /** How many milliseconds the clock of the server is ahead. `null` until it has answered once. */
+  get clockDifference(): number | null {
+    const text = this.fact("clock");
+    return text === null ? null : Number(text);
+  }
+  saveClockDifference(difference: number): void {
+    this.setFact("clock", String(Math.round(difference)));
   }
   /** All changes that the API does not have yet, also the ones that it has refused. */
   countUnsent(): number {
@@ -103,8 +158,7 @@ export class PhoneFile {
     return rows.map(({ place, change, failures }) => ({ place, failures, change: JSON.parse(change) as Change }));
   }
   notSaved(): NotSaved[] {
-    const rows = this.sql.all<Omit<NotSaved, "changes"> & { changes: string }>("select id, code, message, changes from not_saved order by place");
-    return rows.map(({ changes, ...one }) => ({ ...one, changes: JSON.parse(changes) as Change[] }));
+    return readNotSaved(this.sql);
   }
 
   /** Puts changes at the end of the waiting list. */
@@ -123,9 +177,7 @@ export class PhoneFile {
     this.sql.inOneStep(() => {
       this.sql.run("delete from waiting where place in (select value from json_each(?))", JSON.stringify(done));
       this.sql.run("update waiting set failures = failures + 1 where place in (select value from json_each(?))", JSON.stringify(failed));
-      for (const { id, code, message, changes } of notSaved) {
-        this.sql.run("insert into not_saved (id, code, message, changes) values (?, ?, ?, ?)", id, code, message, JSON.stringify(changes));
-      }
+      for (const one of notSaved) this.insertNotSaved(one);
       if (answers[0]?.isWhole) this.sql.run("delete from saved");
       for (const { rows, deleted, cursor } of answers) {
         // One statement for all rows, because thousands of them would take a while.
@@ -162,6 +214,9 @@ export class PhoneFile {
     this.sql.close();
   }
 
+  private insertNotSaved({ id, code, message, changes }: NotSaved): void {
+    this.sql.run("insert into not_saved (id, code, message, changes) values (?, ?, ?, ?)", id, code, message, JSON.stringify(changes));
+  }
   private fact(name: string): string | null {
     return this.sql.all<{ value: string }>("select value from facts where name = ?", name)[0]?.value ?? null;
   }

@@ -9,7 +9,7 @@ interface SendOptions<Input, Answer> {
   names: string[];
   schema: z.ZodType<Input>;
   send: (input: Input) => Promise<Answer>;
-  onDone: (answer: Answer, input: Input) => unknown;
+  onDone?: (answer: Answer, input: Input) => unknown;
 }
 
 /**

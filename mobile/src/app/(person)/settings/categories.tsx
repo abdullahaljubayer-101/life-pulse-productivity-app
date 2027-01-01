@@ -1,11 +1,9 @@
 import {
-  categorySchema, maxLengths, nothingSchema, planTexts, renameCategorySchema, type Categories, type Category, type CategoryKind,
+  categoriesAnswer, maxLengths, planTexts, renameCategorySchema, type Categories, type Category, type CategoryKind,
 } from "@life-pulse/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
-import { sendToApi } from "../../../api/client.ts";
-import { useAdd } from "../../../api/use-add.ts";
 import { Answer } from "../../../components/answer.tsx";
 import { AppText } from "../../../components/app-text.tsx";
 import { Button } from "../../../components/button.tsx";
@@ -15,13 +13,13 @@ import { Page } from "../../../components/page.tsx";
 import { Part } from "../../../components/part.tsx";
 import { TextField } from "../../../components/text-field.tsx";
 import { useSend } from "../../../components/use-form.ts";
-import { categoriesQuery, useRefreshPlans } from "../../../features/plans/plans.ts";
+import { add as addNew, change, usePlans } from "../../../features/plans/use-plans.ts";
 
 export default function CategoriesScreen() {
   return (
     <Page header={<PageHeader title="Categories" color="quietSurface" withBack backTo="/settings" />}>
       <AppText color="quiet">{planTexts.categories}</AppText>
-      <Answer question={useQuery(categoriesQuery)}>
+      <Answer question={usePlans(categoriesAnswer)}>
         {(categories) => kinds.map((kind) => <KindPart key={kind.kind} {...kind} categories={kind.of(categories)} />)}
       </Answer>
     </Page>
@@ -42,8 +40,6 @@ const kinds: Kind[] = [
 ];
 
 function KindPart({ kind, name, add, categories }: Kind & { categories: Category[] }) {
-  const refresh = useRefreshPlans();
-  const addCategory = useAdd("/categories", categorySchema);
   return (
     <Part title={name}>
       {categories.map((category) => (
@@ -53,8 +49,7 @@ function KindPart({ kind, name, add, categories }: Kind & { categories: Category
         label={add}
         button="Add"
         buttonLabel={`Add a category ${name.toLowerCase()}`}
-        send={(input) => addCategory({ ...input, kind })}
-        onDone={() => refresh()}
+        send={(input) => addNew("category.add", { ...input, kind })}
       />
     </Part>
   );
@@ -62,11 +57,7 @@ function KindPart({ kind, name, add, categories }: Kind & { categories: Category
 
 function CategoryRow({ category: { id, name } }: { category: Category }) {
   const [isEditing, setIsEditing] = useState(false);
-  const refresh = useRefreshPlans();
-  const remove = useMutation({
-    mutationFn: () => sendToApi("DELETE", `/categories/${id}`, nothingSchema),
-    onSuccess: refresh,
-  });
+  const remove = useMutation({ mutationFn: () => change("category.remove", id, {}) });
   if (isEditing) {
     return (
       <View className="border-b border-line pb-3">
@@ -74,11 +65,8 @@ function CategoryRow({ category: { id, name } }: { category: Category }) {
           label={`New name for ${name}`}
           first={name}
           button="Save"
-          send={(input) => sendToApi("PATCH", `/categories/${id}`, categorySchema, input)}
-          onDone={async () => {
-            await refresh();
-            setIsEditing(false);
-          }}
+          send={(input) => change("category.rename", id, input)}
+          onDone={() => setIsEditing(false)}
         />
       </View>
     );
@@ -101,8 +89,8 @@ interface NameFormProps {
   button: string;
   /** For a screen reader, because there are three buttons with the same name. */
   buttonLabel?: string;
-  send: (input: { name: string }) => Promise<Category>;
-  onDone: () => unknown;
+  send: (input: { name: string }) => Promise<unknown>;
+  onDone?: () => void;
 }
 
 function NameForm({ label, first = "", button, buttonLabel, send, onDone }: NameFormProps) {
@@ -111,8 +99,8 @@ function NameForm({ label, first = "", button, buttonLabel, send, onDone }: Name
     names: ["name"],
     schema: renameCategorySchema,
     send,
-    onDone: async () => {
-      await onDone();
+    onDone: () => {
+      onDone?.();
       setName(first);
     },
   });

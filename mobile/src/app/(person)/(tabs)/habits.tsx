@@ -1,4 +1,4 @@
-import { bestHabit, dayIn, habitTexts, sections, type Habit } from "@life-pulse/shared";
+import { bestHabit, dayIn, habitTexts, habitsAnswer, sections, type Habit } from "@life-pulse/shared";
 import { Flame } from "lucide-react-native";
 import { AddLink } from "../../../components/add-link.tsx";
 import { Answer } from "../../../components/answer.tsx";
@@ -9,7 +9,6 @@ import { Page } from "../../../components/page.tsx";
 import { StateMessage } from "../../../components/state-message.tsx";
 import { HabitCard } from "../../../features/habits/habit-card.tsx";
 import { HabitRows } from "../../../features/habits/habit-rows.tsx";
-import { habitsQuery } from "../../../features/plans/plans.ts";
 import { usePlans } from "../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 
@@ -23,7 +22,7 @@ export default function HabitsScreen() {
   return (
     <Page header={header}>
       <AddLink title="Add a habit" href="/habits/new" />
-      <Answer question={usePlans(habitsQuery)}>{({ habits }) => <Lists habits={habits} />}</Answer>
+      <Answer question={usePlans(habitsAnswer)}>{({ habits }) => <Lists habits={habits} />}</Answer>
     </Page>
   );
 }

@@ -1,4 +1,4 @@
-import { greetingAt, homeTexts, hourOf, longDate, sections, type Home } from "@life-pulse/shared";
+import { greetingAt, homeAnswer, homeTexts, hourOf, longDate, sections, type Home } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,7 +10,6 @@ import { HomeTile, TileText } from "../../../features/home/home-tile.tsx";
 import { MoneyTile } from "../../../features/home/money-tile.tsx";
 import { ProjectTile } from "../../../features/home/project-tile.tsx";
 import { TodosTile } from "../../../features/home/todos-tile.tsx";
-import { homeQuery } from "../../../features/plans/plans.ts";
 import { usePlans } from "../../../features/plans/use-plans.ts";
 import { MyAvatar } from "../../../features/session/my-avatar.tsx";
 import { useProfile } from "../../../features/session/use-session.ts";
@@ -39,7 +38,7 @@ export default function HomeScreen() {
             <MyAvatar size={48} />
           </Pressable>
         </View>
-        <Answer question={usePlans(homeQuery)}>{(home) => <Tiles home={home} />}</Answer>
+        <Answer question={usePlans(homeAnswer)}>{(home) => <Tiles home={home} />}</Answer>
       </ScrollView>
     </SafeAreaView>
   );

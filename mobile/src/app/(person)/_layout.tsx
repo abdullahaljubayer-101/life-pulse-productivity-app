@@ -9,6 +9,8 @@ import { ProblemBar } from "../../components/problem-bar.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { usePageOptions } from "../../components/dark-clock.ts";
 import { useOpenedReminder, useReminders } from "../../features/notifications/use-reminders.ts";
+import { phone } from "../../features/offline/phone.ts";
+import { PlansProvider } from "../../features/plans/plans-provider.tsx";
 import { OthersFirst } from "../../features/session/others-first.tsx";
 import { showTheme } from "../../features/session/theme.ts";
 import { ProfileContext, useProfile, useSession } from "../../features/session/use-session.ts";
@@ -22,17 +24,19 @@ export default function PersonLayout() {
     if (theme) showTheme(theme);
   }, [theme]);
 
-  if (data?.profile) {
+  if (data?.profile && phone.open) {
     return (
       <ProfileContext value={data.profile}>
-        <Stack screenOptions={pageOptions} />
-        <ProblemBar />
-        <Reminders />
+        <PlansProvider profile={data.profile} open={phone.open}>
+          <Stack screenOptions={pageOptions} />
+          <ProblemBar />
+          <Reminders />
+        </PlansProvider>
       </ProfileContext>
     );
   }
   if (data?.inTheWay) return <OthersFirst count={data.inTheWay} />;
-  if (data) return <Redirect href={data.farewell ? "/" : "/login"} />;
+  if (data && !data.profile) return <Redirect href={data.farewell ? "/" : "/login"} />;
   return (
     <View className="flex-1 items-center justify-center bg-background p-4">
       {/* Shows at once that something is going on, because the API needs up to 3 seconds when it has to start first. */}

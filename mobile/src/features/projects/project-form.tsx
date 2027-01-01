@@ -9,15 +9,14 @@ import { useSend } from "../../components/use-form.ts";
 interface ProjectFormProps {
   first?: Project;
   button: string;
-  send: (input: NewProject) => Promise<Project>;
-  onDone: (project: Project) => unknown;
+  send: (input: NewProject) => Promise<unknown>;
 }
 
 /** For a new project and for one that is there already. */
-export function ProjectForm({ first, button, send, onDone }: ProjectFormProps) {
+export function ProjectForm({ first, button, send }: ProjectFormProps) {
   const [name, setName] = useState(first?.name ?? "");
   const [deadline, setDeadline] = useState(first?.deadline ?? "");
-  const { errors, submit, message, isSending } = useSend({ names: ["name", "deadline"], schema: newProjectSchema, send, onDone });
+  const { errors, submit, message, isSending } = useSend({ names: ["name", "deadline"], schema: newProjectSchema, send });
   return (
     <View className="gap-5 px-1">
       <TextField label="Name" maxLength={maxLengths.projectName} value={name} error={errors.name} onChangeText={setName} />

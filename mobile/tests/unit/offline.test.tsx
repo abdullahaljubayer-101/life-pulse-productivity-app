@@ -3,8 +3,8 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { openDatabaseSync } from "expo-sqlite";
 import { AppState, Platform } from "react-native";
 import { phone } from "../../src/features/offline/phone.ts";
-import { network } from "./native-parts.ts";
-import { fakeApi, nadia, openApp, refused, safePlace, tisha } from "./open-app.ts";
+import { database, network } from "./native-parts.ts";
+import { allSent, fakeApi, nadia, openApp, refused, safePlace, tisha } from "./open-app.ts";
 
 const press = (name: string) => fireEvent.press(screen.getByText(name));
 const type = (label: string, value: string) => fireEvent.changeText(screen.getByLabelText(label), value);
@@ -25,7 +25,6 @@ function goOffline(api: Api) {
 }
 const add = (title: string) => act(() => Promise.resolve(phone.change("todo.add", newId(), { title })));
 const titles = (api: Api) => api.plans.todos.map(({ title }) => title);
-const allSent = () => waitFor(() => expect(phone.plans!.getState().waitingCount).toBe(0), { timeout: 6000 });
 
 /** All words that are in the file of the phone now. */
 function wordsInFile(): string {
@@ -48,7 +47,7 @@ async function leaveWithChanges() {
   const api = fakeApi(tisha);
   await openApp("/home");
   await homeOf("Tisha");
-  await waitFor(() => expect(phone.plans?.getState().data).not.toBeNull());
+  await waitFor(() => expect(phone.open?.plans.getState().data).not.toBeNull());
   const goOnline = goOffline(api);
   await add("Secret plan");
   await add("Another one");
@@ -75,7 +74,7 @@ describe(`a phone without internet on ${Platform.OS}`, () => {
     await screen.unmount();
     await openApp("/home");
     await homeOf("Tisha");
-    expect(phone.plans!.getState()).toMatchObject({ waitingCount: 2 });
+    expect(phone.open!.plans.getState()).toMatchObject({ waitingCount: 2 });
     await add("After the restart");
     expect(titles(api)).toEqual([]);
 
@@ -114,6 +113,34 @@ describe(`a phone without internet on ${Platform.OS}`, () => {
   });
 });
 
+describe(`a problem of the phone itself on ${Platform.OS}`, () => {
+  it("keeps the file when it cannot be opened for a moment, and has a button to try again", async () => {
+    const { api } = await leaveWithChanges();
+    await screen.unmount();
+    const { initSync } = database.NativeDatabase.prototype;
+    database.NativeDatabase.prototype.initSync = jest.fn(() => {
+      throw new Error("Error code 13: database or disk is full");
+    });
+    await openApp("/home");
+    expect(await screen.findByText("This phone cannot open your plans right now. Maybe its storage is full. Nothing is lost.")).toBeTruthy();
+    database.NativeDatabase.prototype.initSync = initSync;
+    await press("Try again");
+    await homeOf("Tisha");
+    expect(phone.open!.plans.getState().waitingCount).toBe(2);
+    expect(titles(api)).toEqual([]);
+  });
+
+  it("makes a new file when the old one is broken", async () => {
+    const { goOnline } = await leaveWithChanges();
+    await screen.unmount();
+    database.destroyFile();
+    await openApp("/home");
+    await goOnline();
+    await homeOf("Tisha");
+    await waitFor(() => expect(phone.open?.plans.getState().data).not.toBeNull());
+  });
+});
+
 describe(`logging out on ${Platform.OS}`, () => {
   it("removes everything from the phone", async () => {
     const api = fakeApi(tisha);
@@ -137,7 +164,7 @@ describe(`logging out on ${Platform.OS}`, () => {
     await press("Log out");
     expect(await screen.findByText("2 changes are not sent yet. If you log out now, they are lost.")).toBeTruthy();
     await press("Stay");
-    expect(phone.plans!.unsentCount).toBe(2);
+    expect(phone.open!.plans.unsentCount).toBe(2);
 
     await press("Log out");
     await screen.findByText("Log out and delete");
@@ -191,7 +218,7 @@ describe(`a login that has ended by itself on ${Platform.OS}`, () => {
     await screen.findByText("Delete them and go on");
     await press("Delete them and go on");
     await homeOf("Rafi");
-    await waitFor(() => expect(phone.plans!.getState().data).not.toBeNull());
+    await waitFor(() => expect(phone.open!.plans.getState().data).not.toBeNull());
     expect(api.changes).toEqual([]);
     expect(wordsInFile()).not.toMatch(/Secret plan/);
   });

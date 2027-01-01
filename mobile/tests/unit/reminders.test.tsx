@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { AppState, Platform } from "react-native";
 import { aHabit, aTodo } from "../../../shared/tests/fake-plans.ts";
 import { permissions, reminders, taps, type Planned } from "./native-parts.ts";
-import { fakeApi, nadia, ok, openApp, tisha } from "./open-app.ts";
+import { allSent, fakeApi, nadia, ok, openApp, tisha } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
 jest.mock("@livekit/react-native", () => ({ registerGlobals: jest.fn() }));
@@ -48,10 +48,9 @@ describe(`the reminders on ${Platform.OS}`, () => {
     await waitFor(() => expect(planned()).toEqual([{ title: "Read", at: at("17:50") }]));
 
     // Changed on another device: this phone sees it with the next answer of the API.
+    await allSent();
     api.plans.todos = [{ ...api.plans.todos[1]!, dueTime: "20:00" }];
-    await fireEvent.press(await screen.findByRole("checkbox", { name: "Read" }));
-    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Read" })).toBeChecked());
-    await fireEvent.press(await screen.findByRole("checkbox", { name: "Read" }));
+    await comeBack();
     await waitFor(() => expect(planned()).toEqual([{ title: "Read", at: at("19:50") }]));
   });
 

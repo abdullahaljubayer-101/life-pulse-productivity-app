@@ -1,5 +1,5 @@
 import {
-  habitInputOf, habitLengths, habitTexts, newHabitSchema, oftenOptions, type Habit, type HabitForm as Inputs, type NewHabit,
+  habitInputOf, habitLengths, habitTexts, newHabitSchema, oftenOptions, type HabitForm as Inputs, type NewHabit,
 } from "@life-pulse/shared";
 import { useState } from "react";
 import { View } from "react-native";
@@ -13,17 +13,16 @@ import { RemindersOff } from "../notifications/reminders-off.tsx";
 interface HabitFormProps {
   first: Inputs;
   button: string;
-  send: (input: NewHabit) => Promise<Habit>;
-  onDone: () => unknown;
+  send: (input: NewHabit) => Promise<unknown>;
 }
 
 const names = ["name", "goal", "unit", "reminderTime"];
 
 /** For a new habit and for one that is there already. */
-export function HabitForm({ first, button, send, onDone }: HabitFormProps) {
+export function HabitForm({ first, button, send }: HabitFormProps) {
   const [inputs, setInputs] = useState(first);
   const change = (some: Partial<Inputs>) => setInputs((before) => ({ ...before, ...some }));
-  const { errors, submit, message, isSending } = useSend({ names, schema: newHabitSchema, send, onDone });
+  const { errors, submit, message, isSending } = useSend({ names, schema: newHabitSchema, send });
   return (
     <View className="gap-5 px-1">
       <TextField

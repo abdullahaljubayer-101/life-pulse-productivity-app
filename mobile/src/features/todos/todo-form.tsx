@@ -1,8 +1,7 @@
 import {
-  addDays, categoryOptions, changeTodoForm, dayIn, maxLengths, maxSteps, newTodoSchema, planTexts, priorityOptions, projectOptions, reminderOptions,
-  repeatOf, repeatOptions, shortMonthText, startsOnOtherDay, todoInputOf, type ChangeTodo, type Todo, type TodoForm as Inputs,
+  addDays, categoriesAnswer, categoryOptions, changeTodoForm, dayIn, maxLengths, maxSteps, newTodoSchema, planTexts, priorityOptions, projectOptions, projectsAnswer, reminderOptions,
+  repeatOf, repeatOptions, shortMonthText, startsOnOtherDay, todoInputOf, type NewTodo, type TodoForm as Inputs,
 } from "@life-pulse/shared";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
 import { ChoiceRow } from "../../components/choice-row.tsx";
@@ -14,7 +13,7 @@ import { TextField } from "../../components/text-field.tsx";
 import { TimeField } from "../../components/time-field.tsx";
 import { useSend } from "../../components/use-form.ts";
 import { RemindersOff } from "../notifications/reminders-off.tsx";
-import { categoriesQuery, projectsQuery } from "../plans/plans.ts";
+import { usePlans } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { StepsField } from "./steps-field.tsx";
 import { WeekdaysField } from "./weekdays-field.tsx";
@@ -22,19 +21,18 @@ import { WeekdaysField } from "./weekdays-field.tsx";
 interface TodoFormProps {
   first: Inputs;
   button: string;
-  send: (input: ChangeTodo) => Promise<Todo>;
-  onDone: () => unknown;
+  send: (input: NewTodo) => Promise<unknown>;
 }
 
 const names = ["title", "notes", "dueDay", "dueTime", "categoryId", "projectId", "repeat", "reminderMinutes"];
 
 /** For a new to-do and for one that is there already. */
-export function TodoForm({ first, button, send, onDone }: TodoFormProps) {
+export function TodoForm({ first, button, send }: TodoFormProps) {
   const [inputs, setInputs] = useState(first);
   const change = (some: Partial<Inputs>) => setInputs((before) => changeTodoForm(before, some));
-  const { errors, submit, message, isSending } = useSend({ names, schema: newTodoSchema, send, onDone });
-  const { data: { projects = [] } = {} } = useQuery(projectsQuery);
-  const { data: { categories = [] } = {} } = useQuery(categoriesQuery);
+  const { errors, submit, message, isSending } = useSend({ names, schema: newTodoSchema, send });
+  const { data: { projects = [] } = {} } = usePlans(projectsAnswer);
+  const { data: { categories = [] } = {} } = usePlans(categoriesAnswer);
 
   return (
     <View className="gap-5 px-1">

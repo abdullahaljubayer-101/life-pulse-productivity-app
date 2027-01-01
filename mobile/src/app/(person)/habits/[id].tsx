@@ -1,11 +1,10 @@
 import {
-  changedParts, dayIn, habitFormOf, habitInputOf, habitSchema, habitTexts, longestStreakOf, nothingSchema, streakOf, streakText, weekOfHabit,
-  type ChangeHabit, type Day, type Habit, type NewHabit,
+  changedParts, dayIn, habitAnswer, habitFormOf, habitInputOf, habitTexts, longestStreakOf, streakOf, streakText, weekOfHabit, type Day, type Habit,
+  type NewHabit,
 } from "@life-pulse/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { sendToApi } from "../../../api/client.ts";
 import { Answer } from "../../../components/answer.tsx";
 import { AppText } from "../../../components/app-text.tsx";
 import { AskFirst } from "../../../components/ask-first.tsx";
@@ -19,14 +18,13 @@ import { Part } from "../../../components/part.tsx";
 import { WeekCircles } from "../../../components/week-circles.tsx";
 import { DaysPart } from "../../../features/habits/days-part.tsx";
 import { HabitForm } from "../../../features/habits/habit-form.tsx";
-import { habitQuery, useRefreshPlans } from "../../../features/plans/plans.ts";
 import { useLeavePage } from "../../../features/plans/use-leave-page.ts";
-import { usePlans } from "../../../features/plans/use-plans.ts";
+import { change, usePlan } from "../../../features/plans/use-plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 
 export default function HabitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const question = usePlans(habitQuery(id));
+  const question = usePlan("habit", habitAnswer, id);
   const habit = question.data?.habits[0];
   const color = habit?.stoppedAt ? "quietSurface" : "habits";
   return (
@@ -40,29 +38,21 @@ function OneHabit({ habit }: { habit: Habit }) {
   const { id, stoppedAt } = habit;
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
-  const refresh = useRefreshPlans();
-  const leavePage = useLeavePage("/habits");
+  const leave = useLeavePage("/habits");
   // The habit can change while the page is open. The inputs stay as they were when it was opened.
   const [first] = useState(() => habitFormOf(habit));
 
-  const save = (input: NewHabit) => {
-    const change = changedParts(habitInputOf(first), input);
-    return Object.keys(change).length > 0 ? sendToApi("PATCH", `/habits/${id}`, habitSchema, change) : Promise.resolve(habit);
+  const save = async (input: NewHabit) => {
+    const parts = changedParts(habitInputOf(first), input);
+    if (Object.keys(parts).length > 0) await change("habit.change", id, parts);
+    leave();
   };
   return (
     <>
       <StreakBlock habit={habit} today={today} />
       {stoppedAt === null && <DaysPart habit={habit} today={today} />}
       <Part title="The habit">
-        <HabitForm
-          first={first}
-          button="Save"
-          send={save}
-          onDone={async () => {
-            await refresh();
-            leavePage();
-          }}
-        />
+        <HabitForm first={first} button="Save" send={save} />
       </Part>
       <EndPart habit={habit} />
     </>
@@ -96,33 +86,19 @@ function StreakBlock({ habit, today }: { habit: Habit; today: Day }) {
 }
 
 function EndPart({ habit: { id, stoppedAt } }: { habit: Habit }) {
-  const queryClient = useQueryClient();
-  const refresh = useRefreshPlans();
-  const leavePage = useLeavePage("/habits");
-  const change = useMutation({
-    mutationFn: (input: ChangeHabit) => sendToApi("PATCH", `/habits/${id}`, habitSchema, input),
-    onSuccess: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: () => sendToApi("DELETE", `/habits/${id}`, nothingSchema),
-    onSuccess: async () => {
-      leavePage();
-      queryClient.removeQueries({ queryKey: habitQuery(id).queryKey });
-      await refresh();
-    },
-  });
   const isStopped = stoppedAt !== null;
+  const stop = useMutation({ mutationFn: () => change("habit.change", id, { isStopped: !isStopped }) });
+  const remove = useMutation({ mutationFn: () => change("habit.remove", id, {}), onSuccess: useLeavePage("/habits") });
   return (
     <Part title={isStopped ? "Start again" : "Stop"}>
       {!isStopped && <AppText color="quiet">{habitTexts.stop}</AppText>}
       <Button
         title={isStopped ? "Start the habit again" : "Stop the habit"}
         look="outline"
-        disabled={change.isPending}
-        onPress={() => change.mutate({ isStopped: !isStopped })}
+        onPress={() => stop.mutate()}
         className="self-start"
       />
-      {change.error && <ErrorText>{change.error.message}</ErrorText>}
+      {stop.error && <ErrorText>{stop.error.message}</ErrorText>}
       <AskFirst
         button="Delete the habit"
         question={<AppText>{habitTexts.delete}</AppText>}

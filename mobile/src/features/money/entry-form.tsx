@@ -1,8 +1,7 @@
 import {
-  addDays, amountLabel, changeEntryForm, dayIn, entryInputOf, kindOptions, maxNoteLength, moneyCategoryOptions, newEntrySchema, type Currency,
-  type Entry, type EntryForm as Inputs, type NewEntry,
+  addDays, amountLabel, categoriesAnswer, changeEntryForm, dayIn, entryInputOf, kindOptions, maxNoteLength, moneyCategoryOptions, newEntrySchema, type Currency,
+  type EntryForm as Inputs, type NewEntry,
 } from "@life-pulse/shared";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
 import { ChoiceRow } from "../../components/choice-row.tsx";
@@ -13,7 +12,7 @@ import { PickField } from "../../components/pick-field.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { TimeField } from "../../components/time-field.tsx";
 import { useSend } from "../../components/use-form.ts";
-import { categoriesQuery } from "../plans/plans.ts";
+import { usePlans } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 
 interface EntryFormProps {
@@ -21,20 +20,19 @@ interface EntryFormProps {
   /** Stands next to the amount and is saved with it. */
   currency: Currency;
   button: string;
-  send: (input: NewEntry) => Promise<Entry>;
-  onDone: (entry: Entry) => unknown;
+  send: (input: NewEntry) => Promise<unknown>;
 }
 
 const names = ["amount", "note", "categoryId", "day", "time"];
 
 /** For a new entry and for one that is there already. */
-export function EntryForm({ first, currency, button, send, onDone }: EntryFormProps) {
+export function EntryForm({ first, currency, button, send }: EntryFormProps) {
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
   const [inputs, setInputs] = useState(first);
   const change = (some: Partial<Inputs>) => setInputs((before) => changeEntryForm(before, some));
-  const { errors, submit, message, isSending } = useSend({ names, schema: newEntrySchema, send, onDone });
-  const { data: { money = [] } = {} } = useQuery(categoriesQuery);
+  const { errors, submit, message, isSending } = useSend({ names, schema: newEntrySchema, send });
+  const { data: { money = [] } = {} } = usePlans(categoriesAnswer);
   const shortcuts = [
     { name: "Today", day: today },
     { name: "Yesterday", day: addDays(today, -1) },

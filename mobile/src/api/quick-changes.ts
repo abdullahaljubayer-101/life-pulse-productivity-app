@@ -1,6 +1,7 @@
 import { skipToken, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 
-// The one way for everything that shows at once and is saved a moment later, like a theme or a to-do that is ticked off.
+// The one way for a setting that shows at once and is saved a moment later, like the theme. It needs the internet. The
+// plans have a way of their own, see `features/offline`.
 //
 // The cache only holds what the API has said. A page shows that, with all changes on top that are still on their way.
 // So nothing has to be put back when a change fails: it is no longer on its way, and the others are not touched.
@@ -12,7 +13,7 @@ const root = "quick-change";
 const problemKey = ["problem"];
 
 interface QuickChangeOptions<Change, Answer> {
-  /** What is changed, like "profile" or "todo". */
+  /** What is changed, like "profile". */
   kind: string;
   /** Which one of them. */
   id: string;
@@ -21,8 +22,6 @@ interface QuickChangeOptions<Change, Answer> {
   keep: (answer: Answer, change: Change) => void;
   /** The questions to the API whose answers hold this thing. */
   reads: QueryKey[];
-  /** Asks them again when no other change is on its way, for answers that depend on more than this one thing. */
-  readAgain?: boolean;
 }
 
 interface Count {
@@ -43,7 +42,7 @@ function countOf(queryClient: QueryClient, kind: string): Count {
   return count;
 }
 
-export function useQuickChange<Change, Answer>({ kind, id, send, keep, reads, readAgain = false }: QuickChangeOptions<Change, Answer>) {
+export function useQuickChange<Change, Answer>({ kind, id, send, keep, reads }: QuickChangeOptions<Change, Answer>) {
   const queryClient = useQueryClient();
   const count = countOf(queryClient, kind);
   const throwAwayOldAnswers = () => Promise.all(reads.map((queryKey) => queryClient.cancelQueries({ queryKey })));
@@ -65,7 +64,7 @@ export function useQuickChange<Change, Answer>({ kind, id, send, keep, reads, re
     onSettled: (_answer, error) => {
       count.onTheirWay -= 1;
       // After a problem, nobody knows if the API has saved it. It can have answered too late.
-      if (error || readAgain) count.hasToRead = true;
+      if (error) count.hasToRead = true;
       if (!count.hasToRead || count.onTheirWay > 0) return;
       count.hasToRead = false;
       for (const queryKey of reads) void queryClient.invalidateQueries({ queryKey });
@@ -93,6 +92,6 @@ export function useProblem() {
   return { problem: data, close: () => showProblem(queryClient, null) };
 }
 
-function showProblem(queryClient: QueryClient, message: string | null): void {
+export function showProblem(queryClient: QueryClient, message: string | null): void {
   queryClient.setQueryData<string | null>(problemKey, message);
 }

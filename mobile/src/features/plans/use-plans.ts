@@ -1,59 +1,103 @@
-import { habitSchema, newTapId, todoSchema, withPending, type Day, type HabitTap, type Todo, type TodoTick } from "@life-pulse/shared";
-import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
+import { ApiError, newId, type ChangeKind, type Day, type InputOf, type PhonePlans, type PlanData, type SyncLoop, type Todo, type Viewer } from "@life-pulse/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { sendToApi } from "../../api/client.ts";
-import { usePendingChanges, useQuickChange } from "../../api/quick-changes.ts";
-import { keepHabit, keepTodo, plansKey } from "./plans.ts";
+import { createContext, use, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { showProblem } from "../../api/quick-changes.ts";
+import { phone } from "../offline/phone.ts";
 
-/** An answer with to-dos or habits, and on top of it every tick and tap that is still on its way to the API. */
-export function usePlans<Data extends object>(question: UseQueryOptions<Data, Error, Data, string[]>) {
-  const { data, error, isFetching, refetch } = useQuery(question);
-  const ticks = usePendingChanges<TodoTick>("todo");
-  const taps = usePendingChanges<HabitTap>("habit");
-  const shown = useMemo(() => data && withPending(data, { ticks, taps }), [data, ticks, taps]);
-  return { data: shown, error, isFetching, refetch };
+/** The plans of the person who is logged in, as they are on this phone. */
+interface OpenPlans {
+  plans: PhonePlans;
+  loop: SyncLoop;
+  viewer: Viewer;
+}
+export const PlansContext = createContext<OpenPlans | null>(null);
+
+function useOpenPlans(): OpenPlans {
+  const open = use(PlansContext);
+  if (!open) throw new Error("This page is not in the folder (person)");
+  return open;
+}
+/** What waits for the internet, and what the API did not want. */
+export function usePlanState() {
+  const { plans } = useOpenPlans();
+  return useSyncExternalStore(plans.subscribe, plans.getState);
+}
+export function useLoopState() {
+  const { loop } = useOpenPlans();
+  return useSyncExternalStore(loop.subscribe, loop.getState);
 }
 
-/** Ticks a to-do or one of its steps off, or takes the tick back. It shows at once. */
-export function useTick(id: string) {
+type Ask<Answer, Values extends unknown[]> = (data: PlanData, viewer: Viewer, ...values: Values) => Answer;
+/** In the form that `Answer` shows. */
+interface Question<Answer> {
+  data: Answer | undefined;
+  error: Error | null;
+  isFetching: boolean;
+  refetch: () => unknown;
+}
+
+/**
+ * What a page shows, worked out on the phone: everything that the API has said, with the own changes on top that it does
+ * not know yet. So it is there at once, also without internet. Only the very first time, the API has to answer first.
+ * A question has at most two values, like an id or two days.
+ */
+export function usePlans<Answer, Values extends (string | number)[]>(ask: Ask<Answer, Values>, ...values: Values): Question<Answer> {
+  const { loop, viewer } = useOpenPlans();
+  const { data } = usePlanState();
+  const { isBusy, problem } = useLoopState();
+  const [first, second] = values;
+  const answer = useMemo(() => (data ? ask(data, viewer, ...([first, second] as unknown as Values)) : undefined), [ask, data, viewer, first, second]);
+  return { data: answer, error: problem, isFetching: isBusy, refetch: () => loop.quietly() };
+}
+
+/** The same for a single thing. If it is deleted while its page is open, the page keeps what it has shown until somebody leaves. */
+export function usePlan<Answer>(what: string, ask: Ask<Answer | null, [id: string]>, id: string): Question<Answer> {
+  const { data: now, ...question } = usePlans(ask, id);
+  const [last, setLast] = useState(now);
+  if (now && now !== last) setLast(now);
+  const data = now ?? last ?? undefined;
+  if (now === null && !data) return { ...question, data, error: new ApiError("not_found", `This ${what} is not here any more.`), isFetching: false };
+  return { ...question, data };
+}
+
+/** Changes something on this phone. It shows at once, and the API hears of it a moment later. Fails when a rule says no. */
+export const change = <Kind extends ChangeKind>(kind: Kind, rowId: string, input: InputOf<Kind>): Promise<void> =>
+  Promise.resolve().then(() => phone.change(kind, rowId, input));
+
+/** Adds something new, and gives its id. */
+export async function add<Kind extends Extract<ChangeKind, `${string}.add`>>(kind: Kind, input: InputOf<Kind>): Promise<string> {
+  const id = newId();
+  await change(kind, id, input);
+  return id;
+}
+
+/** For a tap in a list, where there is no place for an error. The bar for problems shows it. */
+function useTap() {
   const queryClient = useQueryClient();
-  const tick = useQuickChange({
-    kind: "todo",
-    id,
-    send: (change: TodoTick) =>
-      "stepId" in change
-        ? sendToApi("PATCH", `/todos/${id}/steps/${change.stepId}`, todoSchema, { isDone: change.isDone })
-        : sendToApi(change.isDone ? "PUT" : "DELETE", `/todos/${id}/done`, todoSchema),
-    keep: (saved) => keepTodo(queryClient, saved),
-    reads: [plansKey],
-    // One that repeats comes again, and the numbers of its project change.
-    readAgain: true,
-  });
-  return {
-    todo: (isDone: boolean) => tick.mutate({ isDone, at: new Date().toISOString() }),
-    step: (stepId: string, isDone: boolean) => tick.mutate({ stepId, isDone }),
+  return <Kind extends ChangeKind>(kind: Kind, rowId: string, input: InputOf<Kind>) => {
+    change(kind, rowId, input).then(
+      () => showProblem(queryClient, null),
+      (error: Error) => showProblem(queryClient, error.message),
+    );
   };
 }
 
-/** Ticks a habit off, or counts one more or one less. It shows at once, and five fast taps are five. */
-export function useTapHabit(id: string) {
-  const queryClient = useQueryClient();
-  const tap = useQuickChange({
-    kind: "habit",
-    id,
-    send: ({ day, ...change }: HabitTap) =>
-      "add" in change
-        ? sendToApi("POST", `/habits/${id}/days/${day}/taps`, habitSchema, change)
-        : sendToApi("PUT", `/habits/${id}/days/${day}`, habitSchema, change),
-    keep: (saved) => keepHabit(queryClient, saved),
-    reads: [plansKey],
-    // The calendar shows the done days, and the samples count the changed ones.
-    readAgain: true,
-  });
+/** Ticks a to-do or one of its steps off, or takes the tick back. */
+export function useTick(id: string) {
+  const tap = useTap();
   return {
-    tick: (day: Day, isDone: boolean) => tap.mutate({ day, isDone }),
-    count: (day: Day, add: 1 | -1) => tap.mutate({ day, tapId: newTapId(), add }),
+    todo: (isDone: boolean) => tap("todo.done", id, { isDone }),
+    step: (stepId: string, isDone: boolean) => tap("todo.step", id, { stepId, isDone }),
+  };
+}
+
+/** Ticks a habit off, or counts one more or one less. Five fast taps are five. */
+export function useTapHabit(id: string) {
+  const tap = useTap();
+  return {
+    tick: (day: Day, isDone: boolean) => tap("habit.tick", id, { day, isDone }),
+    count: (day: Day, add: 1 | -1) => tap("habit.tap", id, { day, add }),
   };
 }
 
