@@ -54,13 +54,14 @@ const allTold = () => app.get<BackgroundTasks>(BACKGROUND_TASKS).finish();
 
 /** An app on one device. Its internet can be away, and its live channel can lose things. */
 async function openApp(device: Device, { chat, more = {} }: { chat?: SavedChat | null; more?: Partial<ChatRoomParts> } = {}) {
-  const net = { isOn: true, asked: [] as string[], done: [] as string[], before: (() => undefined) as (route: string) => Promise<void> | undefined, lose: () => false, ends: [] as (() => void)[] };
+  const net = { isOn: true, asked: [] as string[], done: [] as string[], before: (() => undefined) as (route: string) => Promise<void> | undefined, after: (() => undefined) as (route: string) => Promise<void> | undefined, lose: () => false, ends: [] as (() => void)[] };
   const ask: AskApi = async (method, path, schema, body) => {
     const route = `${method} ${path.replace(`/groups/${group}`, "")}`;
     net.asked.push(route);
     await net.before(route);
     if (!net.isOn) throw noConnection();
     const answer = await device.send(method.toLowerCase() as "get", path, body);
+    await net.after(route);
     if (!net.isOn) throw noConnection();
     net.done.push(route);
     return readAnswer({ ok: answer.ok, json: () => Promise.resolve(answer.status === 204 ? undefined : answer.body) }, schema);
@@ -114,6 +115,26 @@ describe("the chat of two people", () => {
     await vi.waitFor(() => expect(one.room.getState().messages.at(-2)!.reactions).toHaveLength(1));
     expect([...one.net.asked, ...two.net.asked].filter((route) => route.startsWith("GET"))).toEqual([]);
     for (const each of [one, two]) each.room.stop();
+  });
+
+  it.each(["the live channel", "the answer of the API"])("shows an own message once at every moment when %s is first", async (first) => {
+    const one = await openApp(tisha!);
+    one.room.open();
+    await isLive(one);
+    await wait(100);
+    const isThere = () => one.room.getState().messages.some(({ text }) => text === "Hello");
+    if (first === "the live channel") one.net.after = (route) => (route === "POST /messages" ? vi.waitFor(() => expect(isThere()).toBe(true)) : undefined);
+    else one.net.lose = () => true;
+
+    const times: number[] = [];
+    one.room.send({ text: "Hello" });
+    one.room.subscribe(() => times.push([...one.room.getState().messages, ...one.room.getState().waiting].filter(({ text }) => text === "Hello").length));
+    await vi.waitFor(() => expect(one.room.getState().waiting).toEqual([]));
+    await vi.waitFor(() => expect(one.net.done).toContain("POST /messages"));
+    await wait(50);
+    expect(isThere()).toBe(true);
+    expect(new Set(times)).toEqual(new Set([1]));
+    one.room.stop();
   });
 
   it("connects only once when it opens, also when the API answers in another order", async () => {

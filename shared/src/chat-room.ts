@@ -296,8 +296,7 @@ export class ChatRoom {
       try {
         const message = await this.parts.ask("POST", `${this.path}/messages`, messageSchema, { id, text, replyToId, todoId });
         this.sendFailures = 0;
-        this.show({ waiting: this.state.waiting.filter((one) => one.id !== id), problem: null });
-        this.takeOne(message);
+        this.takeOne(message, { waiting: this.state.waiting.filter((one) => one.id !== id), problem: null });
       } catch (error) {
         if (isTemporary(error)) {
           this.sendFailures += 1;
@@ -468,10 +467,10 @@ export class ChatRoom {
   // Putting it together.
 
   /** One that the person has just changed. Others can have done something in between, so the app stays where it was and asks. */
-  private takeOne(message: Message): void {
+  private takeOne(message: Message, more: Partial<ChatRoomState> = {}): void {
     const { change, isLoaded } = this.state;
     const isNext = isLoaded && message.change === change + 1;
-    this.show({ messages: merge(this.state.messages, [message]), ...(isNext && { change: message.change }) }, true);
+    this.show({ ...more, messages: merge(this.state.messages, [message]), ...(isNext && { change: message.change }) }, true);
     if (!isNext && message.change > change) this.quietly(this.catchUp());
   }
   /** `isNews` is for what has changed since. Otherwise these are the newest ones, and they come first. */
@@ -480,8 +479,10 @@ export class ChatRoom {
     // What has changed far above is loaded when somebody goes there.
     const shown = isNews && this.state.hasOlder && oldest ? messages.filter(({ number }) => number >= oldest.number) : messages;
     const all = merge(this.state.messages, shown).filter(({ number }) => number >= firstNumber);
+    // An own message can come back before the API has answered that it was sent. Nobody should see it twice.
+    const waiting = this.state.waiting.filter(({ id }) => !messages.some((one) => one.id === id));
     this.show(
-      { messages: all, change: Math.max(change, this.state.change), isLoaded: true, isTrimmed: firstNumber === 0 ? this.state.isTrimmed : firstNumber > 1, hasOlder: isNews ? this.state.hasOlder && (all[0]?.number ?? 0) > firstNumber : hasMore },
+      { messages: all, waiting, change: Math.max(change, this.state.change), isLoaded: true, isTrimmed: firstNumber === 0 ? this.state.isTrimmed : firstNumber > 1, hasOlder: isNews ? this.state.hasOlder && (all[0]?.number ?? 0) > firstNumber : hasMore },
       true,
     );
     if (isNews && messages.some(({ kind }) => kind === "notice")) this.parts.onGroupChanged?.();
