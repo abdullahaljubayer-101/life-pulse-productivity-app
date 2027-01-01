@@ -7,7 +7,7 @@ interface Back {
 }
 
 const names: Record<string, string> = {
-  home: "Home", todos: "To-dos", projects: "Project", habits: "Habits", money: "Money", calendar: "Calendar", search: "Search",
+  home: "Home", todos: "To-dos", projects: "Project", groups: "Group", habits: "Habits", money: "Money", calendar: "Calendar", search: "Search",
 };
 
 /** Give it to a link as its state. The next page then knows where somebody has come from. */

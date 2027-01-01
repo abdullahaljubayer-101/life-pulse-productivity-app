@@ -15,13 +15,13 @@ interface TodoRowProps {
 
 /** One line of a list: the circle ticks it off, and the title opens it. */
 export function TodoRow({ todo, day, isInProject }: TodoRowProps) {
-  const { timeZone, demo } = useProfile();
+  const { timeZone, demo, id: myId } = useProfile();
   const here = useHere();
   const tick = useTick(todo.id);
   const { id, title, completedAt, steps, priority, isSample } = todo;
   const isDone = completedAt !== null;
   const today = dayIn(timeZone, new Date());
-  const detail = todoDetail(todo, { today, day, isInProject });
+  const detail = todoDetail(todo, { today, day, isInProject, myId });
 
   return (
     <li className="border-b border-line py-1.5">

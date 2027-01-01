@@ -2,6 +2,8 @@ import {
   calendarSchema,
   categoriesSchema,
   entrySchema,
+  groupPageSchema,
+  groupsSchema,
   habitSchema,
   habitsSchema,
   homeSchema,
@@ -46,6 +48,12 @@ export const projectsQuery = queryOptions({
 });
 export const projectQuery = (id: string) =>
   queryOptions({ queryKey: [...plansKey, "project", id], queryFn: () => getFromApi(`/projects/${id}`, projectPageSchema) });
+export const groupsQuery = queryOptions({
+  queryKey: [...plansKey, "groups"],
+  queryFn: () => getFromApi("/groups", groupsSchema),
+});
+export const groupQuery = (id: string) =>
+  queryOptions({ queryKey: [...plansKey, "group", id], queryFn: () => getFromApi(`/groups/${id}`, groupPageSchema) });
 export const habitsQuery = queryOptions({
   queryKey: [...plansKey, "habits"],
   queryFn: () => getFromApi("/habits", habitsSchema),

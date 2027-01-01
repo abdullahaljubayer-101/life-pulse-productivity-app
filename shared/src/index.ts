@@ -10,6 +10,7 @@ export * from "./export.ts";
 export * from "./forms.ts";
 export * from "./greeting.ts";
 export * from "./group.ts";
+export * from "./group-texts.ts";
 export * from "./habit-days.ts";
 export * from "./habit-form.ts";
 export * from "./habit-rules.ts";

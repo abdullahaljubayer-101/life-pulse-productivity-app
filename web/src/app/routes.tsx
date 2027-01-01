@@ -7,7 +7,6 @@ import { ErrorPage } from "./error-page.tsx";
 import { pageFrom } from "./load-page.ts";
 import { NotFoundPage } from "./not-found-page.tsx";
 import { Root } from "./root.tsx";
-import { SectionPage } from "./section-page.tsx";
 import { WelcomePage } from "./welcome-page.tsx";
 
 const firstLoading = (text: string) => () => (
@@ -26,6 +25,8 @@ export const routes: RouteObject[] = [
       { path: "/", Component: WelcomePage },
       { path: "/signup", lazy: pageFrom(() => import("../features/accounts/sign-up-page.tsx"), "SignUpPage") },
       { path: "/login", lazy: pageFrom(() => import("../features/accounts/log-in-page.tsx"), "LogInPage") },
+      { path: "/join", lazy: pageFrom(() => import("../features/groups/join-page.tsx"), "JoinPage") },
+      { path: "/join/:code", lazy: pageFrom(() => import("../features/groups/join-page.tsx"), "JoinPage") },
       { path: "/forgot", lazy: pageFrom(() => import("../features/accounts/forgot-page.tsx"), "ForgotPage") },
       {
         Component: NeedsSession,
@@ -52,7 +53,9 @@ export const routes: RouteObject[] = [
               { path: "/money", lazy: pageFrom(() => import("../features/money/money-page.tsx"), "MoneyPage") },
               { path: "/money/new", lazy: pageFrom(() => import("../features/money/new-entry-page.tsx"), "NewEntryPage") },
               { path: "/money/:id", lazy: pageFrom(() => import("../features/money/entry-page.tsx"), "EntryPage") },
-              { path: "/groups", element: <SectionPage section="groups" /> },
+              { path: "/groups", lazy: pageFrom(() => import("../features/groups/groups-page.tsx"), "GroupsPage") },
+              { path: "/groups/new", lazy: pageFrom(() => import("../features/groups/new-group-page.tsx"), "NewGroupPage") },
+              { path: "/groups/:id", lazy: pageFrom(() => import("../features/groups/group-page.tsx"), "GroupPage") },
               { path: "/settings", lazy: pageFrom(() => import("../features/settings/settings-page.tsx"), "SettingsPage") },
               { path: "/settings/categories", lazy: pageFrom(() => import("../features/settings/categories-page.tsx"), "CategoriesPage") },
               { path: "/settings/password", lazy: pageFrom(() => import("../features/settings/password-page.tsx"), "PasswordPage") },

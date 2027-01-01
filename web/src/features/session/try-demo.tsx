@@ -4,6 +4,7 @@ import { sendToApi } from "../../api/client.ts";
 import { Button } from "../../components/button.tsx";
 import { ErrorText } from "../../components/error-text.tsx";
 import type { ButtonLook } from "../../components/button-look.ts";
+import { keepInvite } from "../groups/waiting-invite.ts";
 import { useArrive } from "./use-session.ts";
 
 /** Opens the private demo with one tap. */
@@ -13,6 +14,8 @@ export function TryDemo({ look }: { look?: ButtonLook }) {
     mutationFn: () => {
       // With it, "today" in the demo is also today for the visitor.
       const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+      // An invite link that waits for an account is not for the demo.
+      keepInvite(null);
       return sendToApi("POST", "/demo", signedInSchema, { timeZone });
     },
     onSuccess: () => arrive("/home"),

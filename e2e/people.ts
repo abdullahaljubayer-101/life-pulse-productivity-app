@@ -4,6 +4,8 @@ import { expect, type APIRequestContext } from "@playwright/test";
 
 /** Who uses the browser. Made once for each run by people.setup.ts, for tests that change nothing about them. */
 export const savedAs = { visitor: "results/visitor.json", person: "results/person.json" };
+/** A group of the person, with a link, one more member and one shared project. */
+export const savedGroup = "results/group.json";
 
 export const password = "right password 1";
 export const newEmail = () => `e2e-${randomUUID().slice(0, 8)}@example.com`;
@@ -32,4 +34,18 @@ export async function makeAccount(request: APIRequestContext, name = "Tisha"): P
   const { codeId } = await send("sign-up", { email, name });
   await send("sign-up/confirm", { codeId, code: await codeFor(email), password });
   return email;
+}
+
+/** Asks the API as the person who is logged in there. */
+export async function ask<Answer>(request: APIRequestContext, method: "POST" | "PUT", path: string, data: object = {}): Promise<Answer> {
+  const answer = await request.fetch(`/api${path}`, { method, data, headers: { "X-Life-Pulse": "1" } });
+  expect(answer.ok(), await answer.text()).toBe(true);
+  return (await answer.json()) as Answer;
+}
+
+/** Makes a group, and gives its id and its invite code. */
+export async function makeGroup(request: APIRequestContext, name: string): Promise<{ id: string; code: string }> {
+  const { group } = await ask<{ group: { id: string } }>(request, "POST", "/groups", { name });
+  const { code } = await ask<{ code: string }>(request, "PUT", `/groups/${group.id}/invite`);
+  return { id: group.id, code };
 }

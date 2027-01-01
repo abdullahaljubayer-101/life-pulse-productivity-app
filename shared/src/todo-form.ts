@@ -15,6 +15,8 @@ export interface TodoForm {
   priority: Priority;
   categoryId: string;
   projectId: string;
+  /** Only in a project of a group. */
+  assigneeId: string;
   every: "never" | RepeatChoice["every"];
   weekdays: number[];
   until: string;
@@ -31,6 +33,7 @@ export const emptyTodoForm = (first: Partial<TodoForm> = {}): TodoForm => ({
   priority: "normal",
   categoryId: "",
   projectId: "",
+  assigneeId: "",
   every: "never",
   weekdays: [],
   until: "",
@@ -47,6 +50,7 @@ export const todoFormOf = (todo: Todo): TodoForm => ({
   priority: todo.priority,
   categoryId: todo.category?.id ?? "",
   projectId: todo.project?.id ?? "",
+  assigneeId: todo.assignee?.id ?? "",
   every: todo.repeat?.every ?? "never",
   weekdays: todo.repeat?.every === "week" ? todo.repeat.weekdays : [],
   until: todo.repeat?.until ?? "",
@@ -81,6 +85,7 @@ export function todoInputOf(form: TodoForm): ChangeTodo {
     priority: form.priority,
     categoryId: form.categoryId || null,
     projectId: form.projectId || null,
+    assigneeId: form.assigneeId || null,
     repeat: repeatOf(form),
     reminderMinutes: hasDay && form.reminder ? (Number(form.reminder) as ChangeTodo["reminderMinutes"]) : null,
     steps: form.steps.filter(({ title }) => title.trim()).map(({ id, title }) => ({ id, title })),
@@ -106,7 +111,16 @@ export const repeatOptions: { value: TodoForm["every"]; name: string }[] = [
   { value: "year", name: "Every year" },
 ];
 export const categoryOptions = (categories: Category[]) => [nothing("No category"), ...categories.map(named)];
-export const projectOptions = (projects: Project[]) => [nothing("No project"), ...projects.map(named)];
+/** A to-do of a group only goes to another project of the same group, so the others never lose it. `groupId` is for one that is there already. */
+export const projectOptions = (projects: Project[], groupId?: string) =>
+  groupId
+    ? projects.filter(({ group }) => group?.id === groupId).map(named)
+    : [nothing("No project"), ...projects.map(({ id, name, group }) => named({ id, name: group ? `${name} (${group.name})` : name }))];
+/** Another group has other people. */
+export const withProject = (projects: Project[], before: TodoForm, projectId: string): Partial<TodoForm> => {
+  const groupOf = (id: string) => projects.find((one) => one.id === id)?.group?.id;
+  return { projectId, ...(groupOf(projectId) !== groupOf(before.projectId) && { assigneeId: "" }) };
+};
 export function reminderOptions(dueTime: string) {
   const names = reminderNames(dueTime !== "");
   const fitting = reminderChoices.filter((minutes) => minutes in names);

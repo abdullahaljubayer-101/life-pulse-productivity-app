@@ -190,7 +190,7 @@ describe("the form for a to-do", () => {
     const { category, project, steps, title, notes, dueDay, dueTime, priority, repeat, reminderMinutes } = full;
     const input = todoInputOf(todoFormOf(full));
     expect(input).toEqual({
-      title, notes, dueDay, dueTime, priority, repeat, reminderMinutes, categoryId: category!.id, projectId: project!.id, steps: steps.map(({ id, title }) => ({ id, title })),
+      title, notes, dueDay, dueTime, priority, repeat, reminderMinutes, categoryId: category!.id, projectId: project!.id, assigneeId: null, steps: steps.map(({ id, title }) => ({ id, title })),
     });
     expect(newTodoSchema.safeParse(input).success).toBe(true);
   });

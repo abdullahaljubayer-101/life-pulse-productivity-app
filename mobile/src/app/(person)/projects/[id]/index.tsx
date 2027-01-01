@@ -60,7 +60,9 @@ function ProjectHeader({ project: { name, deadline, finishedAt }, todos }: Loade
   );
 }
 
-function Content({ project: { id, finishedAt }, todos }: Loaded) {
+function Content({ project, todos }: Loaded) {
+  const { id, finishedAt } = project;
+  const { id: myId } = useProfile();
   const router = useRouter();
   const isFinished = finishedAt !== null;
   const finish = useMutation({ mutationFn: () => change("project.change", id, { isFinished: !isFinished }) });
@@ -78,7 +80,7 @@ function Content({ project: { id, finishedAt }, todos }: Loaded) {
       </View>
       {finish.error && <ErrorText>{finish.error.message}</ErrorText>}
       <AppText color="quiet" className="px-1 text-sm">
-        {planTexts.privateProject}
+        {planTexts.whoSees(project, myId)}
       </AppText>
       <TodoList name="Next" todos={next} now={todos} isInProject />
       <TodoList name="Done" todos={done} now={todos} isInProject />

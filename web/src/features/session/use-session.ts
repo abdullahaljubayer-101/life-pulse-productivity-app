@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, use, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { usePendingChanges } from "../../api/quick-changes.ts";
+import { takeInvitePage } from "../groups/waiting-invite.ts";
 import { endSession, sessionQuery } from "./session.ts";
 
 /** Who is logged in, with the changes that are still on their way to the API. */
@@ -35,13 +36,13 @@ export interface PageState {
   from?: string;
 }
 
-/** After every way to log in. The next page asks the API again who this is. */
+/** After every way to log in. The next page asks the API again who this is. An invite link that waits comes first. */
 export function useArrive() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return (to: string, state?: PageState) => {
     queryClient.clear();
-    return navigate(to, { replace: true, state });
+    return navigate(takeInvitePage() ?? to, { replace: true, state });
   };
 }
 

@@ -1,4 +1,4 @@
-import { changedParts, nothingSchema, planTexts, todoFormOf, todoInputOf, todoSchema, type ChangeTodo, type Todo } from "@life-pulse/shared";
+import { changedParts, groupTexts, nothingSchema, planTexts, todoFormOf, todoInputOf, todoSchema, type ChangeTodo, type Todo } from "@life-pulse/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, RotateCcw } from "lucide-react";
 import { useState } from "react";
@@ -22,7 +22,7 @@ export function TodoPage() {
 }
 
 function OneTodo({ todo }: { todo: Todo }) {
-  const { id, title, completedAt, repeat } = todo;
+  const { id, title, completedAt, repeat, group, canDelete } = todo;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refresh = useRefreshPlans();
@@ -63,16 +63,17 @@ function OneTodo({ todo }: { todo: Todo }) {
           </p>
         </div>
       </PageHeader>
-      <TodoForm first={first} button="Save" send={save} onDone={leave} />
+      <TodoForm first={first} groupId={group?.id} button="Save" send={save} onDone={leave} />
       <div className="flex max-w-2xl flex-col border-t border-line px-1 pt-5">
-        <AskFirst
+        {!canDelete && <p className="text-quiet-text">{groupTexts.onlyAdderDeletes}</p>}
+        {canDelete && <AskFirst
           button="Delete the to-do"
           question={<p>Do you want to delete it? {repeat && !isDone && planTexts.deleteRepeating}</p>}
           confirm="Delete"
           isSending={remove.isPending || remove.isSuccess}
           error={remove.error}
           onConfirm={() => remove.mutate()}
-        />
+        />}
       </div>
     </>
   );

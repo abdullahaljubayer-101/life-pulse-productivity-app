@@ -177,6 +177,7 @@ it("a forgotten password is replaced with a code", async () => {
   const api = fakeApi(null);
   api.routes["POST /auth/forgot"] = ok({ codeId });
   await openApp("/login");
+  await heading("Log in");
   follow("Forgot your password?");
   await heading("New password");
   type("Email", "tisha@example.com");

@@ -215,7 +215,7 @@ describe("Home", () => {
   it("says when there is nothing yet", async () => {
     await open("/home");
     expect(await screen.findByText("Nothing is planned for today.")).toBeTruthy();
-    expect([screen.getByText("No habits yet"), screen.getByText("No open project"), screen.getByText("Not built yet")]).toHaveLength(3);
+    expect([screen.getByText("No habits yet"), screen.getByText("No open project"), await screen.findByText("No groups yet")]).toHaveLength(3);
   });
 });
 

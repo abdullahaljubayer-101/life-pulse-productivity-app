@@ -1,6 +1,6 @@
 import {
   countAfter, countWhen, dayIn, dayOfHabit, firstCategories, monthAfter, monthOf, nextAfterFinishing, projectOrder, ruleFrom, type Category,
-  type CategoryKind, type Currency, type Entry, type Habit, type MoneyCategory, type MoneyMonth, type Project, type RepeatChoice, type Step, type Todo,
+  type CategoryKind, type Currency, type Entry, type GroupPage, type Habit, type Member, type MoneyCategory, type MoneyMonth, type Project, type RepeatChoice, type Step, type Todo,
 } from "../src/index.ts";
 
 // To-dos, projects, habits, money and categories as the API answers them, for the tests of both apps. The real rules are
@@ -78,12 +78,22 @@ export const anEntry = (fields: Partial<Entry> = {}): Entry => ({
   ...fields,
 });
 
+/** The person of the tests, in both apps. */
+export const myId = "4c1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f";
+export const aMember = (name: string, fields: Partial<Member> = {}): Member => ({ id: newId(), name, kind: "person", isOwner: false, ...fields });
+/** A group of Tisha. Without other members, she is alone in it. */
+export function aGroup({ name = "Weekend Team", isOwner = true, others = [], ...fields }: { name?: string; isOwner?: boolean; others?: Member[] } & Partial<GroupPage> = {}): GroupPage {
+  const members = [aMember("Tisha", { id: myId, isOwner }), ...others];
+  return { group: { id: newId(), name, isOwner, isSample: false, members }, invite: null, canInvite: true, removed: [], ...fields };
+}
+
 type Input = Record<string, unknown>;
 
 export function fakePlans() {
   const plans = {
     todos: [] as Todo[],
     projects: [] as Project[],
+    groups: [] as GroupPage[],
     habits: [] as Habit[],
     entries: [] as Entry[],
     /** The budget of each month that has one of its own. */
@@ -114,10 +124,16 @@ export function fakePlans() {
     plans.todos = plans.todos.map((todo) => (todo.id === id ? change(todo) : todo));
     return plans.todos.find((todo) => todo.id === id);
   };
-  const fill = (todo: Todo, { projectId, categoryId, repeat, steps, ...input }: Input): Todo => ({
+  const personOf = (id: unknown) => plans.groups.flatMap(({ group }) => group.members).find((one) => one.id === id);
+  const named = (one: { id: string; name: string } | undefined) => (one ? { id: one.id, name: one.name } : null);
+  const fill = (todo: Todo, { projectId, categoryId, assigneeId, repeat, steps, ...input }: Input): Todo => ({
     ...todo,
     ...input,
-    ...(projectId !== undefined && { project: plans.projects.find(({ id }) => id === projectId) ?? null }),
+    ...(projectId !== undefined && {
+      project: plans.projects.find(({ id }) => id === projectId) ?? null,
+      group: plans.projects.find(({ id }) => id === projectId)?.group ?? null,
+    }),
+    ...(assigneeId !== undefined && { assignee: named(personOf(assigneeId)) }),
     ...(categoryId !== undefined && { category: plans.categories.find(({ id }) => id === categoryId) ?? null }),
     ...(repeat !== undefined && {
       repeat: repeat ? ruleFrom(repeat as RepeatChoice, (input.dueDay as string | undefined) ?? todo.dueDay!) : null,
@@ -128,6 +144,11 @@ export function fakePlans() {
       ),
     }),
   });
+
+  const changeGroup = (id: string, change: (page: GroupPage) => GroupPage): GroupPage => {
+    plans.groups = plans.groups.map((page) => (page.group.id === id ? change(page) : page));
+    return plans.groups.find(({ group }) => group.id === id)!;
+  };
 
   const today = () => dayIn("Asia/Dhaka", new Date());
   const changeHabit = (id: string, change: (habit: Habit) => Habit): Habit | undefined => {
@@ -208,7 +229,9 @@ export function fakePlans() {
         return project && { project: counted(project), todos: plans.todos.filter((todo) => todo.project?.id === id) };
       }
       case "POST projects": {
-        const project = aProject(input);
+        const { groupId, ...rest } = input;
+        const group = named(plans.groups.find((one) => one.group.id === groupId)?.group);
+        const project = aProject({ ...rest, group, ...(group && { sharedBy: { id: myId, name: "Tisha" }, canStopSharing: true }) });
         plans.projects.push(project);
         return project;
       }
@@ -218,7 +241,19 @@ export function fakePlans() {
         plans.projects = plans.projects.map((one) => (one.id === id ? { ...one, ...rest, ...finished } : one));
         return plans.projects.find((one) => one.id === id);
       }
+      case "PUT projects": {
+        const group = named(plans.groups.find((one) => one.group.id === input.groupId)?.group);
+        plans.projects = plans.projects.map((one) => (one.id === id ? { ...one, group, sharedBy: { id: myId, name: "Tisha" }, canStopSharing: true } : one));
+        plans.todos = plans.todos.map((todo) => (todo.project?.id === id ? { ...todo, group, category: null } : todo));
+        return plans.projects.find((one) => one.id === id);
+      }
       case "DELETE projects": {
+        if (part === "group") {
+          const isMine = plans.projects.find((one) => one.id === id)?.sharedBy?.id === myId;
+          if (isMine) plans.projects = plans.projects.map((one) => (one.id === id ? { ...one, group: null, sharedBy: null, canDelete: true, canStopSharing: false } : one));
+          else plans.projects = plans.projects.filter((one) => one.id !== id);
+          return { project: (isMine && plans.projects.find((one) => one.id === id)) || null };
+        }
         const inProject = (todo: Todo) => todo.project?.id === id;
         plans.todos = query.includes("delete")
           ? plans.todos.filter((todo) => !inProject(todo))
@@ -262,6 +297,37 @@ export function fakePlans() {
       case "PUT money":
         plans.budgets[part] = input.amount as number | null;
         return { month: part, ...input };
+
+      case "GET groups":
+        return id ? plans.groups.find(({ group }) => group.id === id) : { groups: plans.groups.map(({ group }) => group) };
+      case "POST groups": {
+        if (part === "leave") {
+          const [left] = plans.groups.filter(({ group }) => group.id === id);
+          plans.groups = plans.groups.filter((one) => one !== left);
+          plans.projects = plans.projects.filter(({ group }) => group?.id !== id);
+          return { isDeleted: left!.group.isOwner && !input.newOwnerId };
+        }
+        const made = aGroup({ name: input.name as string });
+        plans.groups.push(made);
+        return made;
+      }
+      case "PATCH groups":
+        return changeGroup(id, (page) => ({ ...page, group: { ...page.group, name: input.name as string } }));
+      case "PUT groups":
+        return changeGroup(id, (page) => ({ ...page, invite: page.invite ?? { code: "ABCDE23456", expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() } })).invite;
+      case "DELETE groups": {
+        if (part === "invite") return changeGroup(id, (page) => ({ ...page, invite: null })) && null;
+        if (part === "removed") return changeGroup(id, (page) => ({ ...page, removed: page.removed.filter((one) => one.id !== partId) }));
+        if (part === "members") {
+          return changeGroup(id, ({ group, ...page }) => ({
+            ...page,
+            group: { ...group, members: group.members.filter((one) => one.id !== partId) },
+            removed: [...page.removed, named(group.members.find((one) => one.id === partId))!],
+          }));
+        }
+        plans.groups = plans.groups.filter(({ group }) => group.id !== id);
+        return null;
+      }
 
       case "GET home": {
         const { month, currency, spent, income, budget, byCategory } = monthOfMoney(monthOf(today()));

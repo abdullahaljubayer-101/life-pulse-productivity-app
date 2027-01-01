@@ -41,6 +41,7 @@ export const homeTexts = {
   noHabits: "No habits yet",
   noProject: "No open project",
   notBuilt: "Not built yet",
+  noGroups: "No groups yet",
 } as const;
 
 /** Goes up and down like the bars of the logo. */

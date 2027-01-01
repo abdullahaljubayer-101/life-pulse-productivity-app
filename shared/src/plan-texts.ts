@@ -12,8 +12,9 @@ export const planTexts = {
   search: "Finds to-dos with their notes and steps, projects, habits and money.",
   nothingFound: "Nothing with these words is in your to-dos, projects, habits and money.",
 
-  /** Groups come later. Until then, nothing may look as if somebody else could see a project. */
-  privateProject: "Only you can see this project.",
+  /** Who can see a project is never a guess. */
+  whoSees: ({ group, sharedBy }: Project, myId: string): string =>
+    group ? `Everybody in ${group.name} can see this project.${sharedBy ? ` ${sharedBy.id === myId ? "You have" : `${sharedBy.name} has`} shared it.` : ""}` : "Only you can see this project.",
   remindersOnPhone: "The phone app reminds you. This website cannot.",
   comingBack: "Finish it, and it comes again on its next day.",
   deleteRepeating: "It will not come again.",

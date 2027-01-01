@@ -6,12 +6,12 @@ import { PageHeader } from "../components/page-header.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
 import { usePageTitle } from "./use-page-title.ts";
 
-const kinds: { key: SectionKey; name: string; to: string; isSoon?: boolean }[] = [
+const kinds: { key: SectionKey; name: string; to: string }[] = [
   { key: "todos", name: "To-do", to: "/todos/new" },
   { key: "projects", name: "Project", to: "/projects/new" },
   { key: "habits", name: "Habit", to: "/habits/new" },
   { key: "money", name: "Income or spending", to: "/money/new" },
-  { key: "groups", name: "Group", to: "/groups", isSoon: true },
+  { key: "groups", name: "Group", to: "/groups/new" },
 ];
 
 export function AddPage() {
@@ -22,7 +22,7 @@ export function AddPage() {
         <p>What do you want to add?</p>
       </PageHeader>
       <ul className="flex flex-col gap-2.5">
-        {kinds.map(({ key, name, to, isSoon }) => {
+        {kinds.map(({ key, name, to }) => {
           const Icon = sectionIcons[key];
           return (
             <li key={key}>
@@ -32,7 +32,6 @@ export function AddPage() {
               >
                 <Icon aria-hidden size={24} />
                 <span className="grow">{name}</span>
-                {isSoon && <span className="text-sm font-normal">Not built yet</span>}
                 <ArrowRight aria-hidden size={20} />
               </Link>
             </li>

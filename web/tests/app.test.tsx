@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aHabit, anEntry, aProject, aTodo } from "../../shared/tests/fake-plans.ts";
+import { aGroup, aHabit, anEntry, aProject, aTodo } from "../../shared/tests/fake-plans.ts";
 import { ErrorPage } from "../src/app/error-page.tsx";
 import { pageFrom } from "../src/app/load-page.ts";
 import { heading, press } from "./helpers.ts";
@@ -100,12 +100,6 @@ describe("the pages", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("say so when a part is not built yet", async () => {
-    fakeApi(tisha);
-    await openApp("/groups");
-    expect(await screen.findByRole("heading", { name: "Not built yet" })).toBeTruthy();
-  });
-
   it("move the focus when somebody goes to another one, so a screen reader reads it", async () => {
     fakeApi(tisha);
     await openApp("/home");
@@ -117,9 +111,11 @@ describe("the pages", () => {
 });
 
 const publicPages = ["/", "/forgot", "/login", "/signup"];
+/** Without the menu, because somebody without an account can open it too. */
+const pagesWithoutMenu = [...publicPages, "/join"];
 const privatePages = [
-  "/add", "/calendar", "/calendar?day=DAY", "/groups", "/habits", "/habits/ID", "/habits/new", "/home", "/money", "/money/ID", "/money/new",
-  "/money?month=MONTH", "/projects", "/projects/ID", "/projects/ID/edit", "/projects/new", "/search",
+  "/add", "/calendar", "/calendar?day=DAY", "/groups", "/groups/ID", "/groups/new", "/habits", "/habits/ID", "/habits/new", "/home", "/join", "/money", "/money/ID", "/money/new",
+  "/money?month=MONTH", "/projects", "/projects/ID", "/projects/ID/edit", "/projects/new", "/projects/new?group=ID", "/search",
   "/settings", "/settings/categories", "/todos", "/todos/ID", "/todos/new", "/todos/new?day=DAY", "/todos/new?project=ID",
 ];
 /** Without the parts that are different in each run. */
@@ -132,6 +128,7 @@ it.each([
 ])("every link that %s sees leads to a page that exists", async (_name, profile, pages) => {
   const { routes, plans } = fakeApi(profile);
   routes["GET /demo/emails"] = ok({ emails: [] });
+  plans.groups.push(aGroup());
   plans.projects.push(aProject());
   plans.todos.push(aTodo({ dueDay: dayIn("Asia/Dhaka", new Date()), project: plans.projects[0] }));
   plans.habits.push(aHabit(), aHabit({ stoppedAt: "2026-12-30T12:00:00.000Z" }));
@@ -142,7 +139,7 @@ it.each([
     if (seen.has(path)) continue;
     seen.add(path);
     await openApp(path);
-    if (!publicPages.includes(path)) await screen.findAllByRole("navigation", { name: "Main" });
+    if (!pagesWithoutMenu.includes(path)) await screen.findAllByRole("navigation", { name: "Main" });
     if (profile && !publicPages.includes(path)) await waitFor(() => expect(screen.queryByText("Loading")).toBeNull());
     if (profile && path === "/") await screen.findByRole("link", { name: "Open Life Pulse" });
     expect(screen.queryByText("This page does not exist")).toBeNull();

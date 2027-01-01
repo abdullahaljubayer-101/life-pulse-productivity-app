@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import type { savedAs } from "./people.ts";
+import { savedGroup, type savedAs } from "./people.ts";
 
 interface PageToCheck {
   path: string;
@@ -29,6 +30,23 @@ const openTrip = async (page: Page) => {
 const openHabit = async (page: Page, name: string) => {
   await page.getByRole("link", { name }).click();
   await page.getByRole("heading", { name: "The last days" }).waitFor();
+};
+
+const openGroup = async (page: Page) => {
+  await page.getByRole("link", { name: /^Family trip/ }).click();
+  await page.getByRole("heading", { name: "Members" }).waitFor();
+  await page.getByRole("link", { name: /^Sylhet in spring/ }).waitFor();
+};
+const openSharedProject = async (page: Page) => {
+  await openGroup(page);
+  await page.getByRole("link", { name: /^Sylhet in spring/ }).click();
+  await page.getByText("For Rafi").waitFor();
+};
+/** The link is only known after the person with the group was made. */
+const openInvite = async (page: Page) => {
+  const { code } = JSON.parse(readFileSync(savedGroup, "utf8")) as { code: string };
+  await page.goto(`/join/${code}`);
+  await page.getByText("2 people are in it.", { exact: false }).waitFor();
 };
 
 /** Every page of the web app. A new page only needs a line here to get all checks and pictures. */
@@ -122,7 +140,53 @@ export const pages: Record<string, PageToCheck> = {
       await page.getByText("To keep them, stop the habit instead.").waitFor();
     },
   },
-  groups: { path: "/groups", as: "visitor" },
+  groups: { path: "/groups", as: "visitor", prepare: (page) => page.getByText("No groups yet").waitFor() },
+  "groups-account": { path: "/groups", as: "person", prepare: (page) => page.getByRole("link", { name: /^Family trip/ }).waitFor() },
+  "group-new": { path: "/groups/new", as: "person" },
+  group: { path: "/groups", as: "person", prepare: openGroup },
+  "group-leave": {
+    path: "/groups",
+    as: "person",
+    prepare: async (page) => {
+      await openGroup(page);
+      await page.getByRole("button", { name: "Remove Rafi" }).click();
+      await page.getByRole("button", { name: "Leave the group" }).click();
+      await page.getByLabel("Who is the owner after you?").waitFor();
+    },
+  },
+  join: { path: "/join" },
+  "join-invite": { path: "/join", prepare: openInvite },
+  "join-not-working": {
+    path: "/join/ABCDE23456",
+    prepare: (page) => page.getByRole("heading", { name: "You cannot join with this link" }).waitFor(),
+  },
+  "project-shared": {
+    path: "/groups",
+    as: "person",
+    prepare: async (page) => {
+      await openSharedProject(page);
+      await page.getByRole("button", { name: "Stop sharing" }).click();
+      await page.getByText("It goes back to you").waitFor();
+    },
+  },
+  "project-share": {
+    path: "/projects",
+    as: "person",
+    prepare: async (page) => {
+      await openTrip(page);
+      await page.getByRole("button", { name: "Share with a group" }).click();
+      await page.getByText("Everybody in the group can then see and change it", { exact: false }).waitFor();
+    },
+  },
+  "todo-shared": {
+    path: "/groups",
+    as: "person",
+    prepare: async (page) => {
+      await openSharedProject(page);
+      await page.getByRole("link", { name: /^Buy the train tickets/ }).click();
+      await page.getByLabel("Who does it?").waitFor();
+    },
+  },
   money: { path: "/money", as: "visitor", prepare: (page) => page.getByText("Where it went").waitFor() },
   "money-account": {
     path: "/money",

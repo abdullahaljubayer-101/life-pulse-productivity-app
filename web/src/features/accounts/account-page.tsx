@@ -13,11 +13,13 @@ import { useSession, type PageState } from "../session/use-session.ts";
 interface AccountPageProps {
   title: string;
   color: BlockColor;
+  /** Also for somebody who has an account already, like an invite link. */
+  isForAll?: boolean;
   children: ReactNode;
 }
 
 /** The frame of sign-up, log-in and a forgotten password. A demo visitor may use them, somebody with an account has no need to. */
-export function AccountPage({ title, color, children }: AccountPageProps) {
+export function AccountPage({ title, color, isForAll = false, children }: AccountPageProps) {
   usePageTitle(title);
   const { notice } = (useLocation().state ?? {}) as PageState;
   const profile = useSession().data?.profile;
@@ -26,8 +28,8 @@ export function AccountPage({ title, color, children }: AccountPageProps) {
     <main className="mx-auto grid min-h-dvh max-w-5xl grid-cols-1 content-start gap-6 p-4 md:grid-cols-2 md:content-center md:items-center md:gap-12 md:p-8">
       <WelcomeArt className="hidden md:grid" />
       <div className="flex min-w-0 flex-col gap-5">
-        <PageHeader title={title} color={color} back={{ to: "/", name: "Start" }} />
-        {profile && !profile.demo ? (
+        <PageHeader title={title} color={color} back={isForAll && profile ? { to: "/groups", name: "Groups" } : { to: "/", name: "Start" }} />
+        {profile && !profile.demo && !isForAll ? (
           <StateMessage icon={UserCheck} title={`You are logged in as ${profile.name}`} text="To use another account, log out in the settings first.">
             <ButtonLink to="/home">Open Life Pulse</ButtonLink>
           </StateMessage>

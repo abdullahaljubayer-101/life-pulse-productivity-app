@@ -13,9 +13,11 @@ import { ErrorText } from "../../components/error-text.tsx";
 import { PageHeader } from "../../components/page-header.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { projectQuery, useRefreshPlans } from "../plans/plans.ts";
+import { useBack } from "../plans/use-back.ts";
 import { useCalmTodos, usePlans } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { TodoList } from "../todos/todo-list.tsx";
+import { SharePart } from "./share-part.tsx";
 
 export function ProjectPage() {
   const { id = "" } = useParams();
@@ -24,8 +26,8 @@ export function ProjectPage() {
 }
 
 function OneProject({ project, todos }: { project: Project; todos: Todo[] }) {
-  const { id, name, deadline, finishedAt } = project;
-  const { timeZone } = useProfile();
+  const { id, name, deadline, finishedAt, group } = project;
+  const { timeZone, id: myId } = useProfile();
   const today = dayIn(timeZone, new Date());
   const refresh = useRefreshPlans();
   const finish = useMutation({
@@ -39,7 +41,7 @@ function OneProject({ project, todos }: { project: Project; todos: Todo[] }) {
 
   return (
     <>
-      <PageHeader title={name} color="projects" back={{ to: "/projects", name: sections.projects.name }}>
+      <PageHeader title={name} color="projects" back={useBack(group ? { to: `/groups/${group.id}`, name: group.name } : { to: "/projects", name: sections.projects.name })}>
         <div className="flex flex-wrap items-end justify-between gap-x-6">
           <p className="text-5xl font-semibold">
             {doneCount}/{todos.length}
@@ -55,7 +57,7 @@ function OneProject({ project, todos }: { project: Project; todos: Todo[] }) {
           )}
         </div>
         {todos.length > 0 && <Dots done={doneCount} all={todos.length} />}
-        <p className="text-sm">{planTexts.privateProject}</p>
+        <p className="text-sm">{planTexts.whoSees(project, myId)}</p>
       </PageHeader>
       <div className="flex flex-wrap gap-2.5 px-1">
         <ButtonLink to={`/todos/new?project=${id}`}>
@@ -74,6 +76,9 @@ function OneProject({ project, todos }: { project: Project; todos: Todo[] }) {
       <div className="flex flex-col gap-6 px-1">
         <TodoList name="Next" todos={next} now={todos} isInProject />
         <TodoList name="Done" todos={done} now={todos} isInProject />
+      </div>
+      <div className="flex max-w-2xl flex-col px-1">
+        <SharePart key={group?.id} project={project} />
       </div>
       {todos.length === 0 && <StateMessage icon={ListPlus} title="No to-dos yet" text={planTexts.noTodosInProject} />}
     </>

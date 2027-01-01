@@ -1,4 +1,4 @@
-import { changedParts, deleteProjectOptions, nothingSchema, projectSchema, type NewProject, type Project } from "@life-pulse/shared";
+import { changedParts, deleteProjectOptions, groupTexts, nothingSchema, projectSchema, type NewProject, type Project } from "@life-pulse/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -45,25 +45,28 @@ function Edit({ project }: { project: Project }) {
 }
 
 function DeletePart({ project }: { project: Project }) {
-  const { id, todoCount } = project;
+  const { id, todoCount, group, canDelete } = project;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refresh = useRefreshPlans();
   const [todos, setTodos] = useState<"keep" | "delete">("keep");
   const remove = useMutation({
-    mutationFn: () => sendToApi("DELETE", `/projects/${id}?todos=${todos}`, nothingSchema),
+    mutationFn: () => sendToApi("DELETE", `/projects/${id}?todos=${group ? "delete" : todos}`, nothingSchema),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: projectQuery(id).queryKey });
       await refresh();
       await navigate("/projects", { replace: true });
     },
   });
+  if (!canDelete) return <p className="max-w-md border-t border-line px-1 pt-5 text-quiet-text">{groupTexts.onlySharerDeletes(project)}</p>;
   return (
     <div className="flex max-w-md flex-col border-t border-line px-1 pt-5">
       <AskFirst
         button="Delete the project"
         question={
-          todoCount > 0 ? (
+          group ? (
+            <p>{groupTexts.deleteShared}</p>
+          ) : todoCount > 0 ? (
             <ChoiceRow label="What happens to its to-dos?" choices={deleteProjectOptions(project)} value={todos} onChange={setTodos} />
           ) : (
             <p>Do you want to delete it?</p>

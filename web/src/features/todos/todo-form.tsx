@@ -1,6 +1,6 @@
 import {
-  addDays, categoryOptions, changeTodoForm, dayIn, maxLengths, maxSteps, newTodoSchema, planTexts, priorityOptions, projectOptions, reminderOptions,
-  repeatOf, repeatOptions, shortMonthText, startsOnOtherDay, todoInputOf, type ChangeTodo, type Todo, type TodoForm as Inputs,
+  addDays, assigneeOptions, categoryOptions, changeTodoForm, dayIn, maxLengths, maxSteps, newTodoSchema, planTexts, priorityOptions, projectOptions, reminderOptions,
+  repeatOf, repeatOptions, shortMonthText, startsOnOtherDay, todoInputOf, withProject, type ChangeTodo, type Todo, type TodoForm as Inputs,
 } from "@life-pulse/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -9,25 +9,31 @@ import { SelectField } from "../../components/select-field.tsx";
 import { TextArea } from "../../components/text-area.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { useForm } from "../../components/use-form.ts";
-import { categoriesQuery, projectsQuery } from "../plans/plans.ts";
+import { categoriesQuery, groupsQuery, projectsQuery } from "../plans/plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { StepsField } from "./steps-field.tsx";
 import { WeekdaysField } from "./weekdays-field.tsx";
 
 interface TodoFormProps {
   first: Inputs;
+  /** The group of a to-do that is there already. It cannot leave it. */
+  groupId?: string;
   button: string;
   send: (input: ChangeTodo) => Promise<Todo>;
   onDone: () => unknown;
 }
 
 /** For a new to-do and for one that is there already. */
-export function TodoForm({ first, button, send, onDone }: TodoFormProps) {
+export function TodoForm({ first, groupId, button, send, onDone }: TodoFormProps) {
   const [inputs, setInputs] = useState(first);
   const change = (some: Partial<Inputs>) => setInputs((before) => changeTodoForm(before, some));
   const { form, errors, message, isSending } = useForm({ schema: newTodoSchema, read: () => todoInputOf(inputs), send, onDone });
   const { data: { projects = [] } = {} } = useQuery(projectsQuery);
   const { data: { categories = [] } = {} } = useQuery(categoriesQuery);
+  const { data: { groups = [] } = {} } = useQuery(groupsQuery);
+  const { id: myId } = useProfile();
+  const project = projects.find(({ id }) => id === inputs.projectId);
+  const assignees = assigneeOptions(groups.find(({ id }) => id === project?.group?.id), myId);
 
   return (
     <form {...form} className="flex max-w-2xl flex-col gap-5 px-1">
@@ -48,21 +54,33 @@ export function TodoForm({ first, button, send, onDone }: TodoFormProps) {
           onChange={(event) => change({ priority: event.target.value as Inputs["priority"] })}
         />
         <SelectField
-          label="Category"
-          name="categoryId"
-          choices={categoryOptions(categories)}
-          value={inputs.categoryId}
-          error={errors.categoryId}
-          onChange={(event) => change({ categoryId: event.target.value })}
-        />
-        <SelectField
           label="Project"
           name="projectId"
-          choices={projectOptions(projects)}
+          choices={projectOptions(projects, groupId)}
           value={inputs.projectId}
           error={errors.projectId}
-          onChange={(event) => change({ projectId: event.target.value })}
+          onChange={(event) => change(withProject(projects, inputs, event.target.value))}
         />
+        {/* Each person has other categories, so the to-dos of a group have none. */}
+        {project?.group ? (
+          <SelectField
+            label="Who does it?"
+            name="assigneeId"
+            choices={assignees}
+            value={inputs.assigneeId}
+            error={errors.assigneeId}
+            onChange={(event) => change({ assigneeId: event.target.value })}
+          />
+        ) : (
+          <SelectField
+            label="Category"
+            name="categoryId"
+            choices={categoryOptions(categories)}
+            value={inputs.categoryId}
+            error={errors.categoryId}
+            onChange={(event) => change({ categoryId: event.target.value })}
+          />
+        )}
       </div>
       <StepsField steps={inputs.steps} most={maxSteps} onChange={(steps) => change({ steps })} />
       <TextArea

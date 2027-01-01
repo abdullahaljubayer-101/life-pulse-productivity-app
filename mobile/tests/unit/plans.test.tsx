@@ -128,7 +128,7 @@ describe(`the form for a to-do on ${Platform.OS}`, () => {
     await allSent();
     expect(api.changes[0]!.input).toEqual({
       title: "Call the landlord", notes: "About the kitchen", dueDay: "2027-01-31", dueTime: "20:00", priority: "high",
-      categoryId: api.plans.categories[1]!.id, projectId: api.plans.projects[0]!.id, repeat: { every: "month", until: null },
+      categoryId: api.plans.categories[1]!.id, projectId: api.plans.projects[0]!.id, assigneeId: null, repeat: { every: "month", until: null },
       reminderMinutes: 60, steps: [expect.objectContaining({ title: "Find the receipt" }), expect.objectContaining({ title: "Ask about the tap" })],
     });
     expect(await screen.findByText("Call the landlord")).toBeTruthy();

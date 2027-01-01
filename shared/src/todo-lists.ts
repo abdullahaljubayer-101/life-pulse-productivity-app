@@ -73,19 +73,26 @@ interface Known {
   /** The day that the list is about. */
   day?: Day;
   isInProject?: boolean;
+  /** The id of the person who looks at it. */
+  myId?: string;
 }
 
 /** The line below the title, like "8:00 pm, every month" or "Yesterday, 4:00 pm, Home". */
-export function todoDetail(todo: Todo, { today, day, isInProject = false }: Known): string {
-  const { dueDay, dueTime, repeat, project, category } = todo;
+export function todoDetail(todo: Todo, { today, day, isInProject = false, myId }: Known): string {
+  const { dueDay, dueTime, repeat, project, category, group, assignee, completedBy, completedAt } = todo;
+  const who = ({ id, name }: { id: string; name: string }) => (id === myId ? "you" : name);
   const parts = [
     dueDay !== null && dueDay !== day && dayText(dueDay, today),
     dueTime !== null && timeText(dueTime),
     repeat && repeatText(repeat),
     !isInProject && project?.name,
+    !isInProject && group?.name,
     category?.name,
+    isInProject && completedAt === null && assignee && `for ${who(assignee)}`,
+    isInProject && completedBy && `done by ${who(completedBy)}`,
   ].filter((part) => typeof part === "string");
-  return parts.join(", ");
+  const text = parts.join(", ");
+  return text && text[0]!.toUpperCase() + text.slice(1);
 }
 
 export const isLate = ({ dueDay, completedAt }: Todo, today: Day): boolean => completedAt === null && dueDay !== null && dueDay < today;

@@ -1,8 +1,8 @@
-import { greetingAt, homeTexts, hourOf, longDate, sections, type Home } from "@life-pulse/shared";
+import { greetingAt, hourOf, longDate, type Home } from "@life-pulse/shared";
 import { Link } from "react-router";
 import { Answer } from "../components/answer.tsx";
 import { ButtonLink } from "../components/button.tsx";
-import { HomeTile, TileText } from "../features/home/home-tile.tsx";
+import { GroupsTile } from "../features/home/groups-tile.tsx";
 import { HabitTile } from "../features/home/habit-tile.tsx";
 import { MoneyTile } from "../features/home/money-tile.tsx";
 import { ProjectTile } from "../features/home/project-tile.tsx";
@@ -46,9 +46,7 @@ function Tiles({ home: { todos, habits, money, project } }: { home: Home }) {
       <MoneyTile money={money} className="order-2 lg:order-none lg:row-span-2" />
       <HabitTile habits={habits} className="order-1 lg:order-none" />
       <ProjectTile project={project} className="order-4 col-span-full lg:order-none lg:col-span-1" />
-      <HomeTile section="groups" name={sections.groups.name} className="order-3 col-span-full lg:order-none">
-        <TileText>{homeTexts.notBuilt}</TileText>
-      </HomeTile>
+      <GroupsTile className="order-3 col-span-full lg:order-none" />
     </div>
   );
 }

@@ -83,7 +83,7 @@ describe("ticking off to-dos", () => {
     await open("/todos", { todos: [aTodo({ title: "Morning walk", dueDay: today, repeat: { every: "day", until: null } })] });
     await tick("Morning walk");
     await waitFor(() => expect(part("Tomorrow")).toBeTruthy(), { timeout: 3000 });
-    expect(within(part("Tomorrow")).getByText("every day")).toBeTruthy();
+    expect(within(part("Tomorrow")).getByText("Every day")).toBeTruthy();
   });
 
   it("moves the number of a project with the first tap", async () => {
@@ -124,7 +124,7 @@ describe("the form for a to-do", () => {
         body: {
           id: expect.any(String) as string,
           title: "Call the landlord", notes: "About the kitchen", dueDay: "2027-01-31", dueTime: "20:00", priority: "high",
-          categoryId: api.plans.categories[1]!.id, projectId: api.plans.projects[0]!.id, repeat: { every: "month", until: "2027-12-31" },
+          categoryId: api.plans.categories[1]!.id, projectId: api.plans.projects[0]!.id, assigneeId: null, repeat: { every: "month", until: "2027-12-31" },
           reminderMinutes: 60, steps: [{ title: "Find the receipt" }, { title: "Ask about the tap" }],
         },
       }),
