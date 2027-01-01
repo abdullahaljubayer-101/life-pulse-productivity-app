@@ -8,6 +8,8 @@ interface PageToCheck {
   as?: keyof typeof savedAs;
   /** Brings the page into the state to look at. */
   prepare?: (page: Page) => Promise<void>;
+  /** A refusal of the API that belongs to the page. The browser writes it down as an error. */
+  expected?: RegExp;
 }
 
 const waitingCode = { codeId: "0b8f7c0e-2f0a-4c11-9a51-7d1f6f1f0a11", email: "tisha.karim.with.a.long.name@example.com", name: "Tisha" };
@@ -189,6 +191,7 @@ export const pages: Record<string, PageToCheck> = {
   "join-invite": { path: "/join", prepare: openInvite },
   "join-not-working": {
     path: "/join/ABCDE23456",
+    expected: /status of 404/,
     prepare: (page) => page.getByRole("heading", { name: "You cannot join with this link" }).waitFor(),
   },
   "project-shared": {

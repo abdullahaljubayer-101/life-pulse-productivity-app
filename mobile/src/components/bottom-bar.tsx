@@ -1,11 +1,13 @@
-import { sections } from "@life-pulse/shared";
+import { allUnread, sections, unreadLabel } from "@life-pulse/shared";
 import { usePathname, useRouter, type Href } from "expo-router";
 import { House, Plus, type LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useChats } from "../features/plans/use-plans.ts";
 import { AppText } from "./app-text.tsx";
 import { Icon } from "./icon.tsx";
 import { sectionIcons } from "./section-icons.ts";
+import { Unread } from "./unread.tsx";
 
 /** Calendar, projects and habits are inside To-dos. */
 const insideTodos = ["/todos", "/calendar", "/projects", "/habits"];
@@ -14,6 +16,7 @@ export function BottomBar() {
   const router = useRouter();
   const pathname = usePathname();
   const { bottom } = useSafeAreaInsets();
+  const unread = allUnread(useChats().chats);
 
   return (
     <View
@@ -34,18 +37,18 @@ export function BottomBar() {
           <Icon icon={Plus} size={26} color="background" />
         </Pressable>
       </View>
-      <Place href="/groups" name={sections.groups.name} icon={sectionIcons.groups} isHere={pathname === "/groups"} />
+      <Place href="/groups" name={sections.groups.name} icon={sectionIcons.groups} isHere={pathname === "/groups"} unread={unread} />
       <Place href="/money" name={sections.money.name} icon={sectionIcons.money} isHere={pathname === "/money"} />
     </View>
   );
 }
 
-function Place({ href, name, icon, isHere }: { href: Href; name: string; icon: LucideIcon; isHere: boolean }) {
+function Place({ href, name, icon, isHere, unread = 0 }: { href: Href; name: string; icon: LucideIcon; isHere: boolean; unread?: number }) {
   const router = useRouter();
   return (
     <Pressable
       accessibilityRole="tab"
-      accessibilityLabel={name}
+      accessibilityLabel={unread > 0 ? `${name}, ${unreadLabel(unread)}` : name}
       testID={`place-${name}`}
       accessibilityState={{ selected: isHere }}
       onPress={() => router.navigate(href)}
@@ -62,6 +65,11 @@ function Place({ href, name, icon, isHere }: { href: Href; name: string; icon: L
       >
         {name}
       </AppText>
+      {unread > 0 && (
+        <View className="absolute left-1/2 top-0 ml-1">
+          <Unread count={unread} />
+        </View>
+      )}
     </Pressable>
   );
 }

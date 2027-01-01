@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { Pressable } from "react-native";
 import { AppText } from "../../components/app-text.tsx";
 import { Icon } from "../../components/icon.tsx";
-import { useLoopState, usePlanState } from "../plans/use-plans.ts";
+import { useChats, useLoopState, usePlanState } from "../plans/use-plans.ts";
 import { network } from "./network.ts";
 
 /**
@@ -17,8 +17,9 @@ export function OfflineBar() {
   const isConnected = useSyncExternalStore(network.subscribe, network.isConnected);
   const { problem } = useLoopState();
   const { waitingCount, notSaved } = usePlanState();
+  const { unsentCount } = useChats();
   const refusedCount = notSaved.reduce((sum, { changes }) => sum + changes.length, 0);
-  const text = offlineBarText({ isConnected, problem, waitingCount, refusedCount });
+  const text = offlineBarText({ isConnected, problem, waitingCount: waitingCount + unsentCount, refusedCount });
   if (!text) return null;
   const isRefused = refusedCount > 0;
   const color = isRefused ? "inverse" : "text";

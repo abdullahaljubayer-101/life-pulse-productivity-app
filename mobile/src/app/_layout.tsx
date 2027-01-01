@@ -53,7 +53,10 @@ export default function RootLayout() {
     const stopNetwork = network.start();
     const stopListening = network.subscribe(() => {
       if (!network.isConnected()) return;
-      if (phone.open) phone.open.loop.quietly();
+      if (phone.open) {
+        phone.open.chats.wake();
+        phone.open.loop.quietly();
+      }
       // It asks at once, and does not wait for the end of a pause after the last try.
       else void queryClient.resetQueries(sessionQuery);
       endOldSessions();

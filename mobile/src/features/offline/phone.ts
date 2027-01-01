@@ -1,9 +1,11 @@
 import {
+  PhoneChats,
   PhonePlans,
   rowKinds,
   SyncLoop,
   syncAnswerSchema,
   type InputOf,
+  type AskApi,
   type ChangeKind,
   type NewChange,
   type NotSaved,
@@ -11,8 +13,9 @@ import {
   type Profile,
 } from "@life-pulse/shared";
 import { AppState } from "react-native";
-import { sendToApi } from "../../api/client.ts";
+import { askTheApi, sendToApi } from "../../api/client.ts";
 import { network } from "./network.ts";
+import { openLive } from "../chat/open-live.ts";
 import { deletePhoneFile, openPhoneFile } from "./phone-database.ts";
 
 /** The API can have to start first, and then it has up to 100 changes to save. */
@@ -24,6 +27,7 @@ interface Visit {
   profile: Profile;
   file: PhoneFile;
   plans: PhonePlans;
+  chats: PhoneChats;
   loop: SyncLoop;
   /** For a demo, which ends by itself. */
   timer?: ReturnType<typeof setTimeout>;
@@ -170,25 +174,39 @@ class Phone {
     this.visitOrThrow().plans.forget(one);
   }
 
-  /** Sends what waits. Gives how many changes are still only on this phone. */
+  /** Sends what waits. Gives how many changes and messages are still only on this phone. */
   async sendAll(): Promise<number> {
     if (!this.visit) return 0;
-    const { plans, loop } = this.visit;
-    if (plans.unsentCount > 0 && network.isConnected()) {
+    const { plans, chats, loop } = this.visit;
+    const count = () => plans.unsentCount + chats.getState().unsentCount;
+    if (count() > 0 && network.isConnected()) {
       const isLate = new Promise((resolve) => setTimeout(resolve, longestGoodbye));
       await Promise.race([loop.now().catch(() => undefined), isLate]);
     }
-    return plans.unsentCount;
+    return count();
   }
 
   private show(file: PhoneFile, profile: Profile, session: string): void {
     const plans = new PhonePlans(file);
-    const loop = new SyncLoop({
+    const ask: AskApi = (method, path, schema, body) => askTheApi(method, path, schema, body, { session });
+    const chats = new PhoneChats({
+      file,
+      myId: profile.id,
+      ask,
+      openLive,
+      groupIds: () => [...(plans.getState().data?.groups.keys() ?? [])],
+      onGroupChanged: () => {
+        chats.hurry();
+        loop.soon();
+      },
+    });
+    const loop: SyncLoop = new SyncLoop({
       plans,
+      alsoAsk: () => chats.sync(),
       ask: (question) => sendToApi("POST", "/sync", syncAnswerSchema, question, { session, longestWait: longestSync }),
       onLoginOver: () => this.ends.onLoginOver(),
     });
-    this.visit = { profile, file, plans, loop };
+    this.visit = { profile, file, plans, chats, loop };
     this.setWaiting(0);
     if (profile.demo) this.watchDemo(this.visit);
     loop.setAwake(AppState.currentState !== "background");
@@ -203,6 +221,7 @@ class Phone {
   /** Nothing of this person happens any more, also when an answer is still on its way. */
   private leave(): void {
     this.visit?.loop.stop();
+    this.visit?.chats.stop();
     clearTimeout(this.visit?.timer);
     this.visit = null;
   }

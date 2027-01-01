@@ -44,7 +44,7 @@ function Invitation({ code, invite, onBack }: { code: string; invite: InvitePrev
   const { name } = useProfile();
   const join = useMutation({
     mutationFn: () => askApi(() => sendToApi("POST", "/invites/join", groupPageSchema, { code })),
-    onSuccess: ({ group }) => router.replace(`/groups/${group.id}`),
+    onSuccess: ({ group }) => router.replace(`/groups/${group.id}/chat`),
   });
   return (
     <View className="gap-4">

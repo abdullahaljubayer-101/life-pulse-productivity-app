@@ -1,4 +1,4 @@
-import { groupsAnswer, groupTexts, sections } from "@life-pulse/shared";
+import { groupsAnswer, groupsByNews, groupTexts, sections } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Users, Video } from "lucide-react-native";
 import { AddLink } from "../../../components/add-link.tsx";
@@ -9,11 +9,12 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { StateMessage } from "../../../components/state-message.tsx";
 import { GroupBlock } from "../../../features/groups/group-block.tsx";
-import { usePlans } from "../../../features/plans/use-plans.ts";
+import { useChats, usePlans } from "../../../features/plans/use-plans.ts";
 
 export default function GroupsScreen() {
   const router = useRouter();
   const { name, color } = sections.groups;
+  const { chats } = useChats();
   return (
     <Page header={<PageHeader title={name} color={color} about={groupTexts.about} action={<HeaderSearch />} />}>
       <AddLink title="Make a group" href="/groups/new" />
@@ -23,7 +24,7 @@ export default function GroupsScreen() {
           groups.length === 0 ? (
             <StateMessage icon={Users} title="No groups yet" text="Make one and invite your people, or join with a code." />
           ) : (
-            groups.map((group) => <GroupBlock key={group.id} group={group} />)
+            groupsByNews(groups, chats).map(({ group, chat }) => <GroupBlock key={group.id} group={group} chat={chat} />)
           )
         }
       </Answer>

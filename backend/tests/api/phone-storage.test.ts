@@ -251,7 +251,7 @@ describe("a problem of the phone itself", () => {
     writeFileSync(join(folder, "nonsense"), "This is a text, and not a database. ".repeat(200));
     const sql = phoneSql(join(folder, "nonsense"));
     expect(() => new PhoneFile(sql)).toThrow("not a database");
-    expect(rescue(sql)).toEqual({ personId: null, profile: null, waiting: [], notSaved: [] });
+    expect(rescue(sql)).toEqual({ personId: null, profile: null, waiting: [], notSaved: [], messages: [] });
     sql.close();
   });
 

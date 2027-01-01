@@ -258,6 +258,8 @@ To-dos, projects, habits, money, categories, the calendar, the search and Home w
 - **Deleting wins.** What was deleted in one place does not come back from another one.
 - **Counting adds up.** One glass on the phone and one on the web are two glasses.
 
+**Chats without internet.** The newest 50 messages of each group are in the same file, so they can be read. A text that somebody writes is in the file before it is on the screen, and it is sent in its order as soon as there is internet, whatever page is open by then. It has its number from the start, so it is there once, also when the answer got lost. Photos, reactions, changes and deleting need the internet, and say so. What was read without internet is told later.
+
 **When the API says no**, for example because of a limit, the change is not tried again by itself. It goes to the page "Not saved", together with all later changes that need it, like the ticks of a habit that could not be added. Everything else goes on.
 
 **One file, one person.** The file knows whose it is.

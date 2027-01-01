@@ -35,13 +35,13 @@ const titles = (api: Api) => api.plans.todos.map(({ title }) => title);
 /** All words that are in the file of the phone now. */
 function wordsInFile(): string {
   const database = openDatabaseSync("plans.db", { useNewConnection: true });
-  const words = ["facts", "saved", "waiting", "not_saved"].map((table) => JSON.stringify(database.getAllSync(`select * from ${table}`)));
+  const words = ["facts", "saved", "waiting", "not_saved", "chats", "waiting_messages"].map((table) => JSON.stringify(database.getAllSync(`select * from ${table}`)));
   database.closeSync();
   return words.join();
 }
 const isFileEmpty = () => {
   try {
-    return wordsInFile() === "[],[],[],[]";
+    return wordsInFile() === "[],[],[],[],[],[]";
   } catch {
     // There is no table in a file that was only made for this question.
     return true;

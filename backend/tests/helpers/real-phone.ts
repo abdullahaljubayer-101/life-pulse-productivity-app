@@ -1,4 +1,5 @@
 import {
+  PhoneChats,
   PhoneFile,
   PhonePlans,
   SyncLoop,
@@ -6,7 +7,9 @@ import {
   noConnection,
   ApiError,
   errorSchema,
+  readAnswer,
   syncAnswerSchema,
+  type AskApi,
   type ChangeKind,
   type InputOf,
   type NewChange,
@@ -28,7 +31,10 @@ export class RealPhone {
   sql!: ReturnType<typeof phoneSql>;
   file!: PhoneFile;
   plans!: PhonePlans;
+  chats!: PhoneChats;
   loop!: SyncLoop;
+  /** What was asked for the chats. */
+  askedForChats: string[] = [];
 
   constructor(
     readonly device: Device,
@@ -44,19 +50,40 @@ export class RealPhone {
     this.sql = phoneSql(this.path);
     this.file = new PhoneFile(this.sql);
     this.plans = new PhonePlans(this.file);
-    this.loop = new SyncLoop({ plans: this.plans, ask: (question) => this.ask(question), onLoginOver: () => void (this.isLoginOver = true) });
+    this.chats = new PhoneChats({
+      file: this.file,
+      myId: this.profile.id,
+      ask: this.askForChats,
+      // Live messages have their own tests.
+      openLive: () => ({ renew: () => undefined, close: () => undefined }),
+      groupIds: () => [...(this.plans.getState().data?.groups.keys() ?? [])],
+      onGroupChanged: () => undefined,
+    });
+    this.loop = new SyncLoop({
+      plans: this.plans,
+      ask: (question) => this.ask(question),
+      alsoAsk: () => this.chats.sync(),
+      onLoginOver: () => void (this.isLoginOver = true),
+    });
   }
   /** The app is closed at this moment, without any chance to do something before. */
   restart(): void {
-    this.loop.stop();
-    this.file.close();
+    this.close();
     this.start();
   }
   close(): void {
     this.loop.stop();
+    this.chats.stop();
     this.file.close();
   }
 
+  private readonly askForChats: AskApi = async (method, path, schema, body) => {
+    if (this.internet === "off") throw noConnection();
+    this.askedForChats.push(`${method} ${path}`);
+    const answer: Response = await this.device.send(method.toLowerCase() as "get", path, body);
+    if (this.internet !== "on") throw noConnection();
+    return readAnswer({ ok: answer.ok, json: () => Promise.resolve(answer.status === 204 ? undefined : (answer.body as unknown)) }, schema);
+  };
   private async ask(question: SyncQuestion) {
     if (this.internet === "off") throw noConnection();
     this.asked.push(question);

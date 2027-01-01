@@ -107,7 +107,8 @@ export class ChatRoom {
     const { saved } = parts;
     this.state = {
       ...(saved ?? nothingYet),
-      isLoaded: saved !== null && saved !== undefined,
+      // Every chat has a first message. Without one, there are only words that wait.
+      isLoaded: (saved?.change ?? 0) > 0,
       problem: null,
       isLoadingOlder: false,
       isLive: false,
@@ -235,6 +236,11 @@ export class ChatRoom {
     this.readUpTo = number;
     this.show({ reads: withRead(this.state.reads, this.parts.myId, number) }, true);
     await this.parts.ask("PUT", `${this.path}/read`, nothingSchema, { number }).catch(() => (this.readUpTo = before));
+  }
+  /** What was read without internet, if the API does not know it yet. */
+  async sendRead(known: number): Promise<void> {
+    const number = this.state.reads.find(({ personId }) => personId === this.parts.myId)?.number ?? 0;
+    if (number > known) await this.parts.ask("PUT", `${this.path}/read`, nothingSchema, { number });
   }
   /** Tells the others, but not with each letter. */
   typing(): void {

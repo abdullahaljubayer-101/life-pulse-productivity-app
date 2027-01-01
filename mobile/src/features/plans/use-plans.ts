@@ -1,4 +1,4 @@
-import { ApiError, newId, type ChangeKind, type Day, type InputOf, type PhonePlans, type PlanData, type SyncLoop, type Todo, type Viewer } from "@life-pulse/shared";
+import { ApiError, newId, type ChangeKind, type Day, type InputOf, type PhoneChats, type PhonePlans, type PlanData, type SyncLoop, type Todo, type Viewer } from "@life-pulse/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { createContext, use, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -8,6 +8,7 @@ import { phone } from "../offline/phone.ts";
 /** The plans of the person who is logged in, as they are on this phone. */
 interface OpenPlans {
   plans: PhonePlans;
+  chats: PhoneChats;
   loop: SyncLoop;
   viewer: Viewer;
   today: Day;
@@ -24,6 +25,11 @@ export function useOpenPlans(): OpenPlans {
 export function usePlanState() {
   const { plans } = useOpenPlans();
   return useSyncExternalStore(plans.subscribe, plans.getState);
+}
+/** What is new in each group, and the last message. */
+export function useChats() {
+  const { chats } = useOpenPlans();
+  return useSyncExternalStore(chats.subscribe, chats.getState);
 }
 export function useLoopState() {
   const { loop } = useOpenPlans();

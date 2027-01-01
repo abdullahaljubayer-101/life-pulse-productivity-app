@@ -1,0 +1,25 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+import { useOpenPlans } from "../plans/use-plans.ts";
+
+/** The chat of a group, live while its page is on the screen. Give each group a component of its own, with a `key`. */
+export function useChat(groupId: string) {
+  const { chats } = useOpenPlans();
+  const [room] = useState(() => chats.room(groupId));
+  const state = useSyncExternalStore(room.subscribe, room.getState);
+  useFocusEffect(
+    useCallback(() => {
+      // Behind another app, the phone stops everything at any moment, and nobody should believe that this person is there.
+      const follow = (now: string) => (now === "active" ? room.open() : room.close());
+      // At the start, a phone can say "unknown". Somebody has just opened this page, so it is on the screen.
+      if (AppState.currentState !== "background") room.open();
+      const subscription = AppState.addEventListener("change", follow);
+      return () => {
+        subscription.remove();
+        room.close();
+      };
+    }, [room]),
+  );
+  return { room, state };
+}

@@ -18,6 +18,8 @@ interface LoopParts {
   plans: PhonePlans;
   /** Asks the API with the key of this person, whoever is logged in by then. */
   ask: (question: SyncQuestion) => Promise<SyncAnswer>;
+  /** What else the app asks at the same times. The chats have questions of their own. */
+  alsoAsk?: () => Promise<void>;
   /** The API does not know this login any more. */
   onLoginOver: () => void;
 }
@@ -115,8 +117,9 @@ export class SyncLoop {
       }
       plans.saveTalk(sent, results, answers);
       if (results.some(({ result }) => result === "failed")) throw new ApiError("internal_error", "The server has a problem. Please try again in a minute.");
-      if (plans.getState().waitingCount === 0) return;
+      if (plans.getState().waitingCount === 0) break;
     }
+    await this.parts.alsoAsk?.();
   }
 
   private end(error: unknown): void {

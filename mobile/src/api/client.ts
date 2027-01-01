@@ -32,6 +32,9 @@ export function sendToApi<T>(
   return request(method, path, schema, body, options);
 }
 
+/** For a part of the app that asks in every way, and always for the same person. */
+export const askTheApi = request;
+
 async function request<T>(method: string, path: string, schema: z.ZodType<T>, body?: object, options: SendOptions = {}): Promise<T> {
   const hasFile = body instanceof FormData;
   const session = options.session ?? safeStore.read("session");

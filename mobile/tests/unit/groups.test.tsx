@@ -17,11 +17,17 @@ function start({ groups = [team()], projects = [] as Project[] } = {}) {
   api.plans.projects = projects.map((one) => (one.group && group ? { ...one, group } : one));
   return { api, plans: api.plans, id: group?.id ?? "" };
 }
-/** What was sent besides the plans. */
-const routes = ({ sent }: ReturnType<typeof fakeApi>) => sent.map(({ route }) => route).filter((route) => !route.startsWith("GET") && route !== "POST /sync");
+/** What was sent besides the plans and what an open chat asks. */
+const routes = ({ sent }: ReturnType<typeof fakeApi>) => sent.map(({ route }) => route).filter((route) => !route.startsWith("GET") && route !== "POST /sync" && !/\/(seen|channel|read)$/.test(route));
 const heading = (name: string) => screen.findByRole("header", { name });
 const press = async (name: string | RegExp) => fireEvent.press((await screen.findAllByRole("button", { name })).at(-1)!);
 const follow = async (name: string | RegExp) => fireEvent.press(await screen.findByRole("link", { name }));
+/** The list leads to the chat, and the top of the chat to the people and the projects. */
+const openGroup = async () => {
+  await follow(/^Weekend Team, \d members/);
+  await follow(/^Weekend Team, .*People and projects$/);
+  await heading("Weekend Team");
+};
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
 const pick = async (field: string, choice: string) => {
   await press(new RegExp(`^${field}, `));
@@ -56,8 +62,7 @@ describe(`groups on ${Platform.OS}`, () => {
   it("show who is in them, and the owner can remove somebody and allow them again", async () => {
     const { api, id } = start();
     await openApp("/groups");
-    await follow("Weekend Team, 3 members");
-    await heading("Weekend Team");
+    await openGroup();
     expect([screen.getByText("You, owner"), screen.getByText("Sample")]).toHaveLength(2);
     await press("Remove Rafi");
     expect(screen.getByText(/Rafi sees nothing of the group any more/)).toBeTruthy();
@@ -74,8 +79,7 @@ describe(`groups on ${Platform.OS}`, () => {
     await allSent();
     withoutInternet(api);
     api.routes[`GET /groups/${id}`] = () => Promise.reject(new TypeError("Network request failed"));
-    await follow("Weekend Team, 3 members");
-    await heading("Weekend Team");
+    await openGroup();
     expect([screen.getByText("Rafi"), screen.getByText("Trip")]).toHaveLength(2);
     await press("Leave the group");
     await press("Leave the group");
@@ -117,8 +121,8 @@ describe(`groups on ${Platform.OS}`, () => {
     expect(await screen.findByText(/3 people are in it/)).toBeTruthy();
     expect(routes(api)).toEqual([]);
     await press("Join as Tisha");
-    await waitFor(() => expect(screen).toHavePathname(`/groups/${page.group.id}`));
-    await heading("Weekend Team");
+    await waitFor(() => expect(screen).toHavePathname(`/groups/${page.group.id}/chat`));
+    expect(await screen.findByRole("link", { name: /^Weekend Team, .*People and projects$/ })).toBeTruthy();
   });
 
   it("say when a code does not work", async () => {

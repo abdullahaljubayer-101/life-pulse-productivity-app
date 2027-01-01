@@ -1,5 +1,7 @@
 import type { Change } from "./changes.ts";
 import type { Profile } from "../account.ts";
+import type { SavedChat, WaitingMessage } from "../chat-room.ts";
+import type { Chat } from "../chat.ts";
 import { emptyPlanData, putRow, type PlanData } from "./plan-data.ts";
 import { keyOfRow, rowKinds, sharedKinds, type GroupRow, type RowKind, type Rows } from "./rows.ts";
 import type { KnownGroups, SyncAnswer } from "./sync.ts";
@@ -59,6 +61,11 @@ interface Rescued {
   profile: Profile | null;
   waiting: Change[];
   notSaved: NotSaved[];
+  messages: WaitingInGroup[];
+}
+interface WaitingInGroup {
+  groupId: string;
+  message: WaitingMessage;
 }
 
 /** SQLite says this only when the file itself is broken. A full disk or a file that is locked has other words. */
@@ -79,8 +86,13 @@ export function rescue(sql: Sql): Rescued {
     profile: attempt(() => JSON.parse(fact("profile") ?? "null") as Profile | null, null),
     waiting: attempt(() => sql.all<{ change: string }>("select change from waiting order by place").map(({ change }) => JSON.parse(change) as Change), []),
     notSaved: attempt(() => readNotSaved(sql), []),
+    messages: attempt(() => readMessages(sql), []),
   };
 }
+const readMessages = (sql: Sql): WaitingInGroup[] =>
+  sql
+    .all<{ group_id: string; message: string }>("select group_id, message from waiting_messages order by place")
+    .map(({ group_id, message }) => ({ groupId: group_id, message: JSON.parse(message) as WaitingMessage }));
 const readNotSaved = (sql: Sql): NotSaved[] =>
   sql
     .all<Omit<NotSaved, "changes"> & { changes: string }>("select id, code, message, changes from not_saved order by place")
@@ -94,7 +106,9 @@ const tables = `
   create table if not exists facts (name text primary key, value text not null) without rowid;
   create table if not exists saved (kind text not null, key text not null, row text not null, primary key (kind, key)) without rowid;
   create table if not exists waiting (place integer primary key autoincrement, change text not null, failures integer not null default 0);
-  create table if not exists not_saved (place integer primary key autoincrement, id text not null, code text not null, message text not null, changes text not null)`;
+  create table if not exists not_saved (place integer primary key autoincrement, id text not null, code text not null, message text not null, changes text not null);
+  create table if not exists chats (group_id text primary key, chat text not null) without rowid;
+  create table if not exists waiting_messages (place integer primary key autoincrement, group_id text not null, message text not null)`;
 
 /**
  * Everything that the phone keeps of one person: what the API has said, what waits for the internet, and what could not
@@ -120,12 +134,13 @@ export class PhoneFile {
    * Takes over what an older file has not sent. Only for one that is broken: everything else comes back from the API,
    * but these changes are nowhere else.
    */
-  takeOver({ personId, profile, waiting, notSaved }: Rescued): void {
+  takeOver({ personId, profile, waiting, notSaved, messages }: Rescued): void {
     this.sql.inOneStep(() => {
       if (personId) this.setFact("person", personId);
       if (profile) this.setFact("profile", JSON.stringify(profile));
       for (const change of waiting) this.sql.run("insert into waiting (change) values (?)", JSON.stringify(change));
       for (const one of notSaved) this.insertNotSaved(one);
+      for (const one of messages) this.insertMessage(one);
     });
   }
 
@@ -151,7 +166,7 @@ export class PhoneFile {
   }
   /** All changes that the API does not have yet, also the ones that it has refused. */
   countUnsent(): number {
-    return this.waiting().length + this.notSaved().reduce((sum, { changes }) => sum + changes.length, 0);
+    return this.waiting().length + this.notSaved().reduce((sum, { changes }) => sum + changes.length, 0) + readMessages(this.sql).length;
   }
 
   saveProfile(profile: Profile): void {
@@ -186,6 +201,37 @@ export class PhoneFile {
   }
   notSaved(): NotSaved[] {
     return readNotSaved(this.sql);
+  }
+
+  /** What the phone keeps of each chat. Without a login, these are only the messages that wait. */
+  chats(): { groupId: string; chat: SavedChat }[] {
+    const rows = this.sql.all<{ group_id: string; chat: string }>("select group_id, chat from chats order by group_id");
+    const all = new Map(rows.map(({ group_id, chat }) => [group_id, { ...(JSON.parse(chat) as Omit<SavedChat, "waiting">), waiting: [] as WaitingMessage[] }]));
+    for (const { groupId, message } of readMessages(this.sql)) {
+      const chat = all.get(groupId) ?? { messages: [], change: 0, hasOlder: false, reads: [], waiting: [] };
+      all.set(groupId, { ...chat, waiting: [...chat.waiting, message] });
+    }
+    return [...all].map(([groupId, chat]) => ({ groupId, chat }));
+  }
+  saveChat(groupId: string, { waiting, ...chat }: SavedChat): void {
+    this.sql.inOneStep(() => {
+      if (chat.change > 0) this.sql.run("insert or replace into chats (group_id, chat) values (?, ?)", groupId, JSON.stringify(chat));
+      this.sql.run("delete from waiting_messages where group_id = ?", groupId);
+      for (const message of waiting) this.insertMessage({ groupId, message });
+    });
+  }
+  forgetChat(groupId: string): void {
+    this.sql.inOneStep(() => {
+      this.sql.run("delete from chats where group_id = ?", groupId);
+      this.sql.run("delete from waiting_messages where group_id = ?", groupId);
+    });
+  }
+  /** How many messages are new in each group, as the API has said it last. */
+  chatList(): Chat[] {
+    return JSON.parse(this.fact("chats") ?? "[]") as Chat[];
+  }
+  saveChatList(chats: Chat[]): void {
+    this.setFact("chats", JSON.stringify(chats));
   }
 
   /** Puts changes at the end of the waiting list. */
@@ -250,6 +296,7 @@ export class PhoneFile {
   forgetAllButUnsent(): void {
     this.sql.inOneStep(() => {
       this.sql.run("delete from saved");
+      this.sql.run("delete from chats");
       this.sql.run("delete from facts where name <> 'person'");
     });
     this.sql.all("pragma wal_checkpoint(truncate)");
@@ -262,6 +309,9 @@ export class PhoneFile {
 
   private insertNotSaved({ id, code, message, changes }: NotSaved): void {
     this.sql.run("insert into not_saved (id, code, message, changes) values (?, ?, ?, ?)", id, code, message, JSON.stringify(changes));
+  }
+  private insertMessage({ groupId, message }: WaitingInGroup): void {
+    this.sql.run("insert into waiting_messages (group_id, message) values (?, ?)", groupId, JSON.stringify(message));
   }
   private fact(name: string): string | null {
     return this.sql.all<{ value: string }>("select value from facts where name = ?", name)[0]?.value ?? null;

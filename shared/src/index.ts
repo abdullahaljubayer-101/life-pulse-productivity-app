@@ -32,6 +32,7 @@ export * from "./offline/answers.ts";
 export * from "./offline/changes.ts";
 export * from "./offline/newest.ts";
 export * from "./offline/phone-file.ts";
+export * from "./offline/phone-chats.ts";
 export * from "./offline/phone-plans.ts";
 export * from "./offline/plan-data.ts";
 export * from "./offline/play.ts";

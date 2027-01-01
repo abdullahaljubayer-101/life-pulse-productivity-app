@@ -36,6 +36,7 @@ Many phones in one mobile network can share one address, so a limit for a networ
 
 - The plans are in one file, and it belongs to one person. Logging out and the end of a demo delete it, also without internet.
 - When a login ends by itself, everything is removed apart from the changes that were not sent. What is removed is overwritten in the file, and not only marked as free. The log-in page says how many changes wait, and nothing else.
+- The newest 50 messages of each chat are in this file too. They go when the person is not in the group any more, and with the login. Only messages that were not sent yet wait for the same person.
 - The API answers with the plans of the token that asks. A change can only touch rows of this person, so a changed app cannot reach others. Tests try it with the ids of other people.
 - The key of the session is not in this file but in the safe store of the phone. After a log-out without internet, the old key stays there only until the login is also ended on the server.
 

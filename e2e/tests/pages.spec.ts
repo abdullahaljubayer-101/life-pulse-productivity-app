@@ -4,7 +4,7 @@ import { heightFor, pages, pictureWidths, themes, widths } from "../pages.ts";
 import { savedAs } from "../people.ts";
 
 for (const theme of themes) {
-  for (const [name, { path, as, prepare }] of Object.entries(pages)) {
+  for (const [name, { path, as, prepare, expected }] of Object.entries(pages)) {
     test(`${name}, ${theme}: fits every width and is accessible`, async ({ browser, browserName }) => {
       const context = await browser.newContext({ storageState: as && savedAs[as] });
       const page = await context.newPage();
@@ -33,7 +33,7 @@ for (const theme of themes) {
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
       expect(await tooWide(page), "sideways scrolling with big text").toEqual([]);
 
-      expect(problems).toEqual([]);
+      expect(problems.filter((problem) => !expected?.test(problem))).toEqual([]);
       await context.close();
     });
   }

@@ -1,7 +1,7 @@
 import { groupAnswer, membersText, projectOrder, type Group, type Project } from "@life-pulse/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Plus } from "lucide-react-native";
+import { MessageCircle, Plus } from "lucide-react-native";
 import { View } from "react-native";
 import { Answer } from "../../../../components/answer.tsx";
 import { AppText } from "../../../../components/app-text.tsx";
@@ -18,10 +18,18 @@ import { ProjectBlock } from "../../../../features/projects/project-block.tsx";
 
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const question = usePlan("group", groupAnswer, id);
   const group = question.data?.group;
   return (
-    <Page header={<PageHeader title={group?.name ?? "Group"} color="groups" withBack backTo="/groups" about={group && membersText(group.members.length)} />}>
+    <Page
+      header={
+        <PageHeader title={group?.name ?? "Group"} color="groups" withBack backTo="/groups" about={group && membersText(group.members.length)}>
+          {/* Somebody who has come from the chat goes back to it, and does not open it twice. */}
+          {group && <Button title="Open the chat" icon={MessageCircle} look="block-primary" role="link" onPress={() => router.dismissTo(`/groups/${id}/chat`)} className="self-start" />}
+        </PageHeader>
+      }
+    >
       <Answer question={question}>{(loaded) => <Content {...loaded} />}</Answer>
     </Page>
   );
