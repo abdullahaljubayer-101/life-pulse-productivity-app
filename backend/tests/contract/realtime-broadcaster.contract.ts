@@ -14,6 +14,7 @@ export function describeRealtimeBroadcaster(name: string, open: () => Promise<Op
   describe(`${name} keeps the live message contract`, () => {
     let service: Opened;
     let channel: string;
+    const person = randomUUID();
     beforeEach(async () => {
       service = await open();
       channel = `life-pulse:${randomUUID()}:key`;
@@ -22,8 +23,8 @@ export function describeRealtimeBroadcaster(name: string, open: () => Promise<Op
     it("sends to everybody on the channel, and to nobody else", async () => {
       const { broadcaster, listen } = service;
       const other = `life-pulse:${randomUUID()}:key`;
-      const pass = await broadcaster.createPass([channel], 60);
-      const otherPass = await broadcaster.createPass([other], 60);
+      const pass = await broadcaster.createPass(person, [channel], 60);
+      const otherPass = await broadcaster.createPass(person, [other], 60);
       const [first, second, outsider] = [vi.fn(), vi.fn(), vi.fn()];
       await listen(pass.token, channel, first);
       await listen(pass.token, channel, second);
@@ -37,7 +38,7 @@ export function describeRealtimeBroadcaster(name: string, open: () => Promise<Op
 
     it("refuses a pass on every other channel, and an invented pass", async () => {
       const { broadcaster, listen } = service;
-      const { token, expiresAt } = await broadcaster.createPass([channel], 60);
+      const { token, expiresAt } = await broadcaster.createPass(person, [channel], 60);
       expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
       await expect(listen(token, `${channel}2`, vi.fn())).rejects.toThrow();
       await expect(listen("invented", channel, vi.fn())).rejects.toThrow();

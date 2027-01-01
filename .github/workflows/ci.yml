@@ -35,6 +35,8 @@ jobs:
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
       TEST_AUTH_URL: http://localhost:9999
       TEST_STORAGE_URL: http://localhost:9998
+      TEST_REALTIME_URL: http://localhost:4000
+      TEST_REALTIME_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
     steps:
       # Outside actions are pinned to one exact commit. A tag like v7 can be moved to other code later, a commit cannot.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,7 +52,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      # The login server and the file server of Supabase, empty and only for the tests.
+      # The servers of Supabase for logins, files and live channels, empty and only for the tests.
       - run: npm run supabase --workspace backend
       - run: npm test
       - run: npm run build

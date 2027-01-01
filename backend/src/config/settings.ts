@@ -17,6 +17,7 @@ const neededOnVercel = ["DATABASE_URL", "SECRET_KEY"] as const;
 const pairs = [
   ["SUPABASE_URL", "SUPABASE_SECRET_KEY"],
   ["GMAIL_USER", "GMAIL_APP_PASSWORD"],
+  ["SUPABASE_JWT_SECRET", "SUPABASE_PUBLISHABLE_KEY"],
 ] as const;
 
 const variablesSchema = z
@@ -31,6 +32,10 @@ const variablesSchema = z
     SECRET_KEY: z.string().min(32).optional(),
     SUPABASE_URL: z.url({ protocol: /^https?$/ }).optional(),
     SUPABASE_SECRET_KEY: z.string().min(20).optional(),
+    /** Signs the passes for live channels. It could sign much more, so it is never logged and never leaves the API. */
+    SUPABASE_JWT_SECRET: z.string().min(32).optional(),
+    /** Every app may know it. */
+    SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
     GMAIL_USER: z.email().optional(),
     /** Google shows it in four groups of letters. The spaces are not part of it. */
     GMAIL_APP_PASSWORD: z
@@ -50,6 +55,9 @@ const variablesSchema = z
     for (const [first, second] of pairs) {
       if ((values[first] === undefined) === (values[second] === undefined)) continue;
       context.addIssue({ code: "custom", path: [values[first] === undefined ? first : second], message: "Needs both" });
+    }
+    if (values.SUPABASE_JWT_SECRET && !values.SUPABASE_URL) {
+      context.addIssue({ code: "custom", path: ["SUPABASE_URL"], message: "Needed for live channels" });
     }
     requireCertificate(values.DATABASE_URL, values.DATABASE_CA_CERT, context);
   });
@@ -76,6 +84,8 @@ export interface Settings {
   secretKey: string;
   /** The login list and the photos. */
   supabase: { url: string; secretKey: string } | undefined;
+  /** Live messages in the same Supabase project. Without it, the chat asks for new messages from time to time. */
+  realtime: { url: string; secretKey: string; jwtSecret: string; publishableKey: string } | undefined;
   /** Sends the codes. */
   gmail: { user: string; appPassword: string } | undefined;
   /** Vercel shows it when it starts the nightly task. */
@@ -93,6 +103,7 @@ const oldestAppVersion = "0.1.0";
 export function describeMissingParts(settings: Settings): string[] {
   return [
     ...(settings.supabase ? [] : ["sign-in and photos (SUPABASE_URL, SUPABASE_SECRET_KEY)"]),
+    ...(settings.realtime ? [] : ["live messages (SUPABASE_JWT_SECRET, SUPABASE_PUBLISHABLE_KEY)"]),
     ...(settings.gmail ? [] : ["emails with codes (GMAIL_USER, GMAIL_APP_PASSWORD)"]),
     ...(settings.cronSecret ? [] : ["the nightly cleanup (CRON_SECRET)"]),
   ];
@@ -115,6 +126,15 @@ export function readSettings(variables: NodeJS.ProcessEnv): Settings {
     supabase:
       values.SUPABASE_URL && values.SUPABASE_SECRET_KEY
         ? { url: values.SUPABASE_URL, secretKey: values.SUPABASE_SECRET_KEY }
+        : undefined,
+    realtime:
+      values.SUPABASE_URL && values.SUPABASE_SECRET_KEY && values.SUPABASE_JWT_SECRET && values.SUPABASE_PUBLISHABLE_KEY
+        ? {
+            url: values.SUPABASE_URL,
+            secretKey: values.SUPABASE_SECRET_KEY,
+            jwtSecret: values.SUPABASE_JWT_SECRET,
+            publishableKey: values.SUPABASE_PUBLISHABLE_KEY,
+          }
         : undefined,
     gmail:
       values.GMAIL_USER && values.GMAIL_APP_PASSWORD

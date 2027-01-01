@@ -36,6 +36,7 @@
     "@electric-sql/pglite": "0.6.4",
     "@nestjs/cli": "12.1.0",
     "@nestjs/testing": "12.8.0",
+    "@supabase/realtime-js": "2.121.0",
     "@types/express": "5.0.6",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",

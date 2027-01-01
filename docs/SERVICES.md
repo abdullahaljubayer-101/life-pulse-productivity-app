@@ -37,7 +37,7 @@ I never write a key into the repo or a chat. Keys go to Vercel (for the API) or 
 | 3 | Supabase | a secret key of its own, for the login list and the photos. A private bucket, `life-pulse` |
 | 3 | Gmail: the address that sends the codes | an app password of its own |
 | 3 | none | a random `CRON_SECRET`, for the nightly cleanup |
-| 7 | Supabase | a key that signs passes for channels, see the risks in [PLAN.md](PLAN.md) |
+| 7 | Supabase | the old shared secret, which signs the passes for channels, and the publishable key. See the risks in [PLAN.md](PLAN.md) |
 | 8 | **LiveKit Cloud** (new, free) | address, API key, API secret |
 | 9 | Expo and **Firebase** (new, free) | Expo access token, `google-services.json`, Firebase service key (uploaded to Expo) |
 | 9 | none | a key pair for Web Push, made on my computer |

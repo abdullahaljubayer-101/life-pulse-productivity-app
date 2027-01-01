@@ -5,6 +5,7 @@ const secret = "f".repeat(64);
 const certificate = "-----BEGIN CERTIFICATE-----\\nabc\\n-----END CERTIFICATE-----";
 const remote = "postgresql://life_pulse_app.ref:p4ssw0rd@pooler.example.com:6543/postgres";
 const supabase = { SUPABASE_URL: "https://ref.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_0123456789" };
+const realtime = { SUPABASE_JWT_SECRET: "j".repeat(40), SUPABASE_PUBLISHABLE_KEY: "sb_publishable_0123456789" };
 const gmail = { GMAIL_USER: "life-pulse@example.com", GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop" };
 const live = { VERCEL: "1", DATABASE_URL: remote, DATABASE_CA_CERT: certificate, SECRET_KEY: secret };
 
@@ -25,10 +26,11 @@ describe("settings", () => {
   it("for accounts can wait, and the live API says which parts do not work without them", () => {
     expect(describeMissingParts(readSettings(live))).toEqual([
       "sign-in and photos (SUPABASE_URL, SUPABASE_SECRET_KEY)",
+      "live messages (SUPABASE_JWT_SECRET, SUPABASE_PUBLISHABLE_KEY)",
       "emails with codes (GMAIL_USER, GMAIL_APP_PASSWORD)",
       "the nightly cleanup (CRON_SECRET)",
     ]);
-    const complete = readSettings({ ...live, ...supabase, ...gmail, CRON_SECRET: secret });
+    const complete = readSettings({ ...live, ...supabase, ...realtime, ...gmail, CRON_SECRET: secret });
     expect(describeMissingParts(complete)).toEqual([]);
     expect(complete.gmail).toEqual({ user: "life-pulse@example.com", appPassword: "abcdefghijklmnop" });
   });
@@ -43,13 +45,17 @@ describe("settings", () => {
     ["SUPABASE_SECRET_KEY", { ...live, SUPABASE_URL: supabase.SUPABASE_URL }],
     ["SUPABASE_URL", { ...live, SUPABASE_SECRET_KEY: supabase.SUPABASE_SECRET_KEY }],
     ["SUPABASE_URL", { ...live, ...supabase, SUPABASE_URL: "ref.supabase.co" }],
+    ["SUPABASE_PUBLISHABLE_KEY", { ...live, ...supabase, SUPABASE_JWT_SECRET: realtime.SUPABASE_JWT_SECRET }],
+    ["SUPABASE_JWT_SECRET", { ...live, ...supabase, SUPABASE_PUBLISHABLE_KEY: realtime.SUPABASE_PUBLISHABLE_KEY }],
+    ["SUPABASE_JWT_SECRET", { ...live, ...supabase, ...realtime, SUPABASE_JWT_SECRET: "jjjj" }],
+    ["SUPABASE_URL", { ...live, ...realtime }],
     ["GMAIL_APP_PASSWORD", { ...live, GMAIL_USER: gmail.GMAIL_USER }],
     ["GMAIL_USER", { ...live, GMAIL_APP_PASSWORD: gmail.GMAIL_APP_PASSWORD }],
     ["CRON_SECRET", { ...live, CRON_SECRET: "two words are not one header" }],
   ])("stop the API when %s is missing or wrong, and never show a value", (name, variables) => {
     const read = () => readSettings(variables);
     expect(read).toThrow(`These settings are missing or wrong: ${name}`);
-    expect(read).not.toThrow(/p4ssw0rd|short|example\.com|sb_secret|abcd|two words/);
+    expect(read).not.toThrow(/p4ssw0rd|short|example\.com|sb_secret|abcd|jjjj|sb_publishable|two words/);
   });
 
   it("for migrations need a certificate too, except on this computer", () => {

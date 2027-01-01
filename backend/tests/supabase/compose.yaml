@@ -1,4 +1,5 @@
-# The login server and the file server of Supabase with their own empty database, for the contract tests.
+# The login server, the file server and the server for live channels of Supabase, with their own empty databases, for the
+# contract tests.
 # Everything in here is made up and local. Start it with `npm run supabase --workspace backend`.
 services:
   database:
@@ -57,5 +58,48 @@ services:
       IMAGE_TRANSFORMATION_ENABLED: "false"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/status').then((answer) => process.exit(answer.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 1s
+      retries: 60
+  # The Postgres of Supabase itself, with the same roles and rights as on the live site. So the tests also show that the
+  # file with the rules can run in the SQL editor.
+  realtime-database:
+    image: supabase/postgres:17.12.0.013
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["5433:5432"]
+    volumes:
+      - ./realtime-schema.sql:/docker-entrypoint-initdb.d/migrations/99-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "postgres", "--host", "127.0.0.1"]
+      interval: 1s
+      retries: 90
+  realtime:
+    image: supabase/realtime:v2.198.0
+    depends_on:
+      realtime-database:
+        condition: service_healthy
+    ports: ["4000:4000"]
+    environment:
+      PORT: "4000"
+      APP_NAME: realtime
+      DB_HOST: realtime-database
+      DB_PORT: "5432"
+      DB_USER: supabase_admin
+      DB_PASSWORD: postgres
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      # These two only have to have the right length. They protect nothing here.
+      DB_ENC_KEY: only-for-tests-1
+      SECRET_KEY_BASE: only-for-tests-on-this-computer-only-for-tests-on-this-computer-0123456789
+      API_JWT_SECRET: only-for-tests-on-this-computer-0123456789
+      METRICS_JWT_SECRET: only-for-tests-on-this-computer-0123456789
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      # Makes one project with the name "realtime-dev". The server finds it by the address of a request.
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "--output", "/dev/null", "--head", "http://127.0.0.1:4000/"]
       interval: 1s
       retries: 60

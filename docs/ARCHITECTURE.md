@@ -83,14 +83,14 @@ A private thing of somebody else gives 404 and not 403, so nobody can find out w
 
 ## Interfaces
 
-Shown short. The full ones are in [backend/src/ports](../backend/src/ports). Each one has a token for injection, an in-memory adapter and a contract test. The adapter of the company comes with the phase that needs it, and has to pass the same contract test. Today these are Postgres, Supabase Auth, Supabase Storage and Gmail.
+Shown short. The full ones are in [backend/src/ports](../backend/src/ports). Each one has a token for injection, an in-memory adapter and a contract test. The adapter of the company comes with the phase that needs it, and has to pass the same contract test. Today these are Postgres, Supabase Auth, Supabase Storage, Supabase Realtime and Gmail.
 
 ```ts
 interface Database            { kind; repositories; transaction(work); check(); close() }
 interface AuthProvider        { check(); findLogin(email); createLogin(email, password); checkPassword(email, password); setPassword(subject, password) }
 interface FileStorage         { put(key, bytes, type); read(key); temporaryLink(key, seconds); remove(keys) }
 interface EmailSender         { check(); send({ to, subject, html, text }) }
-interface RealtimeBroadcaster { createPass(channels, seconds); send(channel, event, data) }
+interface RealtimeBroadcaster { address; createPass(personId, channels, seconds); send(channel, event, data) }
 interface CallProvider        { openRoom(name, maxPeople); createPass(room, person, rights, seconds); closeRoom(name); readWebhook(body, signature) }
 interface PaymentGateway      { start(order); check(reference): { status, amount, currency, orderId } }
 interface PushSender          { send(targets, message): which targets are gone }
@@ -151,7 +151,7 @@ A message always goes to the API first. It checks, saves and only then broadcast
 1. The app asks `POST /api/groups/:id/channel`. `GroupRoleGuard` checks that the person is a member now.
 2. The API answers with the name of the channel, `life-pulse:<group>:<key>`, and a pass for 10 minutes. The pass is a signed token that lists exactly the channels of this group.
 3. The app joins the private channel. Supabase asks the row-level security policies on `realtime.messages`. They only compare the name of the channel with the list in the pass, and only for names that start with `life-pulse:`. So they need no table and cannot touch another app.
-4. The app asks for a new pass before the old one ends. The API checks the membership again.
+4. The app asks for a new pass before the old one ends. The API checks the membership again. Without a new one, the channel ends with the pass.
 
 Members may only listen on this channel. Everything that is sent goes through the API, "is typing" too. So nobody can fake a message, not even a member, and every sent message is counted.
 
@@ -170,12 +170,17 @@ Supabase checks a pass only when somebody joins, so an open connection would go 
 
 **After a lost connection** the app asks for all messages after the last number it has. Each message has a number that counts up inside its group, so a gap is easy to see.
 
-**Two facts I checked**
+**Who may listen: two rules in the shared project.** They are in [realtime.sql](../backend/database/realtime.sql), and both are only about names that start with `life-pulse:`. The first one lets a person listen on the channels that stand in the pass. The second one keeps these channels closed when another app of mine gets a wide rule later.
 
-- The project setting "Allow public access" can stay as it is. Private and public channels with the same name are separate ([concepts](https://supabase.com/docs/guides/realtime/concepts)), and the [code of Realtime](https://github.com/supabase/realtime/blob/main/lib/realtime_web/channels/realtime_channel.ex) checks every private channel with either setting. One [guide](https://supabase.com/docs/guides/realtime/authorization) says that the setting has to be off, so a test with a real Realtime server proves it in phase 7.
-- The pass has the role `anon` and an extra list of channels. So whoever copies it can do no more in the shared project than with the public key.
+**What the tests with a real Realtime server show**
 
-**One thing is open:** Supabase accepts a pass from my API only when it knows the signing key ([docs](https://supabase.com/docs/guides/auth/signing-keys)). See the risks in [PLAN.md](PLAN.md).
+- A wrong, old or invented pass, the public key alone and a login of another app are refused. Nobody can send, also not a member.
+- The project setting "Allow public access" can stay as it is. A public channel with the same name is another channel and hears nothing.
+- The rules can be set again without a change, and the changes of a table still reach another app on its normal channel.
+- The pass has the role `anon` and an extra list of channels. So whoever copies it can do no more in the shared project than with the public key. It is signed with the old shared secret of the project, which only the API has.
+- After a quiet time, the first ones who join are refused for some seconds, because Realtime first makes its tables for the day. The apps try again by themselves, and load the messages from the API meanwhile.
+
+**Without the two keys for live messages**, the chat works too. It then asks for new messages every 15 seconds.
 
 ## Things that happen later
 

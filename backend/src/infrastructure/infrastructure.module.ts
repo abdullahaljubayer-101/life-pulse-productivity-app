@@ -10,12 +10,14 @@ import { MemoryPaymentGateway } from "../adapters/memory/payment-gateway.ts";
 import { MemoryPushSender } from "../adapters/memory/push-sender.ts";
 import { MemoryRealtimeBroadcaster } from "../adapters/memory/realtime-broadcaster.ts";
 import { MemoryTimer } from "../adapters/memory/timer.ts";
+import { NoRealtimeBroadcaster } from "../adapters/no-realtime-broadcaster.ts";
 import { notSetUp } from "../adapters/not-set-up.ts";
 import { createKyselyForPool, createPool } from "../adapters/postgres/connection.ts";
 import { createPostgresDatabase } from "../adapters/postgres/database.ts";
 import { gmail, SmtpEmailSender } from "../adapters/smtp/smtp-email-sender.ts";
 import { SupabaseAuthProvider } from "../adapters/supabase/auth-provider.ts";
 import { SupabaseFileStorage } from "../adapters/supabase/file-storage.ts";
+import { SupabaseRealtimeBroadcaster } from "../adapters/supabase/realtime-broadcaster.ts";
 import { describeError } from "../common/errors/describe-error.ts";
 import { SETTINGS } from "../config/config.module.ts";
 import { describeMissingParts, type Settings } from "../config/settings.ts";
@@ -81,11 +83,11 @@ const adapters = [
     if (!settings.isOnVercel) return new FolderEmailSender(emailFolder);
     return notSetUp<EmailSender>("emails", { check: true, send: true });
   }),
-  choose<RealtimeBroadcaster>(REALTIME_BROADCASTER, ({ isOnVercel }) =>
-    isOnVercel
-      ? notSetUp<RealtimeBroadcaster>("live chat", { createPass: true, send: true })
-      : new MemoryRealtimeBroadcaster(),
-  ),
+  // The chat works without live messages too. So on the live site, a missing key is no error here.
+  choose<RealtimeBroadcaster>(REALTIME_BROADCASTER, ({ realtime, isOnVercel }) => {
+    if (realtime) return new SupabaseRealtimeBroadcaster(realtime);
+    return isOnVercel ? new NoRealtimeBroadcaster() : new MemoryRealtimeBroadcaster();
+  }),
   choose<CallProvider>(CALL_PROVIDER, ({ isOnVercel }) =>
     isOnVercel
       ? notSetUp<CallProvider>("calls", { openRoom: true, createPass: true, closeRoom: true, readWebhook: true })
