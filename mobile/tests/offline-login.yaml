@@ -1,0 +1,82 @@
+# What becomes of changes that are not sent when somebody logs out, or when the login ends by itself.
+# Needs the same as offline.yaml, and somebody who is logged in, so offline-back.yaml comes right before it.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Good .*, Tisha"
+    timeout: 120000
+- runFlow:
+    file: internet.yaml
+    env: { IS: "off" }
+- runFlow:
+    file: add-todo.yaml
+    env: { TITLE: "Waits for me" }
+- runFlow: try-log-out.yaml
+- assertVisible: "1 change is not sent yet. If you log out now, it is lost."
+- takeScreenshot: ${THEME}-100-log-out-unsent
+- tapOn: "Stay"
+
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=end-logins" }
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- extendedWaitUntil:
+    visible: "1 change is waiting on this phone. Log in again to send it."
+    timeout: 120000
+- assertNotVisible: ".*Waits for me.*"
+- takeScreenshot: ${THEME}-101-waits-for-login
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- assertVisible: "1 change is waiting on this phone. Log in again to send it."
+- tapOn: "Try the demo"
+- assertVisible: "1 change is still waiting on this phone for an account. .*"
+- takeScreenshot: ${THEME}-102-demo-asks-first
+- tapOn: "Go back"
+
+- tapOn: "Log in"
+- runFlow:
+    file: log-in.yaml
+    env: { EMAIL: "${output.email}" }
+- tapOn: { id: "place-To-dos" }
+- extendedWaitUntil:
+    visible: "Waits for me.*"
+    timeout: 60000
+- extendedWaitUntil:
+    notVisible: { id: "offline-bar" }
+    timeout: 120000
+
+# This time it is really deleted.
+- runFlow:
+    file: internet.yaml
+    env: { IS: "off" }
+- runFlow:
+    file: add-todo.yaml
+    env: { TITLE: "Never sent" }
+- runFlow: try-log-out.yaml
+- tapOn: "Log out and delete"
+- extendedWaitUntil:
+    visible: "You are logged out."
+    timeout: 60000
+- assertNotVisible: ".*waiting on this phone.*"
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- tapOn: "Log in"
+- runFlow:
+    file: log-in.yaml
+    env: { EMAIL: "${output.email}" }
+- tapOn: { id: "place-To-dos" }
+- extendedWaitUntil:
+    visible: "Waits for me.*"
+    timeout: 60000
+- assertNotVisible: "Never sent.*"
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=look" }
+- assertTrue: ${output.answer == "Buy red rice (high), From the web, Waits for me, Written offline; water 3; spent 25000"}

@@ -1,0 +1,21 @@
+# Takes the internet away from the phone, or gives it back. With "cut", the next request arrives and its answer is lost.
+# Needs: APP_ID and IS (on, off or cut).
+appId: ${APP_ID}
+---
+- runFlow:
+    when: { platform: Android, true: '${IS == "off"}' }
+    commands:
+      - setAirplaneMode: enabled
+- runFlow:
+    when: { platform: Android, true: '${IS != "off"}' }
+    commands:
+      - setAirplaneMode: disabled
+- evalScript: ${output.answer = ""}
+- repeat:
+    times: 6
+    while: { true: "${output.answer != IS}" }
+    commands:
+      - runScript:
+          file: ask-helper.js
+          env: { WHAT: "internet?is=${IS}" }
+- assertTrue: ${output.answer == IS}

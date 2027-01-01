@@ -1,0 +1,15 @@
+# From the page "Log in" to Home, with the account of helper.mjs. Needs: APP_ID and EMAIL.
+appId: ${APP_ID}
+---
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- pressKey: Enter
+- tapOn: "Password"
+- inputText: "right password 1"
+- pressKey: Enter
+# The title of the page has the same words.
+- tapOn: { text: "Log in", below: "Password" }
+- runFlow: iphone-saves-password.yaml
+- extendedWaitUntil:
+    visible: "Good .*, Tisha"
+    timeout: 60000

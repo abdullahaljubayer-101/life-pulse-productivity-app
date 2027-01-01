@@ -11,12 +11,27 @@ adb install apks/life-pulse-test-emulator.apk
 # Maestro writes so much that the interesting lines would be gone soon.
 adb logcat -G 64M
 adb logcat --clear
+# One story in three parts, because Maestro cannot restart a phone. Takes the theme.
+offline() {
+  wanted offline || return 0
+  local STORIES="" before="$failed"
+  for part in offline offline-back offline-login; do
+    run --env APP_ID="$app" --env THEME="$1" "mobile/tests/$part.yaml"
+    # Each part needs the one before it.
+    if [ "$failed" != "$before" ]; then break; fi
+    if [ "$part" = offline ]; then restart_phone; fi
+  done
+  adb shell cmd connectivity airplane-mode disable
+  curl --silent "http://localhost:3002/internet?is=on"
+}
+
 for theme in light dark; do
   set_theme "$theme"
   run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$(key x86_64 http://10.0.2.2:3001)" mobile/tests/main.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/accounts.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/plans.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/habits-money.yaml
+  offline "$theme"
 done
 set_theme light
 
@@ -24,6 +39,11 @@ echo "Very big letters, for people with weak eyes"
 adb shell settings put system font_scale 2.0
 run --env APP_ID="$app" mobile/tests/big-text.yaml
 adb shell settings put system font_scale 1.0
+
+echo "An account with as many plans as the API allows"
+run --env APP_ID="$app" mobile/tests/full-account.yaml
+curl --silent "http://localhost:3002/internet?is=on"
+adb shell cmd connectivity airplane-mode disable
 
 echo "A new password for an email that nobody has"
 run --env APP_ID="$app" mobile/tests/forgot.yaml

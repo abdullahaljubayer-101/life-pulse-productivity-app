@@ -3,6 +3,7 @@
 set -euo pipefail
 
 npm run build --workspace backend
-nohup npm run start --workspace backend > api.log 2>&1 &
-nohup node mobile/tests/newest-code.mjs > codes.log 2>&1 &
-curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused http://localhost:3001/api/health
+# The phone asks port 3001. There, helper.mjs passes everything on, so the tests can stop the internet.
+PORT=3003 nohup npm run start --workspace backend > api.log 2>&1 &
+API_PORT=3003 nohup node mobile/tests/helper.mjs > helper.log 2>&1 &
+curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3001/api/health

@@ -1,0 +1,59 @@
+# How fast the app is with as many plans as the API allows: 5,000 to-dos, 5,000 money entries and 20 habits with a year of
+# days. The numbers are in the output, and on the pictures. Needs: APP_ID, and helper.mjs on this machine.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "account" }
+- evalScript: ${output.email = output.answer}
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "internet?is=full" }
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Log in"
+- runFlow:
+    file: log-in.yaml
+    env: { EMAIL: "${output.email}" }
+- extendedWaitUntil:
+    visible: "Habit 0, .*"
+    timeout: 120000
+- takeScreenshot: full-1-home
+# Each page is open once, because the ones that are open stay in the memory.
+- tapOn: { id: "place-Money" }
+- tapOn: { id: "place-To-dos" }
+- tapOn: { id: "view-Calendar" }
+- tapOn: { id: "view-Projects" }
+- tapOn: { id: "view-Habits" }
+- extendedWaitUntil:
+    visible: "Habit 0, .*"
+    timeout: 60000
+- runFlow:
+    file: internet.yaml
+    env: { IS: "off" }
+- repeat:
+    times: 20
+    commands:
+      - tapOn:
+          text: "(Mark done|Done today), Habit 0"
+          waitToSettleTimeoutMs: 0
+- runFlow: speed.yaml
+- takeScreenshot: full-2-habits
+- tapOn: "Back"
+- tapOn: "Back"
+- tapOn: { id: "tick-next" }
+- runFlow: speed.yaml
+- takeScreenshot: full-3-home
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Habit 0, .*"
+    timeout: 60000
+- runFlow: speed.yaml
+- takeScreenshot: full-4-opened

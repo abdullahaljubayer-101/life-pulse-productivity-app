@@ -49,6 +49,15 @@ wait_for_reminder() {
   return 1
 }
 
+# Like somebody who switches the phone off and on. The flight mode stays as it was.
+restart_phone() {
+  adb reboot
+  adb wait-for-device
+  until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+  adb shell wm dismiss-keyguard
+  sleep 10
+}
+
 # On a busy machine, Android's own apps can be slow and show "isn't responding" on top of the app.
 adb shell settings put global hide_error_dialogs 1
 # This closes such a message that came before.

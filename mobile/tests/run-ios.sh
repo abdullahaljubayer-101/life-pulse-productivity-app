@@ -6,12 +6,26 @@ source mobile/tests/ios.sh
 app=com.abdullahaljubayer.lifepulse
 
 xcrun simctl install booted LifePulse.app
+# One story in three parts, because Maestro cannot restart a phone. Takes the theme.
+offline() {
+  wanted offline || return 0
+  try_twice offline offline_parts "$1"
+  curl --silent "http://localhost:3002/internet?is=on"
+}
+offline_parts() {
+  story --env APP_ID="$app" --env THEME="$1" mobile/tests/offline.yaml || return 1
+  restart_phone
+  story --env APP_ID="$app" --env THEME="$1" mobile/tests/offline-back.yaml || return 1
+  story --env APP_ID="$app" --env THEME="$1" mobile/tests/offline-login.yaml
+}
+
 for theme in light dark; do
   set_theme "$theme"
   run --env APP_ID="$app" --env THEME="$theme" --env BUILD_KEY="$EXPO_PUBLIC_BUILD_KEY" mobile/tests/main.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/accounts.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/plans.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/habits-money.yaml
+  offline "$theme"
 done
 set_theme light
 
@@ -19,6 +33,10 @@ echo "Very big letters, for people with weak eyes"
 xcrun simctl ui booted content_size accessibility-extra-large
 run --env APP_ID="$app" mobile/tests/big-text.yaml
 xcrun simctl ui booted content_size large
+
+echo "An account with as many plans as the API allows"
+run --env APP_ID="$app" mobile/tests/full-account.yaml
+curl --silent "http://localhost:3002/internet?is=on"
 
 echo "A new password for an email that nobody has"
 run --env APP_ID="$app" mobile/tests/forgot.yaml

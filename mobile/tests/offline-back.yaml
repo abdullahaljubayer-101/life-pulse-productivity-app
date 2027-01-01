@@ -1,0 +1,103 @@
+# After a restart of the phone: everything is still there, and the website has changed the same things. Then the internet
+# comes back, and stops once more in the middle of sending. Needs the same as offline.yaml, which comes right before it.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "(No internet|The server cannot be reached). 6 changes wait."
+    timeout: 120000
+- takeScreenshot: ${THEME}-92-offline-restarted
+- tapOn: { id: "place-To-dos" }
+- extendedWaitUntil:
+    visible: "Buy red rice, .*"
+    timeout: 60000
+- assertVisible: "Written offline.*"
+- takeScreenshot: ${THEME}-93-offline-todos
+
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=change" }
+- runFlow:
+    file: internet.yaml
+    env: { IS: "cut" }
+- assertVisible: "The server cannot be reached. 6 changes wait."
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- extendedWaitUntil:
+    notVisible: { id: "offline-bar" }
+    timeout: 120000
+- extendedWaitUntil:
+    visible: "From the web.*"
+    timeout: 60000
+# What was deleted on the website stays deleted, also when the phone has ticked it off.
+- assertNotVisible: "Old plan.*"
+- takeScreenshot: ${THEME}-94-offline-together
+- tapOn: { id: "view-Habits" }
+- extendedWaitUntil:
+    visible: "Drink water, 3 of 8 glasses today.*"
+    timeout: 60000
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=look" }
+- assertTrue: ${output.answer == "Buy red rice (high), From the web, Written offline; water 3; spent 25000"}
+
+# A new habit that the server refuses, because meanwhile there is no room for one more.
+- runFlow:
+    file: internet.yaml
+    env: { IS: "off" }
+- tapOn: { id: "place-add" }
+- tapOn: "Habit"
+- extendedWaitUntil:
+    visible: "New habit"
+    timeout: 60000
+- tapOn: "What do you want to do every day?"
+- inputText: "Paint"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Add the habit"
+    timeout: 60000
+- tapOn: "Add the habit"
+- scrollUntilVisible:
+    element: "Mark done, Paint"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Mark done, Paint"
+- extendedWaitUntil:
+    visible: ".* 2 changes wait."
+    timeout: 60000
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=fill-habits" }
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- extendedWaitUntil:
+    visible: "2 changes could not be saved."
+    timeout: 120000
+- takeScreenshot: ${THEME}-95-not-saved-bar
+- tapOn: "2 changes could not be saved."
+- extendedWaitUntil:
+    visible: "New habit: Paint"
+    timeout: 60000
+- assertVisible: "With 1 later change of the same thing."
+- takeScreenshot: ${THEME}-96-not-saved
+- tapOn: "Delete"
+- assertVisible: "Do you want to delete 2 changes.*"
+- takeScreenshot: ${THEME}-97-not-saved-delete
+- tapOn: "Go back"
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=free-habit" }
+- tapOn: "Try again"
+- extendedWaitUntil:
+    visible: "Everything is saved"
+    timeout: 60000
+- takeScreenshot: ${THEME}-98-all-saved
+- tapOn: "Back"
+- extendedWaitUntil:
+    notVisible: { id: "offline-bar" }
+    timeout: 120000
+- scrollUntilVisible:
+    element: "Paint, .*"
+    timeout: 60000

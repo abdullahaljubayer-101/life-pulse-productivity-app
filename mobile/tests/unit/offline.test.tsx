@@ -2,8 +2,9 @@ import { ApiError, dayIn, newId, type Profile } from "@life-pulse/shared";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { openDatabaseSync } from "expo-sqlite";
 import { AppState, Platform } from "react-native";
+import { aHabit } from "../../../shared/tests/fake-plans.ts";
 import { phone } from "../../src/features/offline/phone.ts";
-import { database, network } from "./native-parts.ts";
+import { database, network, reminders } from "./native-parts.ts";
 import { allSent, fakeApi, nadia, openApp, refused, safePlace, tisha } from "./open-app.ts";
 
 const press = (name: string) => fireEvent.press(screen.getByText(name));
@@ -116,6 +117,52 @@ describe(`a phone without internet on ${Platform.OS}`, () => {
     await openApp("/settings");
     expect(await screen.findByText(/US dollar/)).toBeTruthy();
   });
+});
+
+it(`goes over midnight and into a new month without internet on ${Platform.OS}`, async () => {
+  const inDhaka = (time: string) => new Date(`2027-${time}:00+06:00`);
+  const moveTo = async (time: string) => {
+    jest.setSystemTime(inDhaka(time));
+    await laterBy(61_000);
+  };
+  const firstReminder = () => new Date(Math.min(...[...reminders.planned.values()].map(({ trigger }) => trigger.timestamp)));
+  const walk = aHabit({ name: "Walk", reminderTime: "20:00", days: [{ day: "2027-01-29" }, { day: "2027-01-30" }], createdAt: "2027-01-29T00:00:00.000Z" });
+  const budget = { month: "2027-01", currency: "BDT" as const };
+  jest.useFakeTimers({ now: inDhaka("01-31T23:50") });
+  const api = fakeApi(tisha);
+  api.plans.habits = [walk];
+  reminders.planned.clear();
+  await openApp("/home");
+  await homeOf("Tisha");
+  await allSent();
+  const goOnline = goOffline(api);
+  await act(() => {
+    phone.change("habit.tick", walk.id, { day: "2027-01-31", isDone: true });
+    phone.change("budget.set", newId(), { ...budget, amount: 50_000 });
+    phone.change("entry.add", newId(), { kind: "spending", amount: 30_000, currency: "BDT", day: "2027-01-31" });
+  });
+  expect(await screen.findByLabelText("Walk, 3 days in a row")).toBeTruthy();
+  expect(screen.getByLabelText("Left to spend, ৳200, ৳300 spent")).toBeTruthy();
+
+  // The new day does not break the streak yet, and the new month starts with the same budget and no spending.
+  await moveTo("02-01T00:05");
+  expect(await screen.findByLabelText("Left to spend, ৳500, ৳0 spent")).toBeTruthy();
+  expect(screen.getByLabelText("Walk, 3 days in a row")).toBeTruthy();
+  await act(() => phone.change("habit.tick", walk.id, { day: "2027-02-01", isDone: true }));
+  expect(await screen.findByLabelText("Walk, 4 days in a row")).toBeTruthy();
+  await waitFor(() => expect(firstReminder()).toEqual(inDhaka("02-02T20:00")));
+
+  // A whole day without a tick ends it.
+  await moveTo("02-03T00:05");
+  await waitFor(() => expect(screen.queryByLabelText("Walk, 4 days in a row")).toBeNull());
+  await waitFor(() => expect(firstReminder()).toEqual(inDhaka("02-03T20:00")));
+
+  await goOnline();
+  await allSent();
+  expect(api.changes.map(({ kind, at }) => `${kind} ${dayIn("Asia/Dhaka", new Date(at))}`)).toEqual([
+    "habit.tick 2027-01-31", "budget.set 2027-01-31", "entry.add 2027-01-31", "habit.tick 2027-02-01",
+  ]);
+  expect(api.plans.habits[0]!.days.filter(({ count }) => count > 0).map(({ day }) => day)).toEqual(["2027-01-29", "2027-01-30", "2027-01-31", "2027-02-01"]);
 });
 
 describe(`the bar and the page "Not saved" on ${Platform.OS}`, () => {

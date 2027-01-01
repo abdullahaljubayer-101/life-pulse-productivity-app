@@ -1,0 +1,21 @@
+# Opens the settings from any place, and taps "Log out". Needs: APP_ID.
+appId: ${APP_ID}
+---
+- tapOn: { id: "place-Home" }
+- scrollUntilVisible:
+    element: { id: "open-settings" }
+    direction: UP
+    timeout: 60000
+- tapOn: { id: "open-settings" }
+- scrollUntilVisible:
+    element: "Log out"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Log out"
+- extendedWaitUntil:
+    visible: "Log out and delete"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Log out and delete"
+    centerElement: true
+    timeout: 60000

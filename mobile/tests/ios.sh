@@ -70,6 +70,13 @@ wait_for_reminder() {
   return 1
 }
 
+# Like somebody who switches the phone off and on.
+restart_phone() {
+  xcrun simctl shutdown "iPhone 17"
+  xcrun simctl boot "iPhone 17"
+  xcrun simctl bootstatus "iPhone 17" -b
+}
+
 set_theme() { xcrun simctl ui booted appearance "$1"; }
 
 xcrun simctl boot "iPhone 17"

@@ -1,0 +1,18 @@
+# Adds a to-do with the button in the middle. Needs: APP_ID and TITLE.
+appId: ${APP_ID}
+---
+- tapOn: { id: "place-add" }
+- tapOn: "To-do"
+- extendedWaitUntil:
+    visible: "New to-do"
+    timeout: 60000
+- tapOn: "What do you want to do?"
+- inputText: ${TITLE}
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Add the to-do"
+    timeout: 60000
+- tapOn: "Add the to-do"
+- extendedWaitUntil:
+    visible: "${TITLE}.*"
+    timeout: 60000

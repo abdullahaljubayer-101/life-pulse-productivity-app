@@ -1,5 +1,5 @@
 # Makes an account with the code from the email and uses everything that belongs to it, the same for Android and iPhone.
-# Needs: APP_ID, THEME (light or dark), and newest-code.mjs on this machine.
+# Needs: APP_ID, THEME (light or dark), and helper.mjs on this machine.
 appId: ${APP_ID}
 ---
 - evalScript: ${output.email = "phone-" + Date.now() + "@example.com"}
@@ -48,10 +48,10 @@ appId: ${APP_ID}
     timeout: 60000
 - tapOn: "Sign up"
 - runScript:
-    file: read-code.js
-    env: { EMAIL: "${output.email}", COUNT: "1" }
+    file: ask-helper.js
+    env: { WHAT: "code?to=${output.email}&count=1" }
 - tapOn: "Code from the email"
-- inputText: ${output.code}
+- inputText: ${output.answer}
 - pressKey: Enter
 - tapOn: "Go on"
 - extendedWaitUntil:
@@ -138,10 +138,10 @@ appId: ${APP_ID}
     visible: "If .* has a login.*"
     timeout: 60000
 - runScript:
-    file: read-code.js
-    env: { EMAIL: "${output.email}", COUNT: "2" }
+    file: ask-helper.js
+    env: { WHAT: "code?to=${output.email}&count=2" }
 - tapOn: "Code from the email"
-- inputText: ${output.code}
+- inputText: ${output.answer}
 - pressKey: Enter
 # The title of the page has the same words, and so has the label.
 - tapOn: { text: "New password", below: "Code from the email" }

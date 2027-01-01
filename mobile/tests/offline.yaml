@@ -1,0 +1,82 @@
+# Changes many things without internet, and closes the app. offline-back.yaml goes on after a restart of the phone.
+# Android uses its flight mode. An iPhone simulator has none, so for it the server cannot be reached.
+# Needs: APP_ID, THEME (light or dark), and helper.mjs on this machine.
+appId: ${APP_ID}
+---
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "internet?is=on" }
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "account" }
+- evalScript: ${output.email = output.answer}
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Log in"
+- runFlow:
+    file: log-in.yaml
+    env: { EMAIL: "${output.email}" }
+- tapOn: { id: "place-To-dos" }
+- extendedWaitUntil:
+    visible: "Old plan, .*"
+    timeout: 60000
+- runFlow:
+    file: internet.yaml
+    env: { IS: "off" }
+
+- tapOn: "Buy rice, .*"
+- extendedWaitUntil:
+    visible: "Mark as done"
+    timeout: 60000
+- tapOn: "What do you want to do?"
+- eraseText: 8
+- inputText: "Buy red rice"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Save"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Buy red rice, .*"
+    timeout: 60000
+- tapOn: { id: "tick-Old plan" }
+
+- runFlow:
+    file: add-todo.yaml
+    env: { TITLE: "Written offline" }
+
+- tapOn: { id: "view-Habits" }
+- repeat:
+    times: 2
+    commands:
+      - tapOn: "Add one, Drink water"
+- extendedWaitUntil:
+    visible: "Drink water, 2 of 8 glasses today.*"
+    timeout: 60000
+
+- tapOn: { id: "place-Money" }
+- tapOn: "Add spending or income"
+- extendedWaitUntil:
+    visible: "Spending or income"
+    timeout: 60000
+- tapOn: "Amount .*"
+- inputText: "250"
+- tapOn: "What is it?"
+- scrollUntilVisible:
+    element: "Add it"
+    timeout: 60000
+- tapOn: "Add it"
+- extendedWaitUntil:
+    visible: "(No internet|The server cannot be reached). 6 changes wait."
+    timeout: 60000
+- takeScreenshot: ${THEME}-90-offline-money
+- tapOn: { id: "place-Home" }
+- extendedWaitUntil:
+    visible: "Good .*, Tisha"
+    timeout: 60000
+- takeScreenshot: ${THEME}-91-offline-home
+- stopApp
