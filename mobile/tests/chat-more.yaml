@@ -1,0 +1,143 @@
+# The harder moments of a chat with Rafi, who uses the website: no internet, a to-do for somebody, a block, and the end.
+# Needs: APP_ID, THEME, and helper.mjs on this machine.
+appId: ${APP_ID}
+---
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "internet?is=on" }
+- runFlow: join-rafi.yaml
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=write&text=See%20you%20later" }
+- extendedWaitUntil:
+    visible: ".*Rafi: See you later"
+    timeout: 60000
+
+# What somebody writes without internet waits, also when the app is closed, and nothing of the others is missing after it.
+- runFlow:
+    file: internet.yaml
+    env: { IS: "off" }
+- runFlow:
+    file: say.yaml
+    env: { TEXT: "From the train" }
+- extendedWaitUntil:
+    visible: "Waits for the internet"
+    timeout: 60000
+- takeScreenshot: ${THEME}-90-chat-waits
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=write&text=Are%20you%20there" }
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: { id: "place-Groups" }
+    timeout: 120000
+- tapOn: { id: "place-Groups" }
+- tapOn: "Flat 4B, 2 members.*"
+- extendedWaitUntil:
+    visible: "From the train"
+    timeout: 60000
+- assertVisible: ".*Rafi: See you later"
+- assertNotVisible: ".*Rafi: Are you there"
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- extendedWaitUntil:
+    visible: ".*Rafi: Are you there"
+    timeout: 90000
+- extendedWaitUntil:
+    notVisible: "Waits for the internet|Sending"
+    timeout: 90000
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=look" }
+- assertTrue: '${output.answer == "Rafi: See you later; Rafi: Are you there; Tisha: From the train"}'
+
+# The people and the projects, and a to-do that Rafi gives to this person.
+- tapOn: { id: "open-group" }
+- extendedWaitUntil:
+    visible: "Kitchen, .*"
+    timeout: 60000
+- takeScreenshot: ${THEME}-91-group
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=give&text=Buy%20a%20new%20lamp" }
+- tapOn: "Kitchen, .*"
+- extendedWaitUntil:
+    visible: "Buy a new lamp, .*"
+    timeout: 60000
+- takeScreenshot: ${THEME}-92-shared-project
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Leave the group"
+    timeout: 60000
+- takeScreenshot: ${THEME}-93-group-below
+- tapOn: "Leave the group"
+- scrollUntilVisible:
+    element: "Go back"
+    timeout: 60000
+- takeScreenshot: ${THEME}-94-group-leave
+- tapOn: "Go back"
+- scrollUntilVisible:
+    element: "Open the chat"
+    direction: UP
+    timeout: 60000
+- tapOn: "Open the chat"
+
+# Report and block. After it, nothing of Rafi is here, and the settings bring it back.
+- tapOn: "More for the message of Rafi: Are you there"
+- tapOn: "Report"
+- extendedWaitUntil:
+    visible: "Report the message"
+    timeout: 10000
+- takeScreenshot: ${THEME}-95-chat-report
+- tapOn: "Report the message"
+- extendedWaitUntil:
+    visible: "Thank you. The email was sent."
+    timeout: 60000
+- tapOn: "Block Rafi"
+- extendedWaitUntil:
+    visible: "You do not see messages, photos and reactions of Rafi.*"
+    timeout: 10000
+- tapOn: "Block Rafi"
+- extendedWaitUntil:
+    visible: "You have blocked Rafi. .*"
+    timeout: 60000
+- assertNotVisible: ".*Rafi: Are you there"
+- takeScreenshot: ${THEME}-96-chat-blocked
+- tapOn: "Back"
+- tapOn: { id: "place-Home" }
+- tapOn: { id: "open-settings" }
+- scrollUntilVisible:
+    element: "See the blocked people"
+    centerElement: true
+    timeout: 60000
+- tapOn: "See the blocked people"
+- extendedWaitUntil:
+    visible: "Unblock Rafi"
+    timeout: 60000
+- takeScreenshot: ${THEME}-97-blocked-people
+- tapOn: "Unblock Rafi"
+- extendedWaitUntil:
+    visible: "You have not blocked anybody.*"
+    timeout: 60000
+- tapOn: "Back"
+- tapOn: "Back"
+- tapOn: { id: "place-Groups" }
+- tapOn: "Flat 4B, 2 members.*"
+- extendedWaitUntil:
+    visible: ".*Rafi: Are you there"
+    timeout: 60000
+
+# The owner removes this person while the chat is open.
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=remove" }
+- extendedWaitUntil:
+    visible: "This chat is over for you"
+    timeout: 60000
+- takeScreenshot: ${THEME}-98-chat-over
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "No groups yet"
+    timeout: 60000

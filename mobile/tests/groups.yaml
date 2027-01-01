@@ -1,0 +1,90 @@
+# The sample group of the demo with its ready-made answers, and an own group from the start to the end.
+# Needs: APP_ID and THEME (light or dark).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Try the demo"
+- extendedWaitUntil:
+    visible: "Good .*, Nadia"
+    timeout: 60000
+- tapOn: { id: "place-Groups" }
+- extendedWaitUntil:
+    visible: "Cox's Bazar trip, 5 members, 2 new messages, .*"
+    timeout: 60000
+- tapOn: "Cox's Bazar trip, 5 members, .*"
+- extendedWaitUntil:
+    visible: ".*Tisha: Yes please!"
+    timeout: 60000
+- takeScreenshot: ${THEME}-75-sample-chat
+- runFlow:
+    file: say.yaml
+    env: { TEXT: "Thank you" }
+- extendedWaitUntil:
+    visible: ".*: You are welcome!"
+    timeout: 60000
+- takeScreenshot: ${THEME}-76-sample-answer
+- tapOn: { id: "open-group" }
+- extendedWaitUntil:
+    visible: "Hotel and bus, 1 of 5 done.*"
+    timeout: 60000
+- takeScreenshot: ${THEME}-77-sample-group
+- tapOn: "Back"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Cox's Bazar trip, 5 members, .*: You are welcome!"
+    timeout: 60000
+
+- tapOn: "Make a group"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 60000
+- tapOn: "Name"
+- inputText: "Chess club"
+- pressKey: Enter
+- takeScreenshot: ${THEME}-78-group-new
+- tapOn: "Make the group"
+- extendedWaitUntil:
+    visible: "Make a link"
+    timeout: 60000
+- tapOn: "Make a link"
+- extendedWaitUntil:
+    visible: "Code: [A-Z0-9]{5}-[A-Z0-9]{5}"
+    timeout: 60000
+- takeScreenshot: ${THEME}-79-group-link
+
+- tapOn: "New project"
+- extendedWaitUntil:
+    visible: "Add the project"
+    timeout: 60000
+- tapOn: "Name.*"
+- inputText: "Tournament"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Add the project"
+    timeout: 60000
+- takeScreenshot: ${THEME}-79-project-in-group
+- tapOn: "Add the project"
+- extendedWaitUntil:
+    visible: ".*Chess club.*"
+    timeout: 60000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Tournament, 0 of 0 done"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Leave and delete the group"
+    timeout: 60000
+- tapOn: "Leave and delete the group"
+- scrollUntilVisible:
+    element: "Go back"
+    timeout: 60000
+- takeScreenshot: ${THEME}-79-group-end
+- tapOn: "Delete the group"
+- extendedWaitUntil:
+    visible: "Make a group"
+    timeout: 60000
+- assertNotVisible: "Chess club, .*"

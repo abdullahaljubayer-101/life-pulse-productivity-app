@@ -25,8 +25,8 @@ jobs:
     name: Build the app and use it on a simulator
     # A fixed version, because it decides which Xcode and which iPhones are there.
     runs-on: macos-26
-    # On a slow day, the stories alone take 80 minutes.
-    timeout-minutes: 150
+    # On a slow day, the stories alone take two hours.
+    timeout-minutes: 200
     env:
       # A simulator shares the network of its machine, so it finds the API of this commit at localhost.
       EXPO_PUBLIC_API_URL: http://localhost:3001

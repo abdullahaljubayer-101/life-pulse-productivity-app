@@ -122,7 +122,13 @@ jobs:
     name: Use ${{ matrix.app }} on an emulator
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
+    # The real servers of Supabase for logins, photos and live messages, see mobile/tests/start-api.sh.
+    env:
+      TEST_AUTH_URL: http://localhost:9999
+      TEST_STORAGE_URL: http://localhost:9998
+      TEST_REALTIME_URL: http://localhost:4000
+      TEST_REALTIME_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
     strategy:
       fail-fast: false
       matrix:

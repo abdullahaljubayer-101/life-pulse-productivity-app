@@ -1,0 +1,6 @@
+# Writes one message in the open chat. Needs: APP_ID and TEXT.
+appId: ${APP_ID}
+---
+- tapOn: { id: "message-field" }
+- inputText: ${TEXT}
+- tapOn: { id: "send" }

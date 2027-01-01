@@ -1,0 +1,34 @@
+# A new account on the phone joins the group of Rafi, who uses the website. Ends in the chat of the group.
+# Needs: APP_ID, THEME, and helper.mjs on this machine.
+appId: ${APP_ID}
+---
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "account" }
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try the demo"
+    timeout: 120000
+- tapOn: "Log in"
+- runFlow: log-in.yaml
+- tapOn: { id: "place-Groups" }
+- extendedWaitUntil:
+    visible: "No groups yet"
+    timeout: 60000
+- tapOn: "Join with a code"
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=invite" }
+- tapOn: "Code or link"
+- inputText: ${output.answer}
+- pressKey: Enter
+- tapOn: "Go on"
+- extendedWaitUntil:
+    visible: "You are invited to this group. 1 person is in it."
+    timeout: 60000
+- takeScreenshot: ${THEME}-80-join
+- tapOn: "Join as Tisha"
+- extendedWaitUntil:
+    visible: "You have joined"
+    timeout: 60000

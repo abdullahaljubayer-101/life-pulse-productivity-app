@@ -1,0 +1,50 @@
+# The pages of a group while the phone shows very big letters. Needs: APP_ID.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Life Pulse logo"
+    timeout: 120000
+- scrollUntilVisible:
+    element: "Try the demo"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Try the demo"
+- extendedWaitUntil:
+    visible: "Good .*, Nadia"
+    timeout: 60000
+- tapOn: { id: "place-Groups" }
+- scrollUntilVisible:
+    element: "Cox's Bazar trip, 5 members, .*"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: big-text-8-groups
+- tapOn: "Cox's Bazar trip, 5 members, .*"
+- extendedWaitUntil:
+    visible: ".*Tisha: Yes please!"
+    timeout: 60000
+- takeScreenshot: big-text-8-chat
+- tapOn: "More for the message of Tisha: Yes please!"
+- extendedWaitUntil:
+    visible: { id: "message-actions" }
+    timeout: 10000
+- takeScreenshot: big-text-8-chat-actions
+- tapOn: "More for the message of Tisha: Yes please!"
+- runFlow:
+    file: say.yaml
+    env: { TEXT: "Thank you" }
+- extendedWaitUntil:
+    visible: ".*: You are welcome!"
+    timeout: 60000
+- takeScreenshot: big-text-8-chat-writing
+- tapOn: { id: "open-group" }
+- extendedWaitUntil:
+    visible: "Open the chat"
+    timeout: 60000
+- takeScreenshot: big-text-8-group
+- scrollUntilVisible:
+    element: "Remove Imran"
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: big-text-8-group-below

@@ -25,6 +25,9 @@ for theme in light dark; do
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/accounts.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/plans.yaml
   run --env APP_ID="$app" --env THEME="$theme" mobile/tests/habits-money.yaml
+  for story in groups chat chat-more; do run --env APP_ID="$app" --env THEME="$theme" "mobile/tests/$story.yaml"; done
+  # A story that has failed can leave the phone without internet.
+  curl --silent "http://localhost:3002/internet?is=on"
   offline "$theme"
 done
 set_theme light
@@ -33,6 +36,7 @@ echo "Very big letters, for people with weak eyes"
 xcrun simctl ui booted content_size accessibility-extra-large
 run --env APP_ID="$app" mobile/tests/big-text.yaml
 run --env APP_ID="$app" mobile/tests/offline-big.yaml
+run --env APP_ID="$app" mobile/tests/groups-big.yaml
 xcrun simctl ui booted content_size large
 
 echo "An account with as many plans as the API allows"

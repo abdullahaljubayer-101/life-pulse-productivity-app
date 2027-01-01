@@ -42,6 +42,23 @@ appId: ${APP_ID}
     timeout: 30000
 - takeScreenshot: expo-go-2-home
 - tapOn: { id: "place-Groups" }
+- extendedWaitUntil:
+    visible: "Cox's Bazar trip, 5 members, .*"
+    timeout: 60000
+- takeScreenshot: expo-go-3-groups
+- tapOn: "Cox's Bazar trip, 5 members, .*"
+- runFlow:
+    file: say.yaml
+    env: { TEXT: "Thank you" }
+- extendedWaitUntil:
+    visible: ".*: You are welcome!"
+    timeout: 60000
+- takeScreenshot: expo-go-3-chat
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Calls on this phone"
+    centerElement: true
+    timeout: 60000
 - tapOn: "Calls on this phone"
 - assertVisible: "Calls need the installed app"
 - takeScreenshot: expo-go-3-calls

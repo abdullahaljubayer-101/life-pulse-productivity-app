@@ -44,9 +44,15 @@ appId: ${APP_ID}
 - assertVisible: "Where it went"
 - takeScreenshot: ${THEME}-08-money
 - tapOn: { id: "place-Groups" }
-- assertVisible: "Here you will plan with friends.*"
+- extendedWaitUntil:
+    visible: "Cox's Bazar trip, 5 members, 2 new messages, Tisha: Yes please!"
+    timeout: 60000
 - takeScreenshot: ${THEME}-09-groups
 
+- scrollUntilVisible:
+    element: "Calls on this phone"
+    centerElement: true
+    timeout: 60000
 - tapOn: "Calls on this phone"
 - extendedWaitUntil:
     visible: "Sound and video are ready"

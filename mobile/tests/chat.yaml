@@ -1,0 +1,124 @@
+# Two people chat: one on this phone, and Rafi on the website. Needs: APP_ID, THEME, and helper.mjs on this machine.
+appId: ${APP_ID}
+---
+- addMedia:
+    - "photo.jpg"
+- runFlow: join-rafi.yaml
+
+# Only a live channel can bring this line.
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=type" }
+- extendedWaitUntil:
+    visible: "Rafi is typing"
+    timeout: 20000
+- assertVisible: "Flat 4B, 2 members, 2 online.*"
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=write&text=Hello%20Tisha" }
+- extendedWaitUntil:
+    visible: ".*Rafi: Hello Tisha"
+    timeout: 10000
+- runFlow:
+    file: say.yaml
+    env: { TEXT: "Hello Rafi, how are you?" }
+- extendedWaitUntil:
+    visible: ".*You: Hello Rafi, how are you.*"
+    timeout: 60000
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=read" }
+- extendedWaitUntil:
+    visible: ".*Seen by Rafi"
+    timeout: 20000
+- takeScreenshot: ${THEME}-81-chat
+
+# What somebody can do with a message.
+- tapOn: "More for the message of Rafi: Hello Tisha"
+- extendedWaitUntil:
+    visible: "React with 👍"
+    timeout: 10000
+- takeScreenshot: ${THEME}-82-chat-actions
+- tapOn: "React with 👍"
+- extendedWaitUntil:
+    visible: "👍 You"
+    timeout: 60000
+- tapOn: "More for the message of Rafi: Hello Tisha"
+- tapOn: "Answer"
+- extendedWaitUntil:
+    visible: "Do not answer"
+    timeout: 10000
+- inputText: "I come at six"
+- takeScreenshot: ${THEME}-83-chat-answer
+- tapOn: { id: "send" }
+- extendedWaitUntil:
+    visible: ".*You: I come at six"
+    timeout: 60000
+- tapOn: "More for the message of you: I come at six"
+- tapOn: "Change"
+- extendedWaitUntil:
+    visible: "You can change a message for 24 hours."
+    timeout: 10000
+- eraseText: 20
+- inputText: "I come at seven"
+- tapOn: { id: "send" }
+- extendedWaitUntil:
+    visible: ".*You: I come at seven"
+    timeout: 60000
+- tapOn: "More for the message of you: Hello Rafi.*"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "The message is deleted for everybody."
+    timeout: 10000
+- tapOn: "Delete the message"
+- extendedWaitUntil:
+    visible: "Deleted message"
+    timeout: 60000
+
+# A photo from each of them.
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=photo&text=The%20view" }
+- extendedWaitUntil:
+    visible: ".*Photo of Rafi.*"
+    timeout: 30000
+- tapOn: "Send a photo"
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn: ".*taken on.*|Photo, .*"
+- extendedWaitUntil:
+    visible: "Remove the photo"
+    timeout: 90000
+- runFlow:
+    file: say.yaml
+    env: { TEXT: "And mine" }
+- extendedWaitUntil:
+    visible: ".*You: And mine"
+    timeout: 90000
+- takeScreenshot: ${THEME}-84-chat-photos
+- tapOn: { text: ".*Photo of you.*" }
+- extendedWaitUntil:
+    visible: "Close the photo"
+    timeout: 30000
+- takeScreenshot: ${THEME}-85-chat-photo
+- tapOn: "Close the photo"
+
+# A to-do of the group.
+- tapOn: "Send a to-do"
+- extendedWaitUntil:
+    visible: { id: "todo-picker" }
+    timeout: 10000
+- takeScreenshot: ${THEME}-86-chat-todos
+- tapOn: "Clean the fridge, Kitchen"
+- extendedWaitUntil:
+    visible: "Mark done"
+    timeout: 60000
+- tapOn: "Mark done"
+- extendedWaitUntil:
+    visible: "Not done"
+    timeout: 60000
+- takeScreenshot: ${THEME}-87-chat-todo
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "rafi?do=look" }
+- assertTrue: '${output.answer == "Rafi: Hello Tisha 👍; Tisha: (deleted); Tisha: I come at seven; Rafi: The view (photo); Tisha: And mine (photo); Tisha: (to-do)"}'
