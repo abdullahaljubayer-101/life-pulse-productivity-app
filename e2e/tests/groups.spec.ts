@@ -62,7 +62,8 @@ test("two people plan a trip: a link, a shared project, a given to-do, and what 
   await openGroup(other);
   await other.getByRole("button", { name: "Leave the group" }).click();
   await other.getByRole("group", { name: "Leave the group" }).getByRole("button", { name: "Leave the group" }).click();
-  await expect(other.getByText("No groups yet")).toBeVisible();
+  await expect(other.getByRole("link", { name: "Make a group" })).toBeVisible();
+  await expect(other.getByRole("link", { name: /^Trip to Sylhet/ })).toBeHidden();
   await other.goto(project);
   await expect(other.getByText("Only Tisha can delete this project", { exact: false })).toBeHidden();
   await other.context().close();
@@ -71,7 +72,8 @@ test("two people plan a trip: a link, a shared project, a given to-do, and what 
   await openGroup(page);
   await page.getByRole("button", { name: "Leave and delete the group" }).click();
   await page.getByRole("group", { name: "Leave and delete the group" }).getByRole("button", { name: "Delete the group" }).click();
-  await expect(page.getByText("No groups yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Make a group" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Trip to Sylhet/ })).toBeHidden();
   await page.goto("/projects");
   await page.getByRole("link", { name: /^Cox's Bazar trip/ }).click();
   await expect(page.getByText("Only you can see this project.")).toBeVisible();

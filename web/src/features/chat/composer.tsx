@@ -17,7 +17,8 @@ interface ComposerProps {
   onEnd: () => void;
 }
 
-const roundButton = "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:opacity-50";
+/** In pixels, so the field for the words keeps its room when somebody reads with very big letters. */
+const roundButton = "flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full disabled:opacity-50";
 
 /** What somebody has written and not sent, for each group, until the page is loaded again. */
 const drafts = new Map<string, string>();
@@ -162,7 +163,7 @@ export function Composer({ room, groupId, writing, nameOf, onEnd }: ComposerProp
           }}
           className="field-sizing-content max-h-40 min-h-12 min-w-0 grow resize-none rounded-3xl border-2 border-line bg-background px-4 py-2.5 placeholder:text-quiet-text"
         />
-        <button type="submit" aria-label={isEdit ? "Save" : "Send"} disabled={isEmpty || send.isPending} className="ml-1 flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-text text-background disabled:opacity-50">
+        <button type="submit" aria-label={isEdit ? "Save" : "Send"} disabled={isEmpty || send.isPending} className="ml-1 flex size-[48px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-text text-background disabled:opacity-50">
           <SendHorizontal aria-hidden size={22} />
         </button>
       </div>

@@ -167,7 +167,15 @@ export const pages: Record<string, PageToCheck> = {
       await page.getByText("To keep them, stop the habit instead.").waitFor();
     },
   },
-  groups: { path: "/groups", as: "visitor", prepare: (page) => page.getByText("No groups yet").waitFor() },
+  groups: { path: "/groups", as: "visitor", prepare: (page) => page.getByRole("link", { name: /^Cox's Bazar trip/ }).waitFor() },
+  "groups-samples-chat": {
+    path: "/groups",
+    as: "visitor",
+    prepare: async (page) => {
+      await page.getByRole("link", { name: /^Cox's Bazar trip/ }).click();
+      await page.getByText("Yes please!").waitFor();
+    },
+  },
   "groups-account": { path: "/groups", as: "person", prepare: (page) => page.getByRole("link", { name: /^Family trip/ }).waitFor() },
   "group-new": { path: "/groups/new", as: "person" },
   group: { path: "/groups", as: "person", prepare: openGroup },
