@@ -9,6 +9,7 @@ import type { Database, Repositories } from "../ports/database.ts";
 import type { Member, OwnGroup } from "../ports/group-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
+import { addNotice } from "../chat/notices.ts";
 import { giveProjectsBack } from "../projects/project-changes.ts";
 import { canInvite, toGroup } from "./group-answers.ts";
 import { noGroup, onlyOwner } from "./group-role.guard.ts";
@@ -57,12 +58,17 @@ export class GroupsService {
       const now = new Date();
       const group = { id, name, visitId: user.visitId, isSample: false, channelKey: newChannelKey(), createdAt: now };
       await own.groups.add(group, [{ userId: user.id, role: "owner", joinedAt: now }]);
+      await addNotice(own, id, { kind: "made", byId: user.id, text: name });
     });
     return this.show(user, id);
   }
 
   async rename(user: User, id: string, name: string): Promise<GroupPage> {
-    await this.changeAsOwner(user, id, (own) => own.groups.change(id, { name }));
+    await this.changeAsOwner(user, id, async (own, group) => {
+      if (group.name === name) return;
+      await own.groups.change(id, { name });
+      await addNotice(own, id, { kind: "renamed", byId: user.id, text: name });
+    });
     return this.show(user, id);
   }
 
@@ -78,6 +84,7 @@ export class GroupsService {
     await this.changeAsOwner(user, id, async (own) => {
       if (!(await own.groups.removeMember(id, memberId))) throw notHere("person");
       await own.groups.addRemoval(id, memberId, new Date());
+      await addNotice(own, id, { kind: "removed", byId: user.id, personId: memberId });
       await own.groups.change(id, { channelKey: newChannelKey() });
     });
     return this.show(user, id);
@@ -100,7 +107,7 @@ export class GroupsService {
 
   /** Leaves every group and removes the account. Of each group, whoever joined first becomes the owner. */
   async removeAccount(user: User): Promise<void> {
-    const { groups } = this.database.repositories;
+    const { groups, messages } = this.database.repositories;
     let isGone = false;
     while (!isGone) {
       // One group after the other, because a transaction with several could wait for another one that waits for it.
@@ -109,9 +116,13 @@ export class GroupsService {
           if (await own.groups.findOwn(user.id, id)) await this.leaveIn(own, user, id, ([oldest]) => oldest!);
         });
       }
+      // Everywhere, also in groups that they have left before.
+      for (const { groupId, ids } of await messages.listWrittenBy(user.id)) {
+        await this.database.change(groupId, (own) => own.messages.empty(groupId, ids, new Date()));
+      }
       isGone = await this.database.change(user.id, async (own) => {
         // Another device can have made or joined a group a moment ago.
-        if ((await own.groups.listOwn(user.id)).length > 0) return false;
+        if ((await own.groups.listOwn(user.id)).length > 0 || (await own.messages.listWrittenBy(user.id)).length > 0) return false;
         await own.users.remove(user.id);
         return true;
       });
@@ -134,8 +145,10 @@ export class GroupsService {
       await own.sync.takeTurn(userId);
       if (!(await own.groups.findOwn(userId, id))) throw new AppError("unavailable", "The group has just changed. Please try again.");
       await own.groups.setOwner(id, userId);
+      await addNotice(own, id, { kind: "owner", byId: user.id, personId: userId });
     }
     await own.groups.removeMember(id, user.id);
+    await addNotice(own, id, { kind: "left", byId: user.id });
     await own.groups.change(id, { channelKey: newChannelKey() });
     return { isDeleted: false };
   }

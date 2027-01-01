@@ -56,6 +56,9 @@ export class Changes {
       // Without a group, nobody else can have changed this in between.
       const { groups, ...now } = seen.length === 0 ? { groups: seen, turns } : await findOwner(own, user, about);
       if (now.turns.join() !== turns.join()) throw isSomewhereElse;
+      // The chat shows some to-dos as cards. This comes first, because afterwards a deleted one cannot be found any more.
+      const cards = about.todoId ? { todoId: about.todoId } : about.projectId ? { projectId: about.projectId } : null;
+      if (cards) for (const { id } of groups.filter((group) => turns.includes(group.id))) await own.messages.touchCards(id, cards);
       const countNewThing = () => this.limiter.takeIn(own, newThingsOf(user), user.id);
       return work({ own, user, ownerId, groups, at, today: dayIn(timeZone, at), isLate, countNewThing });
     });

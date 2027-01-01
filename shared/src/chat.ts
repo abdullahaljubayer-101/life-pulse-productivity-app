@@ -1,0 +1,104 @@
+import { z } from "zod";
+import { memberKinds } from "./group.ts";
+import { newIdSchema } from "./new-id.ts";
+import { refused } from "./refused.ts";
+
+// What both apps send and get for the chat of a group. The messages stand under the inputs.
+
+export const reactionEmojis = ["👍", "❤️", "😂", "😮", "😢", "🎉"] as const;
+export const reactionSchema = z.enum(reactionEmojis, "This reaction does not exist.");
+
+/** Each group keeps its newest messages and photos. Older ones are deleted at night. */
+export const chatRoom = { messages: 2000, photos: 200 } as const;
+export const hoursToEdit = 24;
+export const maxMessageLength = 1000;
+
+const textSchema = z.string("Please write a message.").trim().max(maxMessageLength, `A message can have ${maxMessageLength} letters.`);
+
+export const newMessageSchema = z
+  .object({
+    /** From the app, so a message that is sent twice is there once. */
+    id: newIdSchema,
+    text: textSchema.default(""),
+    replyToId: z.uuid().nullable().default(null),
+    /** Shows a to-do of the group as a card. */
+    todoId: z.uuid().nullable().default(null),
+  })
+  .refine(({ text, todoId }) => text !== "" || todoId !== null, { path: ["text"], message: "Please write a message." });
+export const changeMessageSchema = z.object({ text: textSchema.min(1, "Please write a message.") });
+export const readSchema = z.object({ number: z.number().int().min(0) });
+
+export const authorSchema = z.object({ id: z.uuid(), name: z.string(), kind: z.enum(memberKinds) });
+const somebody = z.object({ id: z.uuid(), name: z.string() });
+
+/** What the app itself says in the chat. `text` then has the name of the group or project. */
+export const noticeKinds = ["made", "joined", "left", "removed", "owner", "renamed", "shared", "stopped"] as const;
+
+export const messageSchema = z.object({
+  id: z.uuid(),
+  groupId: z.uuid(),
+  /** Its place in the group: 1, 2, 3. */
+  number: z.number(),
+  /** Goes up with everything that happens in the chat. So an app can ask for all that is newer. */
+  change: z.number(),
+  kind: z.enum(["text", "todo", "notice"]),
+  /** `null` when this person has deleted the account. */
+  author: authorSchema.nullable(),
+  text: z.string(),
+  photo: z.object({ id: z.uuid(), width: z.number(), height: z.number() }).nullable(),
+  /** `null` also when the to-do is not in the group any more. */
+  todo: z.object({ id: z.uuid(), title: z.string(), isDone: z.boolean(), assignee: somebody.nullable() }).nullable(),
+  notice: z.object({ kind: z.enum(noticeKinds), person: somebody.nullable() }).nullable(),
+  replyTo: z
+    .object({ id: z.uuid(), author: somebody.nullable(), text: z.string(), hasPhoto: z.boolean(), isDeleted: z.boolean() })
+    .nullable(),
+  reactions: z.array(z.object({ emoji: reactionSchema, people: z.array(z.uuid()) })),
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+  isDeleted: z.boolean(),
+});
+
+/** Either one part of the past, or everything that has changed since the `change` in the question. */
+export const messagesSchema = z.object({
+  /** The oldest one is first. */
+  messages: z.array(messageSchema),
+  /** How far the app is with this answer. */
+  change: z.number(),
+  /** There are more of them: older ones, or more changes. */
+  hasMore: z.boolean(),
+  /** What the app has from before this number was deleted to make room. */
+  firstNumber: z.number(),
+});
+
+/** One line for each group: how many messages are new, and the last one. */
+export const chatsSchema = z.object({
+  chats: z.array(
+    z.object({
+      groupId: z.uuid(),
+      unread: z.number(),
+      readNumber: z.number(),
+      change: z.number(),
+      last: messageSchema.nullable(),
+    }),
+  ),
+});
+
+interface Viewer {
+  personId: string;
+  isGroupOwner: boolean;
+}
+type Known = Pick<Message, "kind" | "isDeleted"> & { author: { id: string } | null; createdAt: string };
+export const mayDeleteMessage = ({ kind, isDeleted, author }: Known, { personId, isGroupOwner }: Viewer): boolean =>
+  kind !== "notice" && !isDeleted && (isGroupOwner || author?.id === personId);
+export const mayEditMessage = ({ kind, isDeleted, author, createdAt }: Known, personId: string, now: Date): boolean =>
+  kind === "text" && !isDeleted && author?.id === personId && now.getTime() - new Date(createdAt).getTime() < hoursToEdit * 3_600_000;
+export const mayAnswerMessage = ({ kind, isDeleted }: Pick<Known, "kind" | "isDeleted">): boolean => kind !== "notice" && !isDeleted;
+
+export const tooLateToEdit = () => refused("not_allowed", `A message can be changed for ${hoursToEdit} hours. You can still delete it.`);
+
+export type Message = z.infer<typeof messageSchema>;
+export type NewMessage = z.infer<typeof newMessageSchema>;
+export type Messages = z.infer<typeof messagesSchema>;
+export type Chat = z.infer<typeof chatsSchema>["chats"][number];
+export type NoticeKind = (typeof noticeKinds)[number];
+export type ReactionEmoji = (typeof reactionEmojis)[number];

@@ -3,6 +3,7 @@ export * from "./account.ts";
 export * from "./api-error.ts";
 export * from "./app-version.ts";
 export * from "./calendar-items.ts";
+export * from "./chat.ts";
 export * from "./days.ts";
 export * from "./due.ts";
 export * from "./errors.ts";

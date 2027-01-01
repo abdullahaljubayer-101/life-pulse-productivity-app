@@ -14,13 +14,13 @@ The role and the schema are made once by hand with [setup.sql](../backend/databa
 
 ## Tables
 
-This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. These exist today: `owners`, `users`, `groups`, `group_members`, `group_invites`, `group_removals`, `sessions`, `email_codes`, `visits`, `files`, `file_removals`, `rate_limits`, `task_runs`, `categories`, `projects`, `todos`, `todo_steps`, `habits`, `habit_days`, `money_entries`, `budgets`, `sync_counters`, `sync_deletions` and `sync_changes`. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
+This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. These exist today: `owners`, `users`, `groups`, `group_members`, `group_invites`, `group_removals`, `messages`, `reactions`, `blocks`, `reports`, `sessions`, `email_codes`, `visits`, `files`, `file_removals`, `rate_limits`, `task_runs`, `categories`, `projects`, `todos`, `todo_steps`, `habits`, `habit_days`, `money_entries`, `budgets`, `sync_counters`, `sync_deletions` and `sync_changes`. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
 
 | Table | Main columns |
 |---|---|
 | **People** | |
 | `owners` | id. The ids of all people and groups, so that one column `owner_id` can point to both |
-| `users` | id, kind (`real`, `demo`, `guest`, `sample`), auth_subject, visit_id, email, name, photo_file_id, time_zone, currency, theme, created_at |
+| `users` | id, kind (`real`, `demo`, `guest`, `sample`), auth_subject, visit_id, email, name, photo_file_id, time_zone, currency, theme, created_at, locked_at |
 | `sessions` | token_hash, user_id, client (`web`, `phone`), created_at, last_used_at, expires_at |
 | `email_codes` | id, purpose (`sign-up`, `reset`), email, name, code_hash, tries, expires_at, used_at |
 | `visits` | id, created_at, ends_at |
@@ -34,16 +34,18 @@ This is the plan. Each table is made by a migration in the phase that needs it, 
 | `money_entries` | id, owner_id, kind (`spending`, `income`), amount, currency, category_id, note, day, time, created_at, is_sample, changed_at, field_times, version |
 | `budgets` | owner_id, currency, month, amount, is_sample, changed_at, version |
 | **Groups** | |
-| `groups` | id, name, visit_id, is_sample, channel_key, created_at |
-| `group_members` | group_id, user_id, role (`owner`, `member`), joined_at |
+| `groups` | id, name, visit_id, is_sample, channel_key, created_at, message_number, message_change |
+| `group_members` | group_id, user_id, role (`owner`, `member`), joined_at, read_number, last_seen_at |
 | `group_removals` | group_id, user_id, removed_at |
 | `group_invites` | group_id, code, expires_at |
-| `messages` | id, group_id, number, author_id, kind (`text`, `photo`, `todo`, `notice`), text, file_id, todo_id, reply_to_id, created_at, edited_at, deleted_at |
-| `reactions` | message_id, user_id, emoji |
+| `messages` | id, group_id, number, change, author_id, kind (`text`, `todo`, `notice`), text, file_id, todo_id, reply_to_id, notice, person_id, created_at, edited_at, deleted_at |
+| `reactions` | message_id, user_id, emoji, created_at |
+| `blocks` | user_id, blocked_id, created_at |
+| `reports` | user_id, message_id, created_at |
 | `calls` | id, group_id, started_by, room, started_at, ends_at, ended_at |
 | `call_people` | call_id, user_id, joined_at, left_at, reserved_minutes |
 | **Files, notifications, payments** | |
-| `files` | id, owner_id, group_id (from phase 7), storage_key, type, size, width, height, created_at |
+| `files` | id, owner_id (a person, or the group of a chat photo), storage_key, type, size, width, height, created_at |
 | `file_removals` | storage_key, remove_after |
 | `notifications` | id, user_id, kind, data, created_at, read_at |
 | `push_targets` | id, user_id, kind (`expo`, `web`), address, keys, last_used_at |
@@ -67,6 +69,7 @@ This is the plan. Each table is made by a migration in the phase that needs it, 
 - `budgets` has a row only for a month in which the budget changed. It counts until the next row. A row without an amount means: no budget from here on.
 - `is_sample` and `changed_at` answer how many samples there are and how many of them were changed.
 - Unique keys do the work where two requests can arrive together: `(habit_id, day)`, `(owner_id, currency, month)`, `(group_id, number)`, `(gateway, gateway_reference)`, `payment_id` in `passes`, and `(user_id, change_id)`.
+- `messages.number` counts up in its group without a gap, and `messages.change` goes up with each message that is new or looks different: an edit, a reaction, a ticked card. Both are counted in `groups`, and every change of a chat waits for its group. So the numbers come in the order in which others can see the messages, and nobody misses one.
 - A project is private, or it belongs to a group. Then its `owner_id` is the group, and so is the one of its to-dos. The members of the group are the members of the project. Sharing a project only changes this column, and so does giving it back to the person in `shared_by`. So everything that counts and sorts the things of a person does the same for a group.
 - The database adds and removes the rows of `owners` by itself. So an older version of the API, which does not know them, goes on as before.
 - A group has exactly one owner, and a unique index makes sure of it.

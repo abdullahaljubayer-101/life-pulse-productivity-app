@@ -1,9 +1,10 @@
-import { keyOfRow, type RowKind } from "@life-pulse/shared";
+import { keyOfRow, type ReactionEmoji, type RowKind } from "@life-pulse/shared";
 import type { StoredCategory } from "../../ports/category-repository.ts";
 import type { EmailCode } from "../../ports/email-code-repository.ts";
 import type { StoredFile } from "../../ports/file-repository.ts";
 import type { Invite, StoredGroup, StoredMember } from "../../ports/group-repository.ts";
 import type { StoredHabit, StoredHabitDay } from "../../ports/habit-repository.ts";
+import type { NewStoredMessage } from "../../ports/message-repository.ts";
 import type { StoredBudget, StoredEntry } from "../../ports/money-repository.ts";
 import type { StoredProject } from "../../ports/project-repository.ts";
 import type { Session } from "../../ports/session-repository.ts";
@@ -24,6 +25,13 @@ export interface Store {
   groupRemovals: Map<string, { groupId: string; userId: string; removedAt: Date }>;
   /** By the id of the group. */
   groupInvites: Map<string, Invite>;
+  messages: Map<string, NewStoredMessage & { number: number; change: number; editedAt: Date | null; deletedAt: Date | null }>;
+  /** In the order in which they came. */
+  reactions: { messageId: string; userId: string; emoji: ReactionEmoji }[];
+  /** By the id of the group. */
+  messageCounters: Map<string, { number: number; change: number }>;
+  /** By the id of the group and of the person. */
+  reads: Map<string, number>;
   files: Map<string, StoredFile>;
   /** Keys of files that have to go, with the earliest time for it. */
   filesToRemove: Map<string, Date>;
@@ -57,6 +65,10 @@ export const emptyStore = (): Store => ({
   groupMembers: new Map(),
   groupRemovals: new Map(),
   groupInvites: new Map(),
+  messages: new Map(),
+  reactions: [],
+  messageCounters: new Map(),
+  reads: new Map(),
   files: new Map(),
   filesToRemove: new Map(),
   rateLimits: new Map(),
@@ -88,16 +100,18 @@ export function addNew<Row extends { id: string }>(table: Map<string, Row>, rows
 export function removeUser(store: Store, id: string): void {
   store.users.delete(id);
   for (const [key, session] of store.sessions) if (session.userId === id) store.sessions.delete(key);
-  for (const [key, file] of store.files) {
-    if (file.ownerId !== id) continue;
-    store.files.delete(key);
-    store.filesToRemove.set(file.storageKey, new Date());
-  }
+  removeFilesOf(store, id);
   for (const [key, { habitId }] of store.habitDays) if (store.habits.get(habitId)?.ownerId === id) store.habitDays.delete(key);
   removeEverythingOf(store, id);
   for (const key of store.changes.keys()) if (key.startsWith(id)) store.changes.delete(key);
 
   for (const table of [store.groupMembers, store.groupRemovals]) for (const [key, { userId }] of table) if (userId === id) table.delete(key);
+  for (const key of store.reads.keys()) if (key.endsWith(id)) store.reads.delete(key);
+  store.reactions = store.reactions.filter(({ userId }) => userId !== id);
+  for (const message of store.messages.values()) {
+    if (message.authorId === id) message.authorId = null;
+    if (message.personId === id) message.personId = null;
+  }
   for (const project of store.projects.values()) if (project.sharedBy === id) project.sharedBy = null;
   for (const todo of store.todos.values()) {
     if (todo.addedBy === id) todo.addedBy = null;
@@ -106,8 +120,21 @@ export function removeUser(store: Store, id: string): void {
   }
 }
 
+function removeFilesOf(store: Store, ownerId: string): void {
+  for (const [key, file] of store.files) {
+    if (file.ownerId !== ownerId) continue;
+    store.files.delete(key);
+    store.filesToRemove.set(file.storageKey, new Date());
+  }
+}
+
 export function removeGroup(store: Store, id: string): void {
   store.groups.delete(id);
+  store.messageCounters.delete(id);
+  for (const key of store.reads.keys()) if (key.startsWith(id)) store.reads.delete(key);
+  for (const [key, { groupId }] of store.messages) if (groupId === id) store.messages.delete(key);
+  store.reactions = store.reactions.filter(({ messageId }) => store.messages.has(messageId));
+  removeFilesOf(store, id);
   store.groupInvites.delete(id);
   for (const table of [store.groupMembers, store.groupRemovals]) for (const [key, { groupId }] of table) if (groupId === id) table.delete(key);
   removeEverythingOf(store, id);

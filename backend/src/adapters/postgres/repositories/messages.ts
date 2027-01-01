@@ -1,0 +1,262 @@
+import { sql, type Kysely } from "kysely";
+import type { MessageRepository, OwnChat, StoredMessage } from "../../../ports/message-repository.ts";
+import { schemaName, type Tables } from "../schema.ts";
+
+/** Kysely adds the schema by itself, but not to SQL that is written by hand. */
+const table = (name: string) => sql.id(schemaName, name);
+
+export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
+  /** With everything that stands next to a message, as it is now. */
+  const rows = () =>
+    db
+      .selectFrom("messages as one")
+      .leftJoin("users as author", "author.id", "one.author_id")
+      .leftJoin("users as person", "person.id", "one.person_id")
+      .leftJoin("files", "files.id", "one.file_id")
+      // A to-do can have left the group together with its project.
+      .leftJoin("todos", (join) => join.onRef("todos.id", "=", "one.todo_id").onRef("todos.owner_id", "=", "one.group_id"))
+      .leftJoin("users as assignee", "assignee.id", "todos.assignee_id")
+      .leftJoin("messages as first", "first.id", "one.reply_to_id")
+      .leftJoin("users as first_author", "first_author.id", "first.author_id")
+      .selectAll("one")
+      .select([
+        "author.name as author_name",
+        "author.kind as author_kind",
+        "person.name as person_name",
+        "files.width as photo_width",
+        "files.height as photo_height",
+        "todos.title as todo_title",
+        "todos.completed_at as todo_completed_at",
+        "todos.assignee_id",
+        "assignee.name as assignee_name",
+        "first.author_id as first_author_id",
+        "first_author.name as first_author_name",
+        "first.text as first_text",
+        "first.file_id as first_file_id",
+        "first.deleted_at as first_deleted_at",
+      ]);
+  type Row = Awaited<ReturnType<ReturnType<typeof rows>["execute"]>>[number];
+
+  async function read(found: Row[]): Promise<StoredMessage[]> {
+    if (found.length === 0) return [];
+    const reactions = await db
+      .selectFrom("reactions")
+      .select(["message_id", "user_id", "emoji"])
+      .where("message_id", "in", found.map(({ id }) => id))
+      .orderBy("created_at")
+      .orderBy("user_id")
+      .execute();
+    return found.map((row) => toMessage(row, reactions.flatMap(({ message_id, user_id, emoji }) => (message_id === row.id ? [{ emoji, userId: user_id }] : []))));
+  }
+  const person = (id: string | null, name: string | null) => (id !== null && name !== null ? { id, name } : null);
+  const toMessage = (row: Row, reactions: StoredMessage["reactions"]): StoredMessage => ({
+    id: row.id,
+    groupId: row.group_id,
+    number: row.number,
+    change: row.change,
+    kind: row.kind,
+    text: row.text,
+    notice: row.notice,
+    author: row.author_id !== null && row.author_name !== null && row.author_kind !== null ? { id: row.author_id, name: row.author_name, kind: row.author_kind } : null,
+    person: person(row.person_id, row.person_name),
+    photo: row.file_id !== null && row.photo_width !== null && row.photo_height !== null ? { id: row.file_id, width: row.photo_width, height: row.photo_height } : null,
+    todo:
+      row.todo_id !== null && row.todo_title !== null
+        ? { id: row.todo_id, title: row.todo_title, completedAt: row.todo_completed_at, assignee: person(row.assignee_id, row.assignee_name) }
+        : null,
+    replyTo:
+      row.reply_to_id !== null && row.first_text !== null
+        ? {
+            id: row.reply_to_id,
+            author: person(row.first_author_id, row.first_author_name),
+            text: row.first_text,
+            hasPhoto: row.first_file_id !== null,
+            isDeleted: row.first_deleted_at !== null,
+          }
+        : null,
+    reactions,
+    createdAt: row.created_at,
+    editedAt: row.edited_at,
+    deletedAt: row.deleted_at,
+  });
+
+  /** Gives each of these messages a change of its own, in the order of their numbers. */
+  async function touch(groupId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const { message_change: last } = await db
+      .updateTable("groups")
+      .set(({ eb }) => ({ message_change: eb("message_change", "+", ids.length) }))
+      .where("id", "=", groupId)
+      .returning("message_change")
+      .executeTakeFirstOrThrow();
+    await sql`
+      update ${table("messages")} as one set change = ${last - ids.length} + placed.place
+      from (select id, row_number() over (order by number) as place from ${table("messages")} where id = any(${ids})) as placed
+      where one.id = placed.id`.execute(db);
+  }
+  const repliesTo = async (ids: string[]) =>
+    ids.length === 0 ? [] : (await db.selectFrom("messages").select("id").where("reply_to_id", "in", ids).execute()).map(({ id }) => id);
+
+  return {
+    async add(message) {
+      if (await db.selectFrom("messages").select("id").where("id", "=", message.id).executeTakeFirst()) return false;
+      const { message_number: number, message_change: change } = await db
+        .updateTable("groups")
+        .set(({ eb }) => ({ message_number: eb("message_number", "+", 1), message_change: eb("message_change", "+", 1) }))
+        .where("id", "=", message.groupId)
+        .returning(["message_number", "message_change"])
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto("messages")
+        .values({
+          id: message.id,
+          group_id: message.groupId,
+          number,
+          change,
+          author_id: message.authorId,
+          kind: message.kind,
+          text: message.text,
+          file_id: message.fileId,
+          todo_id: message.todoId,
+          reply_to_id: message.replyToId,
+          notice: message.notice,
+          person_id: message.personId,
+          created_at: message.createdAt,
+          edited_at: null,
+          deleted_at: null,
+        })
+        .execute();
+      return true;
+    },
+
+    async find(groupId, id) {
+      const [message] = await read(await rows().where("one.group_id", "=", groupId).where("one.id", "=", id).execute());
+      return message ?? null;
+    },
+    async listBefore(groupId, before, limit) {
+      const query = rows().where("one.group_id", "=", groupId).orderBy("one.number", "desc").limit(limit);
+      return (await read(await (before === null ? query : query.where("one.number", "<", before)).execute())).reverse();
+    },
+    async listSince(groupId, change, limit) {
+      return read(await rows().where("one.group_id", "=", groupId).where("one.change", ">", change).orderBy("one.change").limit(limit).execute());
+    },
+    async stateOf(groupId) {
+      const row = await db
+        .selectFrom("groups")
+        .select(["message_number", "message_change"])
+        .select((query) => query.selectFrom("messages").select(({ fn }) => fn.min<number | null>("number").as("first")).where("group_id", "=", groupId).as("first"))
+        .where("id", "=", groupId)
+        .executeTakeFirst();
+      if (!row) return { number: 0, change: 0, firstNumber: 1 };
+      return { number: row.message_number, change: row.message_change, firstNumber: row.first ?? row.message_number + 1 };
+    },
+    async listOwn(userId) {
+      const isBlocked = sql<boolean>`exists (select from ${table("blocks")} as block where block.user_id = ${userId} and block.blocked_id = messages.author_id)`;
+      const own = await db
+        .selectFrom("group_members")
+        .innerJoin("groups", "groups.id", "group_members.group_id")
+        .select(["groups.id", "groups.message_number", "groups.message_change", "group_members.read_number"])
+        .select((query) => [
+          query.selectFrom("messages").select(({ fn }) => fn.min<number | null>("number").as("first")).whereRef("group_id", "=", query.ref("groups.id")).as("first"),
+          query.selectFrom("messages")
+            .select(({ fn }) => fn.countAll<string>().as("unread"))
+            .whereRef("group_id", "=", query.ref("groups.id"))
+            .whereRef("number", ">", query.ref("group_members.read_number"))
+            .where("kind", "<>", "notice")
+            .where("deleted_at", "is", null)
+            .where(sql<boolean>`author_id is distinct from ${userId}`)
+            .where(sql<boolean>`not ${isBlocked}`)
+            .as("unread"),
+          query.selectFrom("messages")
+            .select("id")
+            .whereRef("group_id", "=", query.ref("groups.id"))
+            .where(sql<boolean>`not ${isBlocked}`)
+            .orderBy("number", "desc")
+            .limit(1)
+            .as("last_id"),
+        ])
+        .where("group_members.user_id", "=", userId)
+        .orderBy("group_members.joined_at")
+        .orderBy("groups.id")
+        .execute();
+      const lastIds = own.flatMap(({ last_id }) => (last_id ? [last_id] : []));
+      const last = lastIds.length > 0 ? await read(await rows().where("one.id", "in", lastIds).execute()) : [];
+      return own.map(
+        (row): OwnChat => ({
+          groupId: row.id,
+          number: row.message_number,
+          change: row.message_change,
+          firstNumber: row.first ?? row.message_number + 1,
+          readNumber: row.read_number,
+          unread: Number(row.unread),
+          last: last.find(({ id }) => id === row.last_id) ?? null,
+        }),
+      );
+    },
+
+    async edit(groupId, id, text, now) {
+      await db.updateTable("messages").set({ text, edited_at: now }).where("group_id", "=", groupId).where("id", "=", id).execute();
+      await touch(groupId, [id, ...(await repliesTo([id]))]);
+    },
+    async empty(groupId, ids, now) {
+      const emptied = await db
+        .selectFrom("messages")
+        .select(["id", "file_id"])
+        .where("group_id", "=", groupId)
+        .where("id", "in", ids)
+        .where("deleted_at", "is", null)
+        .execute();
+      const found = emptied.map(({ id }) => id);
+      if (found.length === 0) return;
+      await db.updateTable("messages").set({ text: "", file_id: null, todo_id: null, reply_to_id: null, deleted_at: now }).where("id", "in", found).execute();
+      await db.deleteFrom("reactions").where("message_id", "in", found).execute();
+      const files = emptied.flatMap(({ file_id }) => (file_id ? [file_id] : []));
+      // The database puts them on the list of files to remove, see the migration "0006-groups".
+      if (files.length > 0) await db.deleteFrom("files").where("id", "in", files).execute();
+      await touch(groupId, [...new Set([...found, ...(await repliesTo(found))])]);
+    },
+    async react(groupId, id, userId, emoji, isOn) {
+      const { numInsertedOrUpdatedRows, numDeletedRows } = isOn
+        ? { numDeletedRows: 0n, ...(await db.insertInto("reactions").values({ message_id: id, user_id: userId, emoji }).onConflict((conflict) => conflict.doNothing()).executeTakeFirst()) }
+        : { numInsertedOrUpdatedRows: 0n, ...(await db.deleteFrom("reactions").where("message_id", "=", id).where("user_id", "=", userId).where("emoji", "=", emoji).executeTakeFirst()) };
+      const isNew = (numInsertedOrUpdatedRows ?? 0n) + numDeletedRows > 0n;
+      if (isNew) await touch(groupId, [id]);
+      return isNew;
+    },
+    async touchCards(groupId, about) {
+      const cards = db.selectFrom("messages").innerJoin("todos", "todos.id", "messages.todo_id").select("messages.id").where("messages.group_id", "=", groupId);
+      const found = await ("todoId" in about ? cards.where("todos.id", "=", about.todoId) : cards.where("todos.project_id", "=", about.projectId)).execute();
+      await touch(groupId, found.map(({ id }) => id));
+      return found.length > 0;
+    },
+
+    async setRead(groupId, userId, number) {
+      const { numUpdatedRows } = await db
+        .updateTable("group_members")
+        .set({ read_number: number })
+        .where("group_id", "=", groupId)
+        .where("user_id", "=", userId)
+        .where("read_number", "<", number)
+        .executeTakeFirst();
+      return numUpdatedRows > 0n;
+    },
+    async listReads(groupId) {
+      const reads = await db.selectFrom("group_members").select(["user_id", "read_number"]).where("group_id", "=", groupId).orderBy("joined_at").orderBy("user_id").execute();
+      return reads.map(({ user_id, read_number }) => ({ userId: user_id, number: read_number }));
+    },
+
+    async listWrittenBy(userId) {
+      const written = await db
+        .selectFrom("messages")
+        .select(["group_id", "id"])
+        .where("author_id", "=", userId)
+        .where("kind", "<>", "notice")
+        .where("deleted_at", "is", null)
+        .orderBy("group_id")
+        .orderBy("number")
+        .execute();
+      const groups = [...new Set(written.map(({ group_id }) => group_id))];
+      return groups.map((groupId) => ({ groupId, ids: written.flatMap(({ group_id, id }) => (group_id === groupId ? [id] : [])) }));
+    },
+  };
+}

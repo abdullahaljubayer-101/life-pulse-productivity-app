@@ -5,6 +5,7 @@ import { createEmailCodeRepository } from "./repositories/email-codes.ts";
 import { createFileRepository } from "./repositories/files.ts";
 import { createGroupRepository } from "./repositories/groups.ts";
 import { createHabitRepository } from "./repositories/habits.ts";
+import { createMessageRepository } from "./repositories/messages.ts";
 import { createMoneyRepository } from "./repositories/money.ts";
 import { createProjectRepository } from "./repositories/projects.ts";
 import { createRateLimitRepository } from "./repositories/rate-limits.ts";
@@ -32,7 +33,7 @@ export function createPostgresDatabase(db: Kysely<Tables>): Database {
       ),
     async check() {
       // From the newest migration, so a forgotten one is noticed at once.
-      await db.selectFrom("group_members").select("role").limit(1).execute();
+      await db.selectFrom("messages").select("id").limit(1).execute();
     },
     close: () => db.destroy(),
   };
@@ -59,6 +60,7 @@ function createRepositories(db: Kysely<Tables>): Repositories {
     emailCodes: createEmailCodeRepository(db),
     visits: createVisitRepository(db),
     groups: createGroupRepository(db),
+    messages: createMessageRepository(db),
     files: createFileRepository(db),
     rateLimits: createRateLimitRepository(db),
     taskRuns: createTaskRunRepository(db),

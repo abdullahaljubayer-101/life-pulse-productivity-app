@@ -48,16 +48,20 @@ export function createMemoryGroupRepository(run: RunStep): GroupRepository {
         return [...new Map(named.map((one) => [keyOf(one.groupId, one.id), one])).values()].sort((a, b) => (a.id < b.id ? -1 : 1));
       }),
     addMember: (member) =>
-      run(({ groupMembers }) => {
+      run(({ groupMembers, messageCounters, reads }) => {
         const key = keyOf(member.groupId, member.userId);
-        if (!groupMembers.has(key)) groupMembers.set(key, { ...member });
+        if (groupMembers.has(key)) return;
+        groupMembers.set(key, { ...member });
+        // What was written before is not new for them.
+        reads.set(key, messageCounters.get(member.groupId)?.number ?? 0);
       }),
     setOwner: (groupId, userId) =>
       run(({ groupMembers }) => {
         for (const member of groupMembers.values()) if (member.groupId === groupId) member.role = member.userId === userId ? "owner" : "member";
       }),
     removeMember: (groupId, userId) =>
-      run(({ groupMembers, todos }) => {
+      run(({ groupMembers, todos, reads }) => {
+        reads.delete(keyOf(groupId, userId));
         for (const todo of todos.values()) if (todo.ownerId === groupId && todo.assigneeId === userId) todo.assigneeId = null;
         return groupMembers.delete(keyOf(groupId, userId));
       }),

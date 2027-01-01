@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from "kysely";
+import type { Insertable, Kysely, Selectable } from "kysely";
 import type { GroupRepository, StoredGroup } from "../../../ports/group-repository.ts";
 import type { GroupInviteTable, GroupTable, Tables } from "../schema.ts";
 
@@ -75,7 +75,14 @@ export function createGroupRepository(db: Kysely<Tables>): GroupRepository {
     async addMember({ groupId, userId, role, joinedAt }) {
       await db
         .insertInto("group_members")
-        .values({ group_id: groupId, user_id: userId, role, joined_at: joinedAt })
+        .values((query) => ({
+          group_id: groupId,
+          user_id: userId,
+          role,
+          joined_at: joinedAt,
+          // What was written before is not new for them.
+          read_number: query.selectFrom("groups").select("message_number").where("id", "=", groupId),
+        }))
         .onConflict((conflict) => conflict.doNothing())
         .execute();
     },
@@ -145,7 +152,7 @@ const toGroup = (row: Selectable<GroupTable>): StoredGroup => ({
   channelKey: row.channel_key,
   createdAt: row.created_at,
 });
-const toRow = (group: StoredGroup): GroupTable => ({
+const toRow = (group: StoredGroup): Insertable<GroupTable> => ({
   id: group.id,
   name: group.name,
   visit_id: group.visitId,

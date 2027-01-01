@@ -57,6 +57,12 @@ export const limits = {
   newThingsOfPerson: { name: "new-things:person", max: 300, seconds: day, reason: "You have added very much today." },
   newThingsOfVisit: { name: "new-things:visit", max: 60, seconds: day, reason: "A demo visit has room for 60 new things." },
 
+  /** See docs/DEMO.md. Sample people write too, and what they say counts for the visit. */
+  messagesOfPerson: { name: "messages:person", max: 500, seconds: day, reason: "You have written very many messages today." },
+  messagesOfVisit: { name: "messages:visit", max: 200, seconds: day, reason: "A demo visit has room for 200 messages." },
+  messagesOfDemoNetwork: { name: "messages:demo-network", max: 600, seconds: day, reason: "Your network has written many demo messages today." },
+  messagesOfEverybody: { name: "messages:everybody", max: 5000, seconds: day, reason: "Our free chat has reached its limit for today." },
+
   /** What a phone without internet has collected, 100 changes in each. It also asks once a minute what is new. */
   syncs: { name: "syncs:person", max: 20, seconds: minutes(1) },
   /** A phone that is new, or was away for long, gets everything in several parts. */

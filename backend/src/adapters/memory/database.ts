@@ -4,6 +4,7 @@ import { createMemoryEmailCodeRepository } from "./repositories/email-codes.ts";
 import { createMemoryFileRepository } from "./repositories/files.ts";
 import { createMemoryGroupRepository } from "./repositories/groups.ts";
 import { createMemoryHabitRepository } from "./repositories/habits.ts";
+import { createMemoryMessageRepository } from "./repositories/messages.ts";
 import { createMemoryMoneyRepository } from "./repositories/money.ts";
 import { createMemoryProjectRepository } from "./repositories/projects.ts";
 import { createMemoryRateLimitRepository } from "./repositories/rate-limits.ts";
@@ -53,6 +54,7 @@ function createRepositories(run: RunStep): Repositories {
     emailCodes: createMemoryEmailCodeRepository(run),
     visits: createMemoryVisitRepository(run),
     groups: createMemoryGroupRepository(run),
+    messages: createMemoryMessageRepository(run),
     files: createMemoryFileRepository(run),
     rateLimits: createMemoryRateLimitRepository(run),
     taskRuns: createMemoryTaskRunRepository(run),

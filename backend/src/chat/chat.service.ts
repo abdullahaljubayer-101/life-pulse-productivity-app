@@ -1,0 +1,152 @@
+import { randomUUID } from "node:crypto";
+import { Inject, Injectable } from "@nestjs/common";
+import { mayAnswerMessage, mayDeleteMessage, mayEditMessage, tooLateToEdit, type Chat, type Message, type Messages, type NewMessage, type ReactionEmoji } from "@life-pulse/shared";
+import { AppError, fieldError } from "../common/errors/app-error.ts";
+import { notHere } from "../common/request/id.pipe.ts";
+import { noGroup } from "../groups/group-role.guard.ts";
+import { Limiter } from "../limits/limiter.ts";
+import { limits } from "../limits/limits.ts";
+import type { Database, Repositories } from "../ports/database.ts";
+import type { OwnGroup } from "../ports/group-repository.ts";
+import type { StoredMessage } from "../ports/message-repository.ts";
+import { DATABASE } from "../ports/tokens.ts";
+import type { User } from "../ports/user-repository.ts";
+import { toMessage } from "./chat-answers.ts";
+
+/** So that one answer stays small, also on a slow connection. */
+const mostAtOnce = 50;
+const mostChangesAtOnce = 200;
+
+/** Messages of a group. Each one goes to the database first, so it is never lost. */
+@Injectable()
+export class ChatService {
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly limiter: Limiter,
+  ) {}
+
+  /** One line for each group of this person. */
+  async list(user: User): Promise<Chat[]> {
+    const chats = await this.database.repositories.messages.listOwn(user.id);
+    return chats.map(({ groupId, unread, readNumber, change, last }) => ({ groupId, unread, readNumber, change, last: last && toMessage(last) }));
+  }
+
+  /** One part of the past, from the newest to the oldest. */
+  async listBefore({ id }: OwnGroup, before: number | null): Promise<Messages> {
+    const { messages } = this.database.repositories;
+    // First this, so a message that comes now is in the next question again, and not lost.
+    const { change, firstNumber } = await messages.stateOf(id);
+    const found = await messages.listBefore(id, before, mostAtOnce);
+    return { messages: found.map(toMessage), change, firstNumber, hasMore: (found[0]?.number ?? firstNumber) > firstNumber };
+  }
+
+  /** Everything that is new or was changed since then. */
+  async listSince({ id }: OwnGroup, since: number): Promise<Messages> {
+    const { messages } = this.database.repositories;
+    const { firstNumber } = await messages.stateOf(id);
+    const found = await messages.listSince(id, since, mostChangesAtOnce + 1);
+    const part = found.slice(0, mostChangesAtOnce);
+    return { messages: part.map(toMessage), change: part.at(-1)?.change ?? since, firstNumber, hasMore: found.length > part.length };
+  }
+
+  async send(user: User, group: OwnGroup, { id = randomUUID(), text, replyToId, todoId }: NewMessage, network: string): Promise<Message> {
+    await this.limiter.take(limits.changes, user.id);
+    return this.change(user, group.id, async (own) => {
+      const known = await own.messages.find(group.id, id);
+      // The answer to the first try got lost, so the app sends it again.
+      if (known) {
+        if (known.author?.id !== user.id) throw notHere("message");
+        return known;
+      }
+      await this.countMessage(own, user, network);
+      if (todoId && !(await own.todos.find(group.id, todoId))) throw fieldError("todoId", "This to-do is not in the group any more.");
+      const first = replyToId ? await own.messages.find(group.id, replyToId) : null;
+      const isNew = await own.messages.add({
+        id,
+        groupId: group.id,
+        authorId: user.id,
+        kind: todoId ? "todo" : "text",
+        text,
+        fileId: null,
+        todoId,
+        // Somebody can have deleted the other message in the meantime. What was written still counts.
+        replyToId: first && mayAnswerMessage({ ...first, isDeleted: first.deletedAt !== null }) ? first.id : null,
+        notice: null,
+        personId: null,
+        createdAt: new Date(),
+      });
+      // The id belongs to a message of another group.
+      if (!isNew) throw notHere("message");
+      const message = await find(own, group.id, id);
+      await own.messages.setRead(group.id, user.id, message.number);
+      return message;
+    });
+  }
+
+  async edit(user: User, group: OwnGroup, id: string, text: string): Promise<Message> {
+    await this.limiter.take(limits.changes, user.id);
+    return this.change(user, group.id, async (own) => {
+      const message = await find(own, group.id, id);
+      if (message.author?.id !== user.id || message.kind !== "text") throw new AppError("not_allowed", "You can only change your own messages.");
+      if (message.deletedAt) throw notHere("message");
+      if (message.text === text) return message;
+      if (!mayEditMessage(toMessage(message), user.id, new Date())) throw tooLateToEdit();
+      await own.messages.edit(group.id, id, text, new Date());
+      return find(own, group.id, id);
+    });
+  }
+
+  async remove(user: User, group: OwnGroup, id: string): Promise<Message> {
+    await this.limiter.take(limits.changes, user.id);
+    return this.change(user, group.id, async (own, { role }) => {
+      const message = await find(own, group.id, id);
+      if (message.deletedAt) return message;
+      if (!mayDeleteMessage(toMessage(message), { personId: user.id, isGroupOwner: role === "owner" })) {
+        throw new AppError("not_allowed", "Only who has written this message and the owner of the group can delete it.");
+      }
+      await own.messages.empty(group.id, [id], new Date());
+      return find(own, group.id, id);
+    });
+  }
+
+  async react(user: User, group: OwnGroup, id: string, emoji: ReactionEmoji, isOn: boolean): Promise<Message> {
+    await this.limiter.take(limits.changes, user.id);
+    return this.change(user, group.id, async (own) => {
+      const message = await find(own, group.id, id);
+      if (!mayAnswerMessage(toMessage(message))) throw notHere("message");
+      await own.messages.react(group.id, id, user.id, emoji, isOn);
+      return find(own, group.id, id);
+    });
+  }
+
+  /** Everything up to this number is not new any more. */
+  async read(user: User, { id }: OwnGroup, number: number): Promise<void> {
+    await this.limiter.take(limits.changes, user.id);
+    const { messages } = this.database.repositories;
+    await messages.setRead(id, user.id, Math.min(number, (await messages.stateOf(id)).number));
+  }
+
+  /** Looks inside the transaction if the person is still a member, because that can have changed a moment ago. */
+  private async change(user: User, groupId: string, work: (own: Repositories, group: OwnGroup) => Promise<StoredMessage>): Promise<Message> {
+    const message = await this.database.change(groupId, async (own) => {
+      const group = await own.groups.findOwn(user.id, groupId);
+      if (!group) throw noGroup();
+      return work(own, group);
+    });
+    return toMessage(message);
+  }
+
+  /** Inside the transaction, so a message that is sent twice or refused does not count. */
+  private async countMessage(own: Repositories, { id, visitId }: User, network: string): Promise<void> {
+    await this.limiter.takeIn(own, limits.messagesOfEverybody);
+    if (!visitId) return this.limiter.takeIn(own, limits.messagesOfPerson, id);
+    await this.limiter.takeIn(own, limits.messagesOfVisit, visitId);
+    await this.limiter.takeIn(own, limits.messagesOfDemoNetwork, network);
+  }
+}
+
+async function find({ messages }: Repositories, groupId: string, id: string): Promise<StoredMessage> {
+  const message = await messages.find(groupId, id);
+  if (!message) throw notHere("message");
+  return message;
+}

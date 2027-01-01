@@ -1,5 +1,5 @@
-import type { CategoryKind, Currency, EntryKind, FieldTimes, Priority, RepeatRule, Theme } from "@life-pulse/shared";
-import type { ColumnType } from "kysely";
+import type { CategoryKind, Currency, EntryKind, FieldTimes, NoticeKind, Priority, ReactionEmoji, RepeatRule, Theme } from "@life-pulse/shared";
+import type { ColumnType, Generated } from "kysely";
 
 /** The Postgres schema that holds every table of this app. My other apps have their own, and nothing here touches them. */
 export const schemaName = "life_pulse";
@@ -14,6 +14,10 @@ export interface Tables {
   group_members: GroupMemberTable;
   group_removals: GroupRemovalTable;
   group_invites: GroupInviteTable;
+  messages: MessageTable;
+  reactions: ReactionTable;
+  blocks: BlockTable;
+  reports: ReportTable;
   files: FileTable;
   file_removals: FileRemovalTable;
   rate_limits: RateLimitTable;
@@ -49,6 +53,8 @@ export interface GroupTable {
   is_sample: boolean;
   channel_key: string;
   created_at: Date;
+  message_number: Generated<number>;
+  message_change: Generated<number>;
 }
 
 export interface GroupMemberTable {
@@ -56,6 +62,8 @@ export interface GroupMemberTable {
   user_id: string;
   role: "owner" | "member";
   joined_at: Date;
+  read_number: Generated<number>;
+  last_seen_at: Generated<Date | null>;
 }
 
 interface GroupRemovalTable {
@@ -70,6 +78,44 @@ export interface GroupInviteTable {
   expires_at: Date;
 }
 
+export interface MessageTable {
+  id: string;
+  group_id: string;
+  number: number;
+  change: number;
+  author_id: string | null;
+  kind: "text" | "todo" | "notice";
+  text: string;
+  file_id: string | null;
+  todo_id: string | null;
+  reply_to_id: string | null;
+  notice: NoticeKind | null;
+  person_id: string | null;
+  created_at: Date;
+  edited_at: Date | null;
+  deleted_at: Date | null;
+}
+
+interface ReactionTable {
+  message_id: string;
+  user_id: string;
+  emoji: ReactionEmoji;
+  created_at: Generated<Date>;
+}
+
+/** Whom somebody does not want to see in any chat. */
+interface BlockTable {
+  user_id: string;
+  blocked_id: string;
+  created_at: Date;
+}
+
+interface ReportTable {
+  user_id: string;
+  message_id: string;
+  created_at: Date;
+}
+
 export interface UserTable {
   id: string;
   kind: "real" | "demo" | "guest" | "sample";
@@ -82,6 +128,7 @@ export interface UserTable {
   currency: Currency;
   theme: Theme;
   created_at: Date;
+  locked_at: Generated<Date | null>;
 }
 
 export interface SessionTable {

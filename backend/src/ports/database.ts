@@ -3,6 +3,7 @@ import type { EmailCodeRepository } from "./email-code-repository.ts";
 import type { FileRepository } from "./file-repository.ts";
 import type { GroupRepository } from "./group-repository.ts";
 import type { HabitRepository } from "./habit-repository.ts";
+import type { MessageRepository } from "./message-repository.ts";
 import type { MoneyRepository } from "./money-repository.ts";
 import type { ProjectRepository } from "./project-repository.ts";
 import type { RateLimitRepository } from "./rate-limit-repository.ts";
@@ -20,6 +21,7 @@ export interface Repositories {
   emailCodes: EmailCodeRepository;
   visits: VisitRepository;
   groups: GroupRepository;
+  messages: MessageRepository;
   files: FileRepository;
   rateLimits: RateLimitRepository;
   taskRuns: TaskRunRepository;

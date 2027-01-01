@@ -4,6 +4,7 @@ import { describeEmailCodes } from "./repositories/email-codes.contract.ts";
 import { describeFiles } from "./repositories/files.contract.ts";
 import { describeGroups } from "./repositories/groups.contract.ts";
 import { describeHabits } from "./repositories/habits.contract.ts";
+import { describeMessages } from "./repositories/messages.contract.ts";
 import { describeMoney } from "./repositories/money.contract.ts";
 import { describePeople } from "./repositories/people.contract.ts";
 import { describeSentAgain } from "./repositories/sent-again.contract.ts";
@@ -87,6 +88,7 @@ export function describeDatabase(name: string, open: () => Promise<Database>) {
     describeHabits(current);
     describeMoney(current);
     describeGroups(current);
+    describeMessages(current);
     describeSync(current);
     describeSentAgain(current);
   });

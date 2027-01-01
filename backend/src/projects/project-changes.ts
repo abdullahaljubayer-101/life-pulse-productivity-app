@@ -8,6 +8,7 @@ import {
   type ChangeProject,
   type NewProject,
 } from "@life-pulse/shared";
+import { addNotice } from "../chat/notices.ts";
 import { isShared, touchedParts, viewerOf, type Moment } from "../changes/moment.ts";
 import { AppError, fieldError } from "../common/errors/app-error.ts";
 import type { Repositories } from "../ports/database.ts";
@@ -23,7 +24,9 @@ export async function addProject(moment: Moment, id: string, { name, deadline, g
   if (group) requireRoomForSharedProject((await own.projects.list([group])).length);
   else requireRoomForProject((await own.projects.list([user.id])).length);
   const isNew = { finishedAt: null, createdAt: at, isSample: false, changedAt: null, fieldTimes: {} };
-  return own.projects.add([{ id, ownerId: group ?? user.id, name, deadline, ...isNew, sharedBy: group && user.id }]);
+  const isAdded = await own.projects.add([{ id, ownerId: group ?? user.id, name, deadline, ...isNew, sharedBy: group && user.id }]);
+  if (isAdded && group) await addNotice(own, group, { kind: "shared", byId: user.id, text: name });
+  return isAdded;
 }
 
 /** Every member can change a shared one. */
@@ -67,7 +70,9 @@ export async function shareProject(moment: Moment, id: string, groupId: string):
   if (isShared(moment)) throw new AppError("not_allowed", "This project belongs to another group. Please stop sharing it there first.");
   requireRoomForSharedProject((await own.projects.list([group])).length);
   requireRoomForSharedTodos((await own.todos.count(group)).all, project.todoCount);
-  return own.projects.move(user.id, id, group, user.id);
+  const isMoved = await own.projects.move(user.id, id, group, user.id);
+  if (isMoved) await addNotice(own, group, { kind: "shared", byId: user.id, text: project.name });
+  return isMoved;
 }
 
 /** Gives it back to who has shared it, also when this person has left the group. Nothing is lost, so there are no limits. */
@@ -79,7 +84,9 @@ export async function stopSharing(moment: Moment, id: string): Promise<boolean> 
     throw new AppError("not_allowed", project.sharer ? `Only ${project.sharer.name} and the owner of the group can do this.` : "Whoever has shared this project is not here any more, so it stays in the group.");
   }
   await own.sync.takeTurn(project.sharedBy!);
-  return own.projects.move(ownerId, id, project.sharedBy!, null);
+  const isMoved = await own.projects.move(ownerId, id, project.sharedBy!, null);
+  if (isMoved) await addNotice(own, ownerId, { kind: "stopped", byId: moment.user.id, text: project.name });
+  return isMoved;
 }
 
 /** Before a group is deleted. Each project goes back to who has shared it, and what has nobody goes with the group. */

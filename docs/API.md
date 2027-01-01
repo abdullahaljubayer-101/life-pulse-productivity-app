@@ -49,14 +49,14 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Phone without internet | `POST /sync` (sends what has waited, and gets everything that is new) |
 | Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/:id/leave`, `DELETE /groups/:id/members/:memberId` (remove somebody), `DELETE /groups/:id/removed/:memberId` (let them come back), `PUT, DELETE /groups/:id/invite` |
 | Invite links | `GET /invites/:code` (without a login: only the name and the number of people), `POST /invites/join` |
-| Chat | `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen` |
+| Chat | `GET /chats` (how many are new in each group, and the last message), `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen` |
 | Photos | `POST /files`, `GET /files/:id/link` |
 | Calls | `POST /groups/:id/calls`, `POST /calls/:id/join`, `POST /calls/:id/leave`, `POST /webhooks/livekit` |
 | Notifications | `GET /notifications`, `PUT /notifications/read`, `GET, PATCH /notifications/choices`, `POST, DELETE /push-targets` |
 | Payments | `POST /payments`, `GET /payments`, `GET /payments/:id`, `GET /payments/:id/receipt`, `POST /webhooks/sslcommerz`, `GET /pro`, `GET /reports/:month` |
 | System | `GET /health`, `GET /tasks/nightly`, later `GET /version` |
 
-Today the routes for accounts, the profile, the demo, to-dos, projects, habits, money, categories, the overview, the phone without internet, groups, invite links and the system exist, and `/api/docs` shows them. The rest comes with its phase.
+Today the routes for accounts, the profile, the demo, to-dos, projects, habits, money, categories, the overview, the phone without internet, groups, invite links, messages and the system exist, and `/api/docs` shows them. The rest comes with its phase.
 
 - `PUT /todos/:id/done` and `DELETE` of it set a state and do not switch it. So the same request twice does no harm. The same holds for `PUT /habits/:id/days/:day`.
 - `POST` of a new to-do, project, habit, money entry or category takes an `id`, which the app chooses once for each form. When the same person sends the same id again, for example because the answer got lost, nothing is added a second time. The thing gets what stands in the form now, and this does not count as a new thing of the day. For an id of somebody else, the answer is the same as for something that is not there. Without an `id`, the API chooses one, for phone apps from before.
@@ -68,6 +68,8 @@ Today the routes for accounts, the profile, the demo, to-dos, projects, habits, 
 - The same answer has every row that is new since the `cursor` of the last one, and the keys of what is gone. `isWhole` means that the phone starts from the beginning. `hasMore` means that it should ask again.
 - A group is not there for anybody who is not a member, whatever the request is. What changes the members of a group comes one after the other, so ten people can join at the same moment and the group never gets an eleventh.
 - A shared project and its to-dos belong to the group and not to a person. Nobody loses a project that they have brought: only this person can delete it. The owner of the group can stop the sharing, and then it goes back with all its to-dos, also to somebody who has left the group. The same happens with all shared projects when the group is deleted. Only when this person has deleted the account, the owner of the group can delete the project.
+- `GET /groups/:id/messages` gives the newest 50, with `?before=` the 50 before a number, and with `?since=` everything that is new or was changed after a change. Every message has a `number`, its place in the group, and a `change`, which goes up with everything that happens in the chat. So after a lost connection, one question brings exactly what was missed. A deleted message keeps its place and loses everything else.
+- A message that is sent twice with the same id is there once. What the app itself says, like "Rafi has joined", is a message of the kind `notice`. A to-do in the chat is a card, and always shows how the to-do is now.
 - `GET /projects`, `GET /search` and the deadlines in `GET /calendar` also have the projects of all own groups. `GET /todos`, `GET /home` and the to-dos in `GET /calendar` have only those to-dos of a group that this person should do. All others are on the page of their project.
 - A to-do of a group has no category, because each person has other ones. It can go to another project of the same group, but never out of the group.
 - An owner who leaves names the next owner. Guests of a demo and sample people can never be it. When nobody else is left, the group is deleted.

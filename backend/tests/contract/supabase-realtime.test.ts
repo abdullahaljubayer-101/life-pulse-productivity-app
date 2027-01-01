@@ -118,7 +118,11 @@ describe.skipIf(!hasRealtimeServer)("with the real server for live channels of S
   });
 
   describe("next to my other apps", () => {
-    afterEach(() => admin.query('drop policy if exists "another app: everybody reads" on realtime.messages; drop policy if exists "another app: everybody sends" on realtime.messages'));
+    const closeOtherApp = () =>
+      admin.query('drop policy if exists "another app: everybody reads" on realtime.messages; drop policy if exists "another app: everybody sends" on realtime.messages');
+    // Also before, because a run that was stopped in the middle leaves them there.
+    beforeAll(closeOtherApp);
+    afterEach(closeOtherApp);
 
     it("the file with the rules can run again, and changes nothing then", async () => {
       const before = await rulesInTheDatabase();
