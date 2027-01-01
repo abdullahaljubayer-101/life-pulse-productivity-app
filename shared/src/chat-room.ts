@@ -50,6 +50,8 @@ export interface ChatRoomState extends SavedChat {
   isLoadingOlder: boolean;
   /** Messages arrive at once. Otherwise the app asks for them from time to time. */
   isLive: boolean;
+  /** The API has live messages right now. They have a limit for each day. */
+  hasLive: boolean;
   online: string[];
   typing: string[];
   room: Seen["room"];
@@ -109,6 +111,7 @@ export class ChatRoom {
       problem: null,
       isLoadingOlder: false,
       isLive: false,
+      hasLive: true,
       online: [],
       typing: [],
       room: { messages: "enough", photos: "enough" },
@@ -131,6 +134,14 @@ export class ChatRoom {
     this.failures = 0;
     void this.look();
     void this.connect();
+    this.quietly(this.catchUp());
+    this.sendSoon(0);
+  }
+  /** The internet is back. The old connection can look alive and hear nothing any more. */
+  wake(): void {
+    if (!this.isOpen) return;
+    this.failures = 0;
+    this.startAgain();
     this.quietly(this.catchUp());
     this.sendSoon(0);
   }
@@ -217,13 +228,13 @@ export class ChatRoom {
     this.takeOne(await this.parts.ask(isOn ? "PUT" : "DELETE", `${this.path}/messages/${id}/reactions/${encodeURIComponent(emoji)}`, messageSchema));
   }
   /** The newest message is on the screen. */
-  read(): void {
+  async read(): Promise<void> {
     const number = this.state.messages.at(-1)?.number ?? 0;
     if (number <= this.readUpTo) return;
     const before = this.readUpTo;
     this.readUpTo = number;
     this.show({ reads: withRead(this.state.reads, this.parts.myId, number) }, true);
-    this.parts.ask("PUT", `${this.path}/read`, nothingSchema, { number }).catch(() => (this.readUpTo = before));
+    await this.parts.ask("PUT", `${this.path}/read`, nothingSchema, { number }).catch(() => (this.readUpTo = before));
   }
   /** Tells the others, but not with each letter. */
   typing(): void {
@@ -245,11 +256,12 @@ export class ChatRoom {
       try {
         const message = await this.parts.ask("POST", `${this.path}/messages`, messageSchema, { id, text, replyToId, todoId });
         this.sendFailures = 0;
-        this.show({ waiting: this.state.waiting.filter((one) => one.id !== id) });
+        this.show({ waiting: this.state.waiting.filter((one) => one.id !== id), problem: null });
         this.takeOne(message);
       } catch (error) {
         if (isTemporary(error)) {
           this.sendFailures += 1;
+          this.fail(error);
           this.sendSoon(pauses[Math.min(this.sendFailures, pauses.length - 1)]!);
           throw error;
         }
@@ -272,7 +284,7 @@ export class ChatRoom {
     try {
       const { online, reads, change, isLive, room } = await this.parts.ask("POST", `${this.path}/seen`, seenSchema);
       if (round !== this.round) return;
-      this.show({ online, reads: withRead(reads, this.parts.myId, this.readUpTo), room }, true);
+      this.show({ online, reads: withRead(reads, this.parts.myId, this.readUpTo), room, hasLive: isLive }, true);
       if (change > this.state.change) this.quietly(this.catchUp());
       // There is room for live messages again, for example on the next day.
       if (isLive && !this.connection && this.timers.connect === undefined) void this.connect();

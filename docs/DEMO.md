@@ -52,7 +52,7 @@ A real account has: 300 new to-dos, projects, habits, money entries and categori
 - It adds 1 plus the number of real people in the group for everything that it sends live: messages, changes, reactions, read marks and "is typing". Sample members have no connection and do not count.
 - 40,000 a day are at most 1.24 million a month. 2 million are free, and the rest is for my other apps and for people who have the same chat open on two devices.
 - "Is typing" is sent at most every 3 seconds, and stops first, at 80 percent of a limit.
-- At the limit, nothing is lost. The chat asks for new messages every 15 seconds, and the page says: "The free live messages are used up. New messages now come every 15 seconds."
+- At the limit, nothing is lost. The chat asks for new messages every 15 seconds, and the page says: "Live messages are off right now. New ones come every 15 seconds."
 
 One full call (6 people, 15 minutes) uses 90 participant minutes, so the app allows about one full call a day, or 10 calls with one other person for 7 minutes.
 

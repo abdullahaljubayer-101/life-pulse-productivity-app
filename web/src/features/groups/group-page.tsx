@@ -2,7 +2,7 @@ import {
   changeGroupSchema, groupPageSchema, groupTexts, maxGroupName, membersText, nothingSchema, projectOrder, sections, type GroupPage as Page, type Project,
 } from "@life-pulse/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FolderPlus, Plus } from "lucide-react";
+import { FolderPlus, MessageCircle, Plus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { sendToApi } from "../../api/client.ts";
@@ -16,6 +16,7 @@ import { Part } from "../../components/part.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { useForm } from "../../components/use-form.ts";
 import { groupQuery, projectsQuery, useRefreshPlans } from "../plans/plans.ts";
+import { useBack } from "../plans/use-back.ts";
 import { ProjectBlock } from "../projects/project-block.tsx";
 import { InvitePart } from "./invite-part.tsx";
 import { LeavePart } from "./leave-part.tsx";
@@ -31,10 +32,15 @@ export function GroupPage() {
 function OneGroup({ page, projects }: { page: Page; projects: Project[] }) {
   const { group, removed } = page;
   const { id, name, members, isOwner } = group;
+  const back = useBack({ to: "/groups", name: sections.groups.name });
   return (
     <>
-      <PageHeader title={name} color="groups" back={{ to: "/groups", name: sections.groups.name }}>
+      <PageHeader title={name} color="groups" back={back}>
         <p>{membersText(members.length)}</p>
+        <ButtonLink to={`/groups/${id}/chat`} look="block-primary" className="self-start">
+          <MessageCircle aria-hidden size={20} />
+          Open the chat
+        </ButtonLink>
       </PageHeader>
       <div className="grid items-start gap-x-10 gap-y-8 px-1 pt-2 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-8">

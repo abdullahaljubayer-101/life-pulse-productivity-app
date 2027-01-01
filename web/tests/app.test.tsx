@@ -114,7 +114,7 @@ const publicPages = ["/", "/forgot", "/login", "/signup"];
 /** Without the menu, because somebody without an account can open it too. */
 const pagesWithoutMenu = [...publicPages, "/join"];
 const privatePages = [
-  "/add", "/calendar", "/calendar?day=DAY", "/groups", "/groups/ID", "/groups/new", "/habits", "/habits/ID", "/habits/new", "/home", "/join", "/money", "/money/ID", "/money/new",
+  "/add", "/calendar", "/calendar?day=DAY", "/groups", "/groups/ID", "/groups/ID/chat", "/groups/new", "/habits", "/habits/ID", "/habits/new", "/home", "/join", "/money", "/money/ID", "/money/new",
   "/money?month=MONTH", "/projects", "/projects/ID", "/projects/ID/edit", "/projects/new", "/projects/new?group=ID", "/search",
   "/settings", "/settings/categories", "/todos", "/todos/ID", "/todos/new", "/todos/new?day=DAY", "/todos/new?project=ID",
 ];

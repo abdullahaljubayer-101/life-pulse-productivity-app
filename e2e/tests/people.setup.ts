@@ -1,5 +1,6 @@
-import { writeFileSync } from "node:fs";
-import { expect, test as setup } from "@playwright/test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { expect, test as setup, type APIRequestContext } from "@playwright/test";
 import { ask, makeAccount, makeGroup, savedAs, savedGroup } from "../people.ts";
 
 setup("a visitor of the demo", async ({ page }) => {
@@ -20,7 +21,22 @@ setup("a person with an account and a group", async ({ context, playwright, base
   const { group: joined } = await ask<{ group: { members: { id: string; name: string }[] } }>(friend, "POST", "/invites/join", { code: group.code });
   const rafi = joined.members.find(({ name }) => name === "Rafi")!;
   await ask(friend, "POST", "/todos", { title: "Look for a hotel", projectId: project.id });
-  await ask(context.request, "POST", "/todos", { title: "Buy the train tickets", projectId: project.id, assigneeId: rafi.id, dueTime: null });
+  const todo = await ask<{ id: string }>(context.request, "POST", "/todos", { title: "Buy the train tickets", projectId: project.id, assigneeId: rafi.id, dueTime: null });
+
+  // A chat with everything that can stand in one.
+  const say = (from: APIRequestContext, message: object) => ask<{ id: string }>(from, "POST", `/groups/${group.id}/messages`, { id: randomUUID(), ...message });
+  const bus = await say(friend, { text: "I found a bus for Friday, 10 pm from Dhaka. See https://example.com/buses/sylhet" });
+  await say(context.request, { text: "Nice!\nHow much is a seat?", replyToId: bus.id });
+  const wrong = await say(friend, { text: "৳1,100" });
+  await ask(friend, "DELETE", `/groups/${group.id}/messages/${wrong.id}`);
+  const price = await say(friend, { text: "৳1,200 each. I can book five." });
+  await ask(context.request, "PUT", `/groups/${group.id}/messages/${price.id}/reactions/${encodeURIComponent("👍")}`);
+  await ask(friend, "PUT", `/groups/${group.id}/messages/${price.id}/reactions/${encodeURIComponent("🎉")}`);
+  const photo = { name: "tea.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/tea.jpg") };
+  const sent = await friend.post(`/api/groups/${group.id}/photos`, { headers: { "X-Life-Pulse": "1" }, multipart: { id: randomUUID(), text: "The tea gardens", photo } });
+  expect(sent.ok(), await sent.text()).toBe(true);
+  const last = await ask<{ number: number }>(context.request, "POST", `/groups/${group.id}/messages`, { id: randomUUID(), todoId: todo.id });
+  await friend.put(`/api/groups/${group.id}/read`, { headers: { "X-Life-Pulse": "1" }, data: { number: last.number } });
   await friend.dispose();
   writeFileSync(savedGroup, JSON.stringify(group));
 });

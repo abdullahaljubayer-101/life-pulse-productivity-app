@@ -1,6 +1,6 @@
 import {
   countAfter, countWhen, dayIn, dayOfHabit, firstCategories, monthAfter, monthOf, nextAfterFinishing, projectOrder, ruleFrom, type Category,
-  type CategoryKind, type Currency, type Entry, type GroupPage, type Habit, type Member, type MoneyCategory, type MoneyMonth, type Project, type RepeatChoice, type Step, type Todo,
+  type CategoryKind, type Currency, type Entry, type GroupPage, type Habit, type Member, type Message, type MoneyCategory, type MoneyMonth, type Project, type ReactionEmoji, type RepeatChoice, type Seen, type Step, type Todo,
 } from "../src/index.ts";
 
 // To-dos, projects, habits, money and categories as the API answers them, for the tests of both apps. The real rules are
@@ -81,6 +81,24 @@ export const anEntry = (fields: Partial<Entry> = {}): Entry => ({
 /** The person of the tests, in both apps. */
 export const myId = "4c1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f";
 export const aMember = (name: string, fields: Partial<Member> = {}): Member => ({ id: newId(), name, kind: "person", isOwner: false, ...fields });
+export const aMessage = (fields: Partial<Message> = {}): Message => ({
+  id: newId(),
+  groupId: newId(),
+  number: 1,
+  change: 1,
+  kind: "text",
+  author: null,
+  text: "Hello",
+  photo: null,
+  todo: null,
+  notice: null,
+  replyTo: null,
+  reactions: [],
+  createdAt: new Date().toISOString(),
+  editedAt: null,
+  isDeleted: false,
+  ...fields,
+});
 /** A group of Tisha. Without other members, she is alone in it. */
 export function aGroup({ name = "Weekend Team", isOwner = true, others = [], ...fields }: { name?: string; isOwner?: boolean; others?: Member[] } & Partial<GroupPage> = {}): GroupPage {
   const members = [aMember("Tisha", { id: myId, isOwner }), ...others];
@@ -106,7 +124,78 @@ export function fakePlans() {
     ),
     /** How many samples the API says were changed. */
     changedSamples: 0,
+    /** The chat of each group. */
+    messages: [] as Message[],
+    reads: [] as { groupId: string; personId: string; number: number }[],
+    online: [] as string[],
+    room: { messages: "enough", photos: "enough" } as Seen["room"],
+    /** Somebody writes. */
+    say: (groupId: string, author: Member, text: string, fields: Partial<Message> = {}): Message => {
+      const own = plans.messages.filter((one) => one.groupId === groupId);
+      const message = aMessage({
+        groupId, text, author: { id: author.id, name: author.name, kind: author.kind }, number: own.length + 1, change: changeOf(groupId) + 1, ...fields,
+      });
+      plans.messages.push(message);
+      return message;
+    },
     answer,
+  };
+  const changeOf = (groupId: string) => Math.max(0, ...plans.messages.filter((one) => one.groupId === groupId).map(({ change }) => change));
+  const changeMessage = (id: string, change: (message: Message) => Partial<Message>): Message => {
+    const next = (one: Message) => ({ ...one, ...change(one), change: changeOf(one.groupId) + 1 });
+    plans.messages = plans.messages.map((one) => (one.id === id ? next(one) : one));
+    return plans.messages.find((one) => one.id === id)!;
+  };
+  /** The routes of a chat, like the real API answers them. Live messages are off. */
+  const chatAnswer = (method: string, groupId: string, part: string, id: string, query: string, input: Input, emoji: string): object | null | undefined => {
+    const all = plans.messages.filter((one) => one.groupId === groupId).sort((a, b) => a.number - b.number);
+    switch (`${method} ${part}`) {
+      case "GET messages": {
+        const change = changeOf(groupId);
+        const [, since] = /since=(\d+)/.exec(query) ?? [];
+        const [, start = Infinity] = /before=(\d+)/.exec(query) ?? [];
+        if (since) return { messages: all.filter((one) => one.change > Number(since)).sort((a, b) => a.change - b.change), change, hasMore: false, firstNumber: 1 };
+        const before = all.filter(({ number }) => number < Number(start));
+        return { messages: before.slice(-50), change, hasMore: before.length > 50, firstNumber: 1 };
+      }
+      case "POST messages": {
+        const first = all.find((one) => one.id === input.replyToId);
+        const todo = plans.todos.find((one) => one.id === input.todoId);
+        return (
+          all.find((one) => one.id === input.id) ??
+          plans.say(groupId, aMember("Tisha", { id: myId }), input.text as string, {
+            id: input.id as string,
+            kind: todo ? "todo" : "text",
+            todo: todo ? { id: todo.id, title: todo.title, isDone: todo.completedAt !== null, assignee: todo.assignee } : null,
+            replyTo: first ? { id: first.id, author: first.author, text: first.text, hasPhoto: first.photo !== null, isDeleted: false } : null,
+          })
+        );
+      }
+      case "PATCH messages":
+        return changeMessage(id, () => ({ text: input.text as string, editedAt: new Date().toISOString() }));
+      case "PUT messages":
+      case "DELETE messages":
+        if (!emoji) return changeMessage(id, () => ({ text: "", photo: null, todo: null, replyTo: null, reactions: [], isDeleted: true }));
+        return changeMessage(id, ({ reactions }) => {
+          const people = reactions.find((one) => one.emoji === emoji)?.people.filter((one) => one !== myId) ?? [];
+          const others = reactions.filter((one) => one.emoji !== emoji);
+          const now = method === "PUT" ? [...people, myId] : people;
+          return { reactions: now.length > 0 ? [...others, { emoji: emoji as ReactionEmoji, people: now }] : others };
+        });
+      case "POST seen":
+        return { online: plans.online, reads: plans.reads.flatMap(({ groupId: one, ...read }) => (one === groupId ? [read] : [])), change: changeOf(groupId), isLive: false, room: plans.room };
+      case "POST channel":
+        return { live: null };
+      case "POST typing":
+        return null;
+      case "PUT read":
+        plans.reads = [...plans.reads.filter((one) => one.groupId !== groupId || one.personId !== myId), { groupId, personId: myId, number: input.number as number }];
+        return null;
+      case "GET photos":
+        return { url: `https://project.supabase.co/${id}.jpg`, expiresAt: new Date(Date.now() + 300_000).toISOString() };
+      default:
+        return undefined;
+    }
   };
 
   const counted = (project: Project): Project => {
@@ -193,7 +282,11 @@ export function fakePlans() {
   function answer(route: string, input: Input = {}): object | null | undefined {
     const [method, address = ""] = route.split(" ");
     const [path = "", query = ""] = address.split("?");
-    const [, kind = "", id = "", part = "", partId = ""] = path.split("/");
+    const [, kind = "", id = "", part = "", partId = "", , emoji = ""] = path.split("/");
+    if (kind === "groups" && ["messages", "seen", "channel", "typing", "read", "photos"].includes(part)) {
+      if (!plans.groups.some(({ group }) => group.id === id)) throw new Error("This group is gone. Give the route an answer of its own.");
+      return chatAnswer(method!, id, part, partId, query, input, decodeURIComponent(emoji));
+    }
     // A form that is sent again has the same id, and changes what was saved already.
     const { todos, projects, habits, entries, categories, moneyCategories } = plans;
     const isAgain = [todos, projects, habits, entries, categories, moneyCategories].some((all) => all.some((one) => one.id === input.id));
@@ -298,6 +391,15 @@ export function fakePlans() {
         plans.budgets[part] = input.amount as number | null;
         return { month: part, ...input };
 
+      case "GET chats":
+        return {
+          chats: plans.groups.map(({ group }) => {
+            const all = plans.messages.filter(({ groupId }) => groupId === group.id);
+            const readNumber = plans.reads.find((one) => one.groupId === group.id && one.personId === myId)?.number ?? 0;
+            const isNew = ({ number, author, kind }: Message) => number > readNumber && author?.id !== myId && kind !== "notice";
+            return { groupId: group.id, unread: all.filter(isNew).length, readNumber, change: changeOf(group.id), last: all.at(-1) ?? null };
+          }),
+        };
       case "GET groups":
         return id ? plans.groups.find(({ group }) => group.id === id) : { groups: plans.groups.map(({ group }) => group) };
       case "POST groups": {

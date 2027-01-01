@@ -1,10 +1,13 @@
-import { sections } from "@life-pulse/shared";
+import { allUnread, sections, unreadLabel } from "@life-pulse/shared";
+import { useQuery } from "@tanstack/react-query";
 import { House, Plus, Search, type LucideIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router";
 import { Logo } from "../components/logo.tsx";
 import { ProblemBar } from "../components/problem-bar.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
+import { Unread } from "../components/unread.tsx";
+import { chatsQuery } from "../features/plans/plans.ts";
 import { DemoBar } from "../features/session/demo-bar.tsx";
 import { MyAvatar } from "../features/session/my-avatar.tsx";
 import { useProfile } from "../features/session/use-session.ts";
@@ -24,6 +27,8 @@ export function AppFrame() {
   const { pathname } = useLocation();
   const content = useRef<HTMLElement>(null);
   const shownPath = useRef(pathname);
+  // A chat is as high as the window. Its messages scroll, and the field stays where it is.
+  const isChat = useMatch("/groups/:id/chat") !== null;
 
   // The browser does not notice that the page has changed. Moving the focus lets a screen reader read the new one.
   // It happens before the page is shown, so it never takes an input away from somebody who types already. A page like
@@ -35,7 +40,7 @@ export function AppFrame() {
   }, [pathname]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-7xl">
+    <div className={`mx-auto flex max-w-7xl ${isChat ? "h-dvh" : "min-h-dvh"}`}>
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-20 focus:rounded-full focus:bg-text focus:px-5 focus:py-3 focus:text-background"
@@ -43,12 +48,12 @@ export function AppFrame() {
         Skip to the content
       </a>
       <SideMenu />
-      <main ref={content} id="content" tabIndex={-1} className="outline-none flex min-w-0 grow flex-col gap-4 p-4 pb-28 md:py-6 md:pr-6 md:pb-6">
+      <main ref={content} id="content" tabIndex={-1} className={`outline-none flex min-w-0 grow flex-col p-4 md:gap-4 md:py-6 md:pr-6 ${isChat ? "pb-0" : "gap-4 pb-28"} md:pb-6`}>
         <DemoBar />
         <Outlet />
       </main>
       <ProblemBar />
-      <BottomBar />
+      {!isChat && <BottomBar />}
       <ScrollRestoration />
     </div>
   );
@@ -73,6 +78,7 @@ function SideMenu() {
               >
                 <Icon aria-hidden size={20} />
                 {name}
+                {to === "/groups" && <NewMessages className="ml-auto" />}
               </NavLink>
             </li>
           ))}
@@ -92,6 +98,13 @@ function SideMenu() {
   );
 }
 
+/** How many messages are new in all groups together. */
+function NewMessages({ className }: { className: string }) {
+  const { data } = useQuery(chatsQuery);
+  const unread = allUnread(data?.chats ?? []);
+  return <Unread count={unread} label={unreadLabel(unread)} className={className} />;
+}
+
 /** Calendar, projects and habits are inside To-dos on a phone. */
 const insideTodos = ["/todos", "/calendar", "/projects", "/habits"];
 
@@ -104,10 +117,11 @@ function BottomBar() {
         <Link
           to={to}
           aria-current={isHere ? "page" : undefined}
-          className={`flex min-h-14 flex-col items-center justify-center gap-1 text-xs ${isHere ? "font-semibold" : "text-quiet-text"}`}
+          className={`relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs ${isHere ? "font-semibold" : "text-quiet-text"}`}
         >
           <Icon aria-hidden size={22} />
           {name}
+          {to === "/groups" && <NewMessages className="absolute top-0.5 left-[calc(50%+0.35rem)]" />}
         </Link>
       </li>
     );

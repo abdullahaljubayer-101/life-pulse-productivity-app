@@ -1,6 +1,7 @@
 import {
   calendarSchema,
   categoriesSchema,
+  chatsSchema,
   entrySchema,
   groupPageSchema,
   groupsSchema,
@@ -54,6 +55,12 @@ export const groupsQuery = queryOptions({
 });
 export const groupQuery = (id: string) =>
   queryOptions({ queryKey: [...plansKey, "group", id], queryFn: () => getFromApi(`/groups/${id}`, groupPageSchema) });
+/** How many messages are new in each group. Nothing calls the app when it is not open, so it asks now and then. */
+export const chatsQuery = queryOptions({
+  queryKey: [...plansKey, "chats"],
+  queryFn: () => getFromApi("/chats", chatsSchema),
+  refetchInterval: 60_000,
+});
 export const habitsQuery = queryOptions({
   queryKey: [...plansKey, "habits"],
   queryFn: () => getFromApi("/habits", habitsSchema),

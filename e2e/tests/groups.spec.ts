@@ -3,6 +3,12 @@ import { makeAccount, password } from "../people.ts";
 
 const tick = (page: Page, name: string) => page.locator("label", { has: page.getByRole("checkbox", { name, exact: true }) }).click();
 
+/** The list leads to the chat, and the top of the chat to the group. */
+const openGroup = async (page: Page) => {
+  await page.getByRole("link", { name: /^Trip to Sylhet/ }).click();
+  await page.getByRole("link", { name: "People and projects" }).click();
+};
+
 test("two people plan a trip: a link, a shared project, a given to-do, and what stays at the end", async ({ page, browser }) => {
   await makeAccount(page.request, "Tisha");
   await page.goto("/groups");
@@ -25,7 +31,7 @@ test("two people plan a trip: a link, a shared project, a given to-do, and what 
   await other.getByRole("button", { name: "Log in" }).click();
   await other.getByRole("button", { name: "Join as Rafi" }).click();
   await expect(other.getByRole("heading", { level: 1, name: "Trip to Sylhet" })).toBeVisible();
-  await expect(other.getByText("2 members")).toBeVisible();
+  await expect(other.getByText("Tisha has made the group")).toBeVisible();
 
   // Tisha brings a project of her own, and gives a to-do to Rafi.
   await page.goto("/projects");
@@ -53,7 +59,7 @@ test("two people plan a trip: a link, a shared project, a given to-do, and what 
   await expect(other.getByText("Only Tisha can delete this project, because Tisha has shared it.")).toBeVisible();
   const project = other.url();
   await other.goto("/groups");
-  await other.getByRole("link", { name: /^Trip to Sylhet/ }).click();
+  await openGroup(other);
   await other.getByRole("button", { name: "Leave the group" }).click();
   await other.getByRole("group", { name: "Leave the group" }).getByRole("button", { name: "Leave the group" }).click();
   await expect(other.getByText("No groups yet")).toBeVisible();
@@ -62,7 +68,7 @@ test("two people plan a trip: a link, a shared project, a given to-do, and what 
   await other.context().close();
 
   await page.goto("/groups");
-  await page.getByRole("link", { name: /^Trip to Sylhet/ }).click();
+  await openGroup(page);
   await page.getByRole("button", { name: "Leave and delete the group" }).click();
   await page.getByRole("group", { name: "Leave and delete the group" }).getByRole("button", { name: "Delete the group" }).click();
   await expect(page.getByText("No groups yet")).toBeVisible();

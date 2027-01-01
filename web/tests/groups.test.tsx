@@ -114,7 +114,7 @@ describe("an invite link", () => {
     const { pathNow } = await openApp("/join/ABCDE-23456");
     expect(await screen.findByText(/3 people are in it/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Join as Tisha" }));
-    await waitFor(() => expect(pathNow()).toBe(`/groups/${page.group.id}`));
+    await waitFor(() => expect(pathNow()).toBe(`/groups/${page.group.id}/chat`));
     await heading("Weekend Team");
   });
 

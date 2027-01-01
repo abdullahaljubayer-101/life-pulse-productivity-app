@@ -191,5 +191,7 @@ Approved on 31 December 2026.
 | The pass has the public role `anon` and a list of channels | The Supabase project is shared with my other apps. A copied pass is worth no more than the public key |
 | Members can only listen on the channel. Only the API sends, also "is typing" | Nobody can fake a message, and nobody can use up the free messages without being counted |
 | The API counts live deliveries (messages x people), not only messages | Supabase counts this way. A limit for messages alone would fail in a group of 30 |
+| Each group counts its changes, and a live message is only used when it is the next one | Live messages can get lost or come in another order. With a gap, the app asks the API, so both people always see the same |
+| A chat behind another tab or app does not listen | It would use up live messages that nobody reads, and others would believe that the person is there |
 | At the limit, the chat gets slower and does not stop | A message is always saved. Only the live part has a free limit |
 | A guest of the demo has a second cookie | The guest and Nadia can be signed in in two tabs of one browser, and no token is ever in the reach of JavaScript |

@@ -68,7 +68,7 @@ function Invitation({ code, invite }: { code: string; invite: InvitePreview }) {
     mutationFn: () => sendToApi("POST", "/invites/join", groupPageSchema, { code }),
     onSuccess: async ({ group }) => {
       await queryClient.invalidateQueries({ queryKey: plansKey, refetchType: "all" });
-      await navigate(`/groups/${group.id}`, { replace: true });
+      await navigate(`/groups/${group.id}/chat`, { replace: true });
     },
   });
   return (

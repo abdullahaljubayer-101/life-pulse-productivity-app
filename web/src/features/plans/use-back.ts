@@ -13,7 +13,7 @@ const names: Record<string, string> = {
 /** Give it to a link as its state. The next page then knows where somebody has come from. */
 export function useHere(): { back: Back } {
   const { pathname, search } = useLocation();
-  return { back: { to: pathname + search, name: names[pathname.split("/")[1]!] ?? "Back" } };
+  return { back: { to: pathname + search, name: pathname.endsWith("/chat") ? "Chat" : (names[pathname.split("/")[1]!] ?? "Back") } };
 }
 
 /** One to-do can be opened from many pages. `usual` is for somebody who opens its address directly. */

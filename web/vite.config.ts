@@ -16,7 +16,10 @@ function liveHeaders(): Record<string, string> {
   // A computer has no certificate, so this one would lock the browser out.
   const local = Object.fromEntries(all.filter(([key]) => key !== "Strict-Transport-Security"));
   // Without Supabase, the API keeps photos in memory and writes them into the address itself.
-  local["Content-Security-Policy"] = local["Content-Security-Policy"]!.replace("img-src ", "img-src data: ");
+  // With its test servers, they stand on this computer too.
+  local["Content-Security-Policy"] = local["Content-Security-Policy"]!
+    .replace("img-src ", "img-src data: http://localhost:54321 ")
+    .replace("connect-src ", "connect-src ws://localhost:54321 ");
   return local;
 }
 

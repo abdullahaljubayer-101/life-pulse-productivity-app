@@ -94,6 +94,8 @@ describe("the chat of two people", () => {
     for (const each of [one, two]) each.room.open();
     await Promise.all([isLive(one), isLive(two)]);
     await vi.waitFor(() => expect(one.net.asked.length + two.net.asked.length).toBeGreaterThanOrEqual(8));
+    // What they ask at the start is over after a moment.
+    await wait(100);
     one.net.asked.length = two.net.asked.length = 0;
 
     one.room.send({ text: " Hello " });
@@ -124,8 +126,8 @@ describe("the chat of two people", () => {
     two.room.send({ text: "Here" });
     await vi.waitFor(() => expect(one.shown()).toEqual(["Here"]));
     expect(one.room.getState().typing).toEqual([]);
-    one.room.read();
-    one.room.read();
+    void one.room.read();
+    void one.room.read();
     const { number } = one.room.getState().messages.at(-1)!;
     await vi.waitFor(() => expect(two.room.getState().reads).toContainEqual({ personId: tishasId, number }));
     expect(one.net.asked.filter((route) => route === "PUT /read")).toHaveLength(1);
@@ -163,6 +165,22 @@ describe("the chat of two people", () => {
     await vi.waitFor(() => expect(two.room.getState().waiting).toEqual([]));
     expect(two.shown()).toEqual(["one", "two", "three"]);
     expect((await read(tisha!, group)).messages.filter(({ kind }) => kind === "text")).toHaveLength(3);
+    two.room.stop();
+  });
+
+  it("goes on at once when the internet is back, also when the old connection still looks alive", async () => {
+    const two = await openApp(rafi!);
+    two.room.open();
+    await isLive(two);
+    two.net.isOn = false;
+    two.room.send({ text: "later" });
+    await vi.waitFor(() => expect(two.room.getState().problem?.code).toBe("no_connection"));
+    await say(tisha!, group, "Hello");
+    two.net.isOn = true;
+    two.room.wake();
+    await vi.waitFor(() => expect(two.shown()).toEqual(["Hello", "later"]));
+    await isLive(two);
+    expect(two.room.getState().problem).toBeNull();
     two.room.stop();
   });
 
@@ -271,7 +289,7 @@ describe("the chat of two people", () => {
         else if (what === 5) await room.remove(one.id).catch(ignore);
         else if (what === 6) await room.react(one.id, reactionEmojis[random(6)]!, random(3) > 0).catch(ignore);
         else if (what === 7) net.isOn = !net.isOn;
-        else room.read();
+        else void room.read();
         if (random(3) === 0) await new Promise((resolve) => setTimeout(resolve, random(5)));
       }
       for (const { room, net } of apps) {

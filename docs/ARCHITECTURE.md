@@ -168,7 +168,9 @@ Supabase checks a pass only when somebody joins, so an open connection would go 
 3. Everybody asks for the new channel. Members get it, the removed person gets 404.
 4. Nothing is ever sent on the old channel again. So the removed person hears nothing from the first second, and all API calls are refused too.
 
-**After a lost connection** the app asks for all messages after the last number it has. Each message has a number that counts up inside its group, so a gap is easy to see.
+**After a lost connection** the app asks for everything that has changed after the last change it knows. Changes are counted inside each group, so a gap is easy to see. A live message is only used when it is the very next one. Otherwise the app asks the API what is missing.
+
+**One chat for both apps:** `ChatRoom` in [shared/src/chat-room.ts](../shared/src/chat-room.ts) puts together what the API answers, what comes live and what still waits to be sent. The web app and the phone app only draw it. Its tests run against the real API, with connections that lose messages.
 
 **Who may listen: two rules in the shared project.** They are in [realtime.sql](../backend/database/realtime.sql), and both are only about names that start with `life-pulse:`. The first one lets a person listen on the channels that stand in the pass. The second one keeps these channels closed when another app of mine gets a wide rule later.
 

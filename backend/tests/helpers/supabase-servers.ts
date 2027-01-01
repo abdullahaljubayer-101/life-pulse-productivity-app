@@ -27,8 +27,8 @@ export function signToken(secret: string, content: object): string {
 /** One server for live channels can serve many projects, and finds them by this name. */
 const realtimeHost = "realtime-dev.localhost";
 
-/** In a Supabase project, all servers answer at one address, each below a path of its own. This one does the same. */
-export async function startProject(): Promise<{ url: string; close: () => void }> {
+/** In a Supabase project, all servers answer at one address, each below a path of its own. This one does the same. Without a port, it takes a free one. */
+export async function startProject(port = 0): Promise<{ url: string; close: () => void }> {
   const server: Server = createServer((incoming, answer) => {
     const [, name, rest] = /^\/(auth|storage|realtime)\/v1(.*)$/.exec(incoming.url ?? "") ?? [];
     if (!name) return void answer.writeHead(404).end();
@@ -51,7 +51,7 @@ export async function startProject(): Promise<{ url: string; close: () => void }
     socket.on("error", () => target.destroy());
     target.on("error", () => socket.destroy());
   });
-  await new Promise<void>((resolve) => server.listen(0, resolve));
+  await new Promise<void>((resolve) => server.listen(port, resolve));
   return { url: `http://localhost:${(server.address() as AddressInfo).port}`, close: () => void server.close() };
 }
 

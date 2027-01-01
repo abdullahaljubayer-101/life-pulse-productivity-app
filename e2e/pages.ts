@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { savedGroup, type savedAs } from "./people.ts";
 
 interface PageToCheck {
@@ -32,8 +32,10 @@ const openHabit = async (page: Page, name: string) => {
   await page.getByRole("heading", { name: "The last days" }).waitFor();
 };
 
+/** The link and the address are only known after the person with the group was made. */
+const readGroup = () => JSON.parse(readFileSync(savedGroup, "utf8")) as { id: string; code: string };
 const openGroup = async (page: Page) => {
-  await page.getByRole("link", { name: /^Family trip/ }).click();
+  await page.goto(`/groups/${readGroup().id}`);
   await page.getByRole("heading", { name: "Members" }).waitFor();
   await page.getByRole("link", { name: /^Sylhet in spring/ }).waitFor();
 };
@@ -42,10 +44,18 @@ const openSharedProject = async (page: Page) => {
   await page.getByRole("link", { name: /^Sylhet in spring/ }).click();
   await page.getByText("For Rafi").waitFor();
 };
-/** The link is only known after the person with the group was made. */
+const openChat = async (page: Page) => {
+  await page.getByRole("link", { name: /^Family trip/ }).click();
+  await page.getByText("Seen by Rafi").waitFor();
+  // The photo is there, and not only its place.
+  await expect(page.getByAltText("Photo of Rafi")).toHaveJSProperty("complete", true);
+};
+const openMessage = async (page: Page, text: string) => {
+  await openChat(page);
+  await page.getByRole("button", { name: new RegExp(`^More for the message.*${text}`) }).click();
+};
 const openInvite = async (page: Page) => {
-  const { code } = JSON.parse(readFileSync(savedGroup, "utf8")) as { code: string };
-  await page.goto(`/join/${code}`);
+  await page.goto(`/join/${readGroup().code}`);
   await page.getByText("2 people are in it.", { exact: false }).waitFor();
 };
 
@@ -152,6 +162,27 @@ export const pages: Record<string, PageToCheck> = {
       await page.getByRole("button", { name: "Remove Rafi" }).click();
       await page.getByRole("button", { name: "Leave the group" }).click();
       await page.getByLabel("Who is the owner after you?").waitFor();
+    },
+  },
+  chat: { path: "/groups", as: "person", prepare: openChat },
+  "chat-message": { path: "/groups", as: "person", prepare: (page) => openMessage(page, "I can book five") },
+  "chat-delete": {
+    path: "/groups",
+    as: "person",
+    prepare: async (page) => {
+      await openMessage(page, "How much");
+      await page.getByRole("button", { name: "Delete", exact: true }).click();
+    },
+  },
+  "chat-answer": {
+    path: "/groups",
+    as: "person",
+    prepare: async (page) => {
+      await openMessage(page, "I can book five");
+      await page.getByRole("button", { name: "Answer", exact: true }).click();
+      await page.getByLabel("Message", { exact: true }).fill("Yes please, book them. I bring the money tomorrow, and the tickets for the boat too.");
+      await page.getByRole("button", { name: "Send a to-do" }).click();
+      await page.getByRole("button", { name: /^Buy the train tickets/ }).waitFor();
     },
   },
   join: { path: "/join" },

@@ -1,6 +1,7 @@
 import { accountTexts, sessionSchema, type Profile } from "@life-pulse/shared";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { getFromApi } from "../../api/client.ts";
+import { stopChats } from "../chat/rooms.ts";
 
 /** Who uses the app now. */
 export interface Session {
@@ -28,6 +29,7 @@ const ended = (before: Session | undefined): Session => ({
 
 /** Forgets everything that belongs to the person before. */
 export function endSession(queryClient: QueryClient, farewell?: string): void {
+  stopChats(queryClient);
   queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== key[0] });
   queryClient.setQueryData<Session>(key, (before) => (farewell ? { profile: null, farewell } : ended(before)));
 }

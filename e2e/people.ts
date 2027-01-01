@@ -37,7 +37,7 @@ export async function makeAccount(request: APIRequestContext, name = "Tisha"): P
 }
 
 /** Asks the API as the person who is logged in there. */
-export async function ask<Answer>(request: APIRequestContext, method: "POST" | "PUT", path: string, data: object = {}): Promise<Answer> {
+export async function ask<Answer>(request: APIRequestContext, method: "POST" | "PUT" | "DELETE", path: string, data: object = {}): Promise<Answer> {
   const answer = await request.fetch(`/api${path}`, { method, data, headers: { "X-Life-Pulse": "1" } });
   expect(answer.ok(), await answer.text()).toBe(true);
   return (await answer.json()) as Answer;

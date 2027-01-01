@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 4173;
+/** With the test servers of Supabase, the chat is live, and logins and photos are real. Without them, the API keeps it all in memory. */
+const supabase = process.env.TEST_REALTIME_URL ? "http://localhost:54321" : null;
 
 // Safari is here because iPhones use it for every web page.
 export default defineConfig({
@@ -20,8 +22,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Without settings, the API keeps everything in memory, so each run starts empty.
-      command: "npm start --workspace backend",
+      // Without a database, the API keeps everything in memory, so each run starts empty.
+      command: supabase ? "bash e2e/start-with-supabase.sh" : "npm start --workspace backend",
       cwd: "..",
       url: "http://localhost:3001/api/health",
       reuseExistingServer: !process.env.CI,
