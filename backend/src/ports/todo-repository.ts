@@ -1,4 +1,5 @@
-import type { Priority, RepeatRule, Step } from "@life-pulse/shared";
+import type { FieldTimes, Priority, RepeatRule, Step } from "@life-pulse/shared";
+import type { Changed } from "./sync-repository.ts";
 
 export interface StoredTodo {
   id: string;
@@ -23,6 +24,8 @@ export interface StoredTodo {
   /** The finished to-do that this one came after, because it repeats. At most one comes after each. */
   followsId: string | null;
   steps: Step[];
+  /** When each part was changed last, for a change that comes late from a phone. */
+  fieldTimes: FieldTimes;
 }
 
 interface Named {
@@ -49,6 +52,7 @@ export interface TodoRepository {
   findFollower(ownerId: string, id: string): Promise<TodoWithNames | null>;
 
   listAll(ownerId: string): Promise<TodoWithNames[]>;
+  listChanged(ownerId: string, changed: Changed): Promise<StoredTodo[]>;
   /** All open ones, and those that were finished since this moment. */
   listCurrent(ownerId: string, finishedSince: Date): Promise<TodoWithNames[]>;
   listOfProject(ownerId: string, projectId: string): Promise<TodoWithNames[]>;
@@ -61,7 +65,7 @@ export interface TodoRepository {
   /** `steps` replaces all of them. */
   change(ownerId: string, id: string, change: TodoChange): Promise<boolean>;
   remove(ownerId: string, id: string): Promise<boolean>;
-  removeOfProject(ownerId: string, projectId: string): Promise<void>;
+  removeOfProject(ownerId: string, projectId: string, until: Date): Promise<void>;
 
   countSamples(ownerId: string): Promise<SampleCount>;
   removeSamples(ownerId: string): Promise<void>;

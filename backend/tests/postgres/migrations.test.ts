@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPostgresDatabase } from "../../src/adapters/postgres/database.ts";
 import { migrations } from "../../src/adapters/postgres/migrations/index.ts";
 import { migrateToLatest } from "../../src/adapters/postgres/migrator.ts";
-import type { CategoryTable, Tables } from "../../src/adapters/postgres/schema.ts";
+import type { Tables } from "../../src/adapters/postgres/schema.ts";
 import type { User } from "../../src/ports/user-repository.ts";
 import { createPgliteKysely } from "../helpers/databases.ts";
 import { aPerson, noon } from "../helpers/people.ts";
-import { aProject, aStep, aTodo } from "../helpers/todos.ts";
 
 describe("migrations", () => {
   let db: Kysely<Tables>;
@@ -17,6 +16,40 @@ describe("migrations", () => {
     db = createPgliteKysely();
   });
   afterEach(() => db.destroy());
+
+  type Row = Record<string, unknown>;
+  /** What an older version of the API writes. It does not know the newer columns, and the repositories of today do. */
+  const insert = async (table: string, ...rows: Row[]) => {
+    await (db as unknown as Kysely<Record<string, Row>>).insertInto(table).values(rows).execute();
+  };
+  /** A project with one to-do that has one step. */
+  async function addPlans({ id: owner_id }: User, category_id: string | null) {
+    const [project, todo] = [randomUUID(), randomUUID()];
+    const sample = { owner_id, created_at: noon, is_sample: false };
+    await insert("projects", { ...sample, id: project, name: "Trip" });
+    await insert("todos", { ...sample, id: todo, project_id: project, category_id, title: "Buy milk", notes: "", priority: "normal" });
+    await insert("todo_steps", { id: randomUUID(), todo_id: todo, position: 0, title: "One", is_done: false });
+    return { project, todo };
+  }
+  async function allRows() {
+    const { rows: tables } = await sql<{ name: string }>`
+      select table_name as name from information_schema.tables
+      where table_schema = 'life_pulse' and table_name not like 'kysely_%' order by 1`.execute(db);
+    const content: Record<string, Row[]> = {};
+    for (const { name } of tables) {
+      const { rows } = await sql<{ row: Row }>`select to_jsonb(one) as row from ${sql.id("life_pulse", name)} as one order by ctid`.execute(db);
+      content[name] = rows.map(({ row }) => row);
+    }
+    return content;
+  }
+  /** New columns and new rows are fine. What was there has to look as before. */
+  async function expectSame(before: Record<string, Row[]>) {
+    const after = await allRows();
+    for (const [table, rows] of Object.entries(before)) {
+      expect(rows.length).toBeLessThanOrEqual(after[table]!.length);
+      for (const row of rows) expect(after[table]).toContainEqual(expect.objectContaining(row));
+    }
+  }
 
   it("run once each", async () => {
     expect(await migrateToLatest(db)).toEqual(Object.keys(migrations));
@@ -55,21 +88,18 @@ describe("migrations", () => {
 
   it("give the first money categories to people who have to-dos already, and leave every row as it is", async () => {
     await migrateToLatest(db, "0003-todos");
-    const { users, projects, todos, categories } = createPostgresDatabase(db).repositories;
+    const { users, categories } = createPostgresDatabase(db).repositories;
     const [tisha, rafi] = [aPerson(), aPerson()];
     for (const person of [tisha, rafi]) await users.create(person);
-    // What the version of the API before this one writes. It does not know the kind.
-    const [home, food] = [randomUUID(), randomUUID()];
-    const older = db as unknown as Kysely<{ categories: Omit<CategoryTable, "kind"> }>;
     const row = { owner_id: tisha.id, created_at: noon };
-    await older.insertInto("categories").values([{ ...row, id: home, name: "Home" }, { ...row, id: food, name: "Food" }]).execute();
-    const trip = aProject(tisha);
-    await projects.add([trip]);
-    await todos.add([aTodo(tisha, { categoryId: food, projectId: trip.id, steps: [aStep("one")] }), aTodo(rafi, { completedAt: noon })]);
-    const before = [await users.find(tisha.id), await todos.listAll(tisha.id), await todos.listAll(rafi.id), await projects.list(tisha.id)];
+    const food = randomUUID();
+    await insert("categories", { ...row, id: randomUUID(), name: "Home" }, { ...row, id: food, name: "Food" });
+    await addPlans(tisha, food);
+    await addPlans(rafi, null);
+    const before = await allRows();
 
-    expect(await migrateToLatest(db)).toEqual(["0004-habits-money"]);
-    expect([await users.find(tisha.id), await todos.listAll(tisha.id), await todos.listAll(rafi.id), await projects.list(tisha.id)]).toEqual(before);
+    expect(await migrateToLatest(db, "0004-habits-money")).toEqual(["0004-habits-money"]);
+    await expectSame(before);
     const names = async (person: User, kind: CategoryKind) =>
       (await categories.list(person.id)).flatMap((one) => (one.kind === kind ? [one.name] : [])).sort();
     expect(await names(tisha, "todo")).toEqual(["Food", "Home"]);
@@ -80,8 +110,44 @@ describe("migrations", () => {
     }
 
     // The older version stays live until the new one takes its place.
-    await older.insertInto("categories").values({ ...row, id: randomUUID(), name: "Rent" }).execute();
+    await insert("categories", { ...row, id: randomUUID(), name: "Rent" });
     expect(await names(tisha, "todo")).toEqual(["Food", "Home", "Rent"]);
+  });
+
+  it("prepare everything for phones without internet, and leave every row as it is", async () => {
+    await migrateToLatest(db, "0004-habits-money");
+    const database = createPostgresDatabase(db);
+    const { users, sync, todos, projects, habits } = database.repositories;
+    const tisha = aPerson();
+    await users.create(tisha);
+    const plans = await addPlans(tisha, null);
+    const habit = randomUUID();
+    const sample = { created_at: noon, is_sample: false };
+    await insert("habits", { ...sample, id: habit, owner_id: tisha.id, name: "Read", goal: 1, unit: "", round: 1 });
+    const day = { habit_id: habit, count: 1, goal: 1, round: 1, tap_ids: [] };
+    await insert("habit_days", { ...day, day: "2027-01-09" });
+    await insert("money_entries", { ...sample, id: randomUUID(), owner_id: tisha.id, kind: "spending", amount: 5, currency: "BDT", note: "", day: "2027-01-09" });
+    await insert("budgets", { owner_id: tisha.id, currency: "BDT", month: "2027-01-01", amount: 5, is_sample: false });
+    const before = await allRows();
+
+    expect(await migrateToLatest(db)).toEqual(["0005-sync"]);
+    await expectSame(before);
+    expect(await sync.state(tisha.id)).toEqual({ version: 0, prunedVersion: 0 });
+    expect(await todos.find(tisha.id, plans.todo)).toMatchObject({ title: "Buy milk", fieldTimes: {} });
+
+    // The version of the API that is still live knows nothing of all this. A phone notices its changes all the same.
+    const all = async (from: number) => ({ from, to: (await sync.state(tisha.id)).version, after: "", limit: 100 });
+    await insert("habit_days", { ...day, day: "2027-01-10" });
+    expect(await habits.listChangedDays(tisha.id, await all(0))).toMatchObject([{ habitId: habit, day: "2027-01-10", tickedAt: null }]);
+    const now = await sync.state(tisha.id);
+    await sql`delete from life_pulse.projects where id = ${plans.project}`.execute(db);
+    expect((await todos.listChanged(tisha.id, await all(now.version))).map(({ id, projectId }) => [id, projectId])).toEqual([[plans.todo, null]]);
+    expect(await sync.listDeletions(tisha.id, await all(now.version))).toEqual([{ kind: "projects", key: plans.project }]);
+    expect(await projects.list(tisha.id)).toEqual([]);
+
+    // Nothing in the new tables holds up the end of an account.
+    await users.remove(tisha.id);
+    for (const rows of Object.values(await allRows())) expect(rows).toEqual([]);
   });
 
   it("are missed by the health check until they have run", async () => {

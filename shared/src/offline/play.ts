@@ -1,5 +1,5 @@
 import { dayIn, type Day } from "../days.ts";
-import { changeDue, changeSteps, nextIdOf, nextTodoOf, noDate } from "../due.ts";
+import { changeDue, changeSteps, nextTodoOf, noDate, withNextIds } from "../due.ts";
 import { dayAfterTap, daysWithNewGoal, missingPastDays, requireDayToTick, requireRunning, type SavedDay } from "../habit-days.ts";
 import type { HabitTap } from "../habit-rules.ts";
 import { requireBudgetMonth, requireEntryDay } from "../money-rules.ts";
@@ -121,8 +121,8 @@ const players: Players = {
       putRow(data, "todos", { ...todo, completedAt: at, changedAt: at });
       const next = nextTodoOf(todo, today);
       if (!next) return;
-      const follower = { ...todo, ...next, completedAt: null, createdAt: at, changedAt: null };
-      while (data.todos.has(follower.id)) follower.id = nextIdOf(follower.id);
+      let follower = { ...todo, ...next, completedAt: null, createdAt: at, changedAt: null };
+      while (data.todos.has(follower.id)) follower = { ...follower, ...withNextIds(follower) };
       putRow(data, "todos", follower);
       return;
     }

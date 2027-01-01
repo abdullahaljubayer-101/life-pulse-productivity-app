@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { longestWaitInDays } from "@life-pulse/shared";
 import { describeError } from "../common/errors/describe-error.ts";
 import { FilesService } from "../files/files.service.ts";
 import type { Database } from "../ports/database.ts";
@@ -7,6 +8,15 @@ import { DATABASE } from "../ports/tokens.ts";
 const taskName = "nightly-cleanup";
 /** The database removes everything of these visits in one step, so it is not too much at once. */
 const visitsInOneStep = 25;
+
+const days = (count: number) => count * 24 * 60 * 60 * 1000;
+/**
+ * The API refuses a change that has waited on a phone for more than 60 days. It remembers the changes that it has saved
+ * for clearly longer, so none of them can come again after it was forgotten.
+ */
+export const daysToRememberChanges = longestWaitInDays + 10;
+/** A phone that was away for longer gets everything again, so it needs no marks of what is gone. */
+const daysToRememberDeletions = 60;
 
 /**
  * Removes what has ended. Every step only takes what is over already, so it can run at any time and as often as it likes.
@@ -38,13 +48,15 @@ export class CleanupService {
   }
 
   private async removeEverythingOver(): Promise<void> {
-    const { emailCodes, rateLimits, sessions } = this.database.repositories;
+    const { emailCodes, rateLimits, sessions, sync } = this.database.repositories;
     const now = new Date();
     const removed = {
       visits: await this.try("visits", () => this.removeEndedVisits(now)),
       sessions: await this.try("sessions", () => sessions.removeExpired(now)),
       codes: await this.try("codes", () => emailCodes.removeExpired(now)),
       limits: await this.try("limits", () => rateLimits.deleteExpired(now)),
+      changes: await this.try("changes", () => sync.forgetChanges(new Date(now.getTime() - days(daysToRememberChanges)))),
+      deletions: await this.try("deletions", () => sync.forgetDeletions(new Date(now.getTime() - days(daysToRememberDeletions)))),
       // The last one, because the steps before put files on the list.
       files: await this.try("files", () => this.files.cleanUp()),
     };

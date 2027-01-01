@@ -12,7 +12,7 @@ type Own = Pick<Repositories, "categories" | "projects" | "todos" | "habits" | "
 /** Everybody starts with these, in the same step that makes the person. So nobody ever sees an empty app. */
 export async function addFirstThings(own: Own, owner: User): Promise<void> {
   const categories = categoryKinds.flatMap((kind) =>
-    firstCategories[kind].map((name): StoredCategory => ({ id: randomUUID(), ownerId: owner.id, kind, name, createdAt: owner.createdAt })),
+    firstCategories[kind].map((name): StoredCategory => ({ id: randomUUID(), ownerId: owner.id, kind, name, createdAt: owner.createdAt, fieldTimes: {} })),
   );
   await own.categories.add(categories);
   await addSamples(own, owner, owner.createdAt, { todos: true, habits: true, money: true });

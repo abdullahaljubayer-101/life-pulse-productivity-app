@@ -6,6 +6,7 @@ import type { MoneyRepository } from "./money-repository.ts";
 import type { ProjectRepository } from "./project-repository.ts";
 import type { RateLimitRepository } from "./rate-limit-repository.ts";
 import type { SessionRepository } from "./session-repository.ts";
+import type { SyncRepository } from "./sync-repository.ts";
 import type { TaskRunRepository } from "./task-run-repository.ts";
 import type { TodoRepository } from "./todo-repository.ts";
 import type { UserRepository } from "./user-repository.ts";
@@ -25,6 +26,7 @@ export interface Repositories {
   todos: TodoRepository;
   habits: HabitRepository;
   money: MoneyRepository;
+  sync: SyncRepository;
 }
 
 export interface Database {
@@ -39,6 +41,12 @@ export interface Database {
    * Use only the repositories that `work` receives: the others would wait for a connection that this one holds.
    */
   transaction<T>(work: (repositories: Repositories) => Promise<T>): Promise<T>;
+
+  /**
+   * The same for everything that changes the things of one person: to-dos, projects, habits, money and categories. Such
+   * changes come one after the other, so the phones of this person never miss one.
+   */
+  change<T>(ownerId: string, work: (repositories: Repositories) => Promise<T>): Promise<T>;
 
   /** Makes a small real query. Throws when the database cannot answer or its tables are missing. */
   check(): Promise<void>;

@@ -3,6 +3,7 @@ import { sql, type Insertable, type Kysely, type SelectQueryBuilder } from "kyse
 import type { EntryWithCategory, MoneyRepository, StoredBudget, StoredEntry } from "../../../ports/money-repository.ts";
 import type { MoneyEntryTable, Tables } from "../schema.ts";
 import { anywhere, dayAsText, timeAsText } from "./days.ts";
+import { idOf, isChanged, plainText } from "./sync.ts";
 
 // Postgres hands out a `bigint` as text, because it can be bigger than a number of JavaScript. The biggest amount and the
 // number of entries are limited, so every sum still fits, and `Number` changes nothing.
@@ -14,7 +15,7 @@ export function createMoneyRepository(db: Kysely<Tables>): MoneyRepository {
   const selectBudgets = (ownerId: string) =>
     db
       .selectFrom("budgets")
-      .select(["owner_id", "currency", "amount", "is_sample"])
+      .select(["owner_id", "currency", "amount", "is_sample", "changed_at"])
       .select(sql<string>`to_char(month, 'YYYY-MM')`.as("in_month"))
       .where("owner_id", "=", ownerId);
 
@@ -32,6 +33,12 @@ export function createMoneyRepository(db: Kysely<Tables>): MoneyRepository {
 
     async listAll(ownerId) {
       return (await select(ownerId).execute()).map(toEntry);
+    },
+
+    async listChanged(ownerId, changed) {
+      const key = idOf("money_entries");
+      const rows = await select(ownerId).where(isChanged("money_entries", key, changed)).orderBy(plainText(key)).limit(changed.limit).execute();
+      return rows.map(toEntry);
     },
 
     async listOfDays(ownerId, from, to, currency) {
@@ -114,11 +121,16 @@ export function createMoneyRepository(db: Kysely<Tables>): MoneyRepository {
       return rows.map(({ currency }) => currency);
     },
 
-    async change(ownerId, id, { categoryId, changedAt, ...change }) {
+    async change(ownerId, id, { categoryId, changedAt, fieldTimes, ...change }) {
       const { numUpdatedRows } = await db
         .updateTable("money_entries")
         // The names that are left are the same in the table.
-        .set({ ...change, changed_at: changedAt, ...(categoryId !== undefined && { category_id: categoryId }) })
+        .set({
+          ...change,
+          changed_at: changedAt,
+          ...(categoryId !== undefined && { category_id: categoryId }),
+          ...(fieldTimes !== undefined && { field_times: JSON.stringify(fieldTimes) }),
+        })
         .where("id", "=", id)
         .where("owner_id", "=", ownerId)
         .executeTakeFirst();
@@ -134,12 +146,12 @@ export function createMoneyRepository(db: Kysely<Tables>): MoneyRepository {
       return numDeletedRows > 0n;
     },
 
-    async setBudget({ ownerId, currency, month, amount, isSample }) {
+    async setBudget({ ownerId, currency, month, amount, isSample, changedAt }) {
       await db
         .insertInto("budgets")
-        .values({ owner_id: ownerId, currency, month: firstDayOf(month), amount, is_sample: isSample })
+        .values({ owner_id: ownerId, currency, month: firstDayOf(month), amount, is_sample: isSample, changed_at: changedAt })
         .onConflict((conflict) =>
-          conflict.columns(["owner_id", "currency", "month"]).doUpdateSet({ amount, is_sample: isSample }),
+          conflict.columns(["owner_id", "currency", "month"]).doUpdateSet({ amount, is_sample: isSample, changed_at: changedAt }),
         )
         .execute();
     },
@@ -156,6 +168,12 @@ export function createMoneyRepository(db: Kysely<Tables>): MoneyRepository {
 
     async listBudgets(ownerId) {
       return (await selectBudgets(ownerId).orderBy("currency").orderBy("budgets.month").execute()).map(toBudget);
+    },
+
+    async listChangedBudgets(ownerId, changed) {
+      const key = sql`currency || ' ' || to_char(month, 'YYYY-MM')`;
+      const rows = await selectBudgets(ownerId).where(isChanged("budgets", key, changed)).orderBy(plainText(key)).limit(changed.limit).execute();
+      return rows.map(toBudget);
     },
 
     async countSamples(ownerId) {
@@ -193,6 +211,7 @@ function selectEntries(db: Kysely<Tables>) {
       "money_entries.created_at",
       "money_entries.is_sample",
       "money_entries.changed_at",
+      "money_entries.field_times",
     ])
     .select([dayAsText("money_entries.day").$notNull().as("day"), timeAsText("money_entries.time").as("time")]);
 }
@@ -214,6 +233,7 @@ const toEntry = (row: Row): EntryWithCategory => ({
   createdAt: row.created_at,
   isSample: row.is_sample,
   changedAt: row.changed_at,
+  fieldTimes: row.field_times,
 });
 
 const toRow = (entry: StoredEntry): Insertable<MoneyEntryTable> => ({
@@ -229,6 +249,7 @@ const toRow = (entry: StoredEntry): Insertable<MoneyEntryTable> => ({
   created_at: entry.createdAt,
   is_sample: entry.isSample,
   changed_at: entry.changedAt,
+  field_times: JSON.stringify(entry.fieldTimes),
 });
 
 interface BudgetRow {
@@ -236,12 +257,14 @@ interface BudgetRow {
   currency: Currency;
   amount: string | null;
   is_sample: boolean;
+  changed_at: Date | null;
   in_month: string;
 }
-const toBudget = ({ owner_id, currency, amount, is_sample, in_month }: BudgetRow): StoredBudget => ({
+const toBudget = ({ owner_id, currency, amount, is_sample, changed_at, in_month }: BudgetRow): StoredBudget => ({
   ownerId: owner_id,
   currency,
   month: in_month,
   amount: amount === null ? null : Number(amount),
   isSample: is_sample,
+  changedAt: changed_at,
 });

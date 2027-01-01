@@ -1,4 +1,5 @@
-import type { Currency, EntryKind } from "@life-pulse/shared";
+import type { Currency, EntryKind, FieldTimes } from "@life-pulse/shared";
+import type { Changed } from "./sync-repository.ts";
 import type { SampleCount } from "./todo-repository.ts";
 
 export interface StoredEntry {
@@ -19,6 +20,8 @@ export interface StoredEntry {
   isSample: boolean;
   /** When the person has last changed it. */
   changedAt: Date | null;
+  /** When each part was changed last, for a change that comes late from a phone. */
+  fieldTimes: FieldTimes;
 }
 
 interface Named {
@@ -26,7 +29,7 @@ interface Named {
   name: string;
 }
 export type EntryWithCategory = StoredEntry & { category: Named | null };
-export type EntryChange = Partial<Pick<StoredEntry, "kind" | "amount" | "categoryId" | "note" | "day" | "time">> & { changedAt: Date };
+export type EntryChange = Partial<Pick<StoredEntry, "kind" | "amount" | "categoryId" | "note" | "day" | "time" | "fieldTimes">> & { changedAt: Date };
 
 /** Counts from its month on, until there is one for a later month. */
 export interface StoredBudget {
@@ -37,6 +40,8 @@ export interface StoredBudget {
   /** `null` means that there is no budget from this month on. */
   amount: number | null;
   isSample: boolean;
+  /** When the person has set it. */
+  changedAt: Date | null;
 }
 
 interface Sums {
@@ -53,6 +58,7 @@ export interface MoneyRepository {
   add(entries: StoredEntry[]): Promise<boolean>;
   find(ownerId: string, id: string): Promise<EntryWithCategory | null>;
   listAll(ownerId: string): Promise<EntryWithCategory[]>;
+  listChanged(ownerId: string, changed: Changed): Promise<StoredEntry[]>;
   /** The ones from `from` to `to`, in one currency or in all of them. */
   listOfDays(ownerId: string, from: string, to: string, currency?: Currency): Promise<EntryWithCategory[]>;
   /** The ones with this text in their note or in the name of their category, the newest day first. */
@@ -74,6 +80,7 @@ export interface MoneyRepository {
   /** The one that counts in this month: its own, or the last one before it. */
   findBudget(ownerId: string, currency: Currency, month: string): Promise<StoredBudget | null>;
   listBudgets(ownerId: string): Promise<StoredBudget[]>;
+  listChangedBudgets(ownerId: string, changed: Changed): Promise<StoredBudget[]>;
 
   /** Only the entries. A budget is a number that stands next to them. */
   countSamples(ownerId: string): Promise<SampleCount>;

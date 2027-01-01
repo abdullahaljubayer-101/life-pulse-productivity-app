@@ -24,8 +24,8 @@ export function describeTodos(database: () => Database) {
       await categories.add([aCategory(tisha, "home"), aCategory(tisha, "Study")]);
       expect((await categories.list(tisha.id)).map(({ name }) => name).sort()).toEqual(["Home", "Study", "Work"]);
 
-      expect(await categories.rename(tisha.id, work.id, "HOME")).toBe(false);
-      expect(await categories.rename(tisha.id, home.id, "HOME")).toBe(true);
+      expect(await categories.rename(tisha.id, work.id, "HOME", {})).toBe(false);
+      expect(await categories.rename(tisha.id, home.id, "HOME", {})).toBe(true);
       expect(await categories.find(tisha.id, home.id)).toEqual({ ...home, name: "HOME" });
     });
 
@@ -38,8 +38,8 @@ export function describeTodos(database: () => Database) {
       await categories.add([aCategory(tisha, "GIFTS", "income")]);
       const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
       expect((await categories.list(tisha.id)).sort(byId)).toEqual([...gifts, other].sort(byId));
-      expect(await categories.rename(tisha.id, other.id, "gifts")).toBe(false);
-      expect(await categories.rename(tisha.id, gifts[0]!.id, "Other")).toBe(true);
+      expect(await categories.rename(tisha.id, other.id, "gifts", {})).toBe(false);
+      expect(await categories.rename(tisha.id, gifts[0]!.id, "Other", {})).toBe(true);
     });
 
     it("belong to one person", async () => {
@@ -48,7 +48,7 @@ export function describeTodos(database: () => Database) {
       const home = aCategory(tisha, "Home");
       await categories.add([home]);
       expect(await categories.find(rafi.id, home.id)).toBeNull();
-      await categories.rename(rafi.id, home.id, "Mine");
+      await categories.rename(rafi.id, home.id, "Mine", {});
       expect(await categories.remove(rafi.id, home.id)).toBe(false);
       expect(await categories.list(tisha.id)).toEqual([home]);
     });
@@ -103,9 +103,9 @@ export function describeTodos(database: () => Database) {
       expect(await projects.remove(tisha.id, trip.id)).toBe(true);
       expect(await todos.listOfProject(tisha.id, trip.id)).toEqual([]);
 
-      await todos.removeOfProject(rafi.id, move.id);
+      await todos.removeOfProject(rafi.id, move.id, noon);
       expect(titles(await todos.listAll(tisha.id))).toEqual(["pack", "paint"]);
-      await todos.removeOfProject(tisha.id, move.id);
+      await todos.removeOfProject(tisha.id, move.id, noon);
       expect(titles(await todos.listAll(tisha.id))).toEqual(["pack"]);
     });
 

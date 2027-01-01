@@ -7,29 +7,24 @@ import {
   monthAfter,
   monthOf,
   monthsBefore,
-  requireBudgetMonth,
-  requireEntryDay,
-  requireRoomForEntry,
   type Budget,
   type ChangeEntry,
   type Day,
   type Entry,
-  type EntryKind,
   type MoneyMonth,
   type MoneyOverview,
   type Month,
   type NewEntry,
   type SetBudget,
 } from "@life-pulse/shared";
-import { fieldError } from "../common/errors/app-error.ts";
+import { Changes } from "../changes/changes.ts";
 import { notHere } from "../common/request/id.pipe.ts";
-import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { toEntry } from "./entry-answers.ts";
+import { addEntry, changeEntry, removeEntry, setBudget } from "./money-changes.ts";
 
 /**
  * Every method takes the session, so nobody can ask for the money of somebody else. All sums are in the currency that the
@@ -39,7 +34,7 @@ import { toEntry } from "./entry-answers.ts";
 export class MoneyService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
-    private readonly limiter: Limiter,
+    private readonly changes: Changes,
   ) {}
 
   /** The numbers of the month that it is now for this person. */
@@ -86,60 +81,32 @@ export class MoneyService {
   }
 
   async show({ user }: Pick<CurrentSession, "user">, id: string): Promise<Entry> {
-    return toEntry((await this.database.repositories.money.find(user.id, id)) ?? noEntry());
+    const entry = await this.database.repositories.money.find(user.id, id);
+    if (!entry) throw noEntry();
+    return toEntry(entry);
   }
 
   async add(current: CurrentSession, { id = randomUUID(), ...input }: NewEntry): Promise<Entry> {
-    const { user } = current;
-    const { money } = this.database.repositories;
-    // The answer to the first try got lost, so the app sends it again.
-    if (await money.find(user.id, id)) return this.change(current, id, input);
-    await this.limiter.take(newThingsOf(user), user.id);
-    requireRoomForEntry(await money.count(user.id));
-    requireEntryDay(input.day, todayOf(user));
-    await this.requireCategory(user, input.categoryId, input.kind);
-    const entry = { id, ownerId: user.id, ...input, createdAt: new Date(), isSample: false, changedAt: null };
-    // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
-    return (await money.add([entry])) ? this.show({ user }, id) : this.change(current, id, input);
+    // The id is there when the answer to the first try got lost, so the app sends it again.
+    await this.changes.now(current.user, async (moment) => (await addEntry(moment, id, input)) || changeEntry(moment, id, input));
+    return this.show(current, id);
   }
 
-  async change({ user }: CurrentSession, id: string, input: ChangeEntry): Promise<Entry> {
-    await this.limiter.take(limits.changes, user.id);
-    const { money } = this.database.repositories;
-    const before = (await money.find(user.id, id)) ?? noEntry();
-    // An entry keeps its day when only something else changes, also when the time zone is another one now.
-    if (input.day !== undefined && input.day !== before.day) requireEntryDay(input.day, todayOf(user));
-    const kind = input.kind ?? before.kind;
-    if (input.categoryId) await this.requireCategory(user, input.categoryId, kind);
-    // Spending and income have categories of their own.
-    const losesCategory = kind !== before.kind && input.categoryId === undefined;
-    await money.change(user.id, id, { ...input, ...(losesCategory && { categoryId: null }), changedAt: new Date() });
-    return this.show({ user }, id);
+  async change(current: CurrentSession, id: string, input: ChangeEntry): Promise<Entry> {
+    await this.changes.now(current.user, (moment) => changeEntry(moment, id, input));
+    return this.show(current, id);
   }
 
   async remove({ user }: CurrentSession, id: string): Promise<void> {
-    await this.limiter.take(limits.changes, user.id);
-    if (!(await this.database.repositories.money.remove(user.id, id))) throw notHere("entry");
+    if (!(await this.changes.now(user, (moment) => removeEntry(moment, id)))) throw noEntry();
   }
 
-  /** Counts from this month on, until the next month that has one of its own. */
-  async setBudget({ user }: CurrentSession, month: Month, { amount, currency }: SetBudget): Promise<Budget> {
-    await this.limiter.take(limits.changes, user.id);
-    requireBudgetMonth(month, todayOf(user));
-    await this.database.repositories.money.setBudget({ ownerId: user.id, currency, month, amount, isSample: false });
-    return { month, amount, currency };
-  }
-
-  private async requireCategory({ id }: User, categoryId: string | null, kind: EntryKind): Promise<void> {
-    if (categoryId === null) return;
-    const category = await this.database.repositories.categories.find(id, categoryId);
-    if (category?.kind !== kind) throw fieldError("categoryId", "Please choose from the list.");
+  async setBudget({ user }: CurrentSession, month: Month, input: SetBudget): Promise<Budget> {
+    await this.changes.now(user, (moment) => setBudget(moment, month, input));
+    return { month, ...input };
   }
 }
 
 const nothing = { spent: 0, income: 0 };
 const todayOf = ({ timeZone }: User): Day => dayIn(timeZone, new Date());
-
-const noEntry = (): never => {
-  throw notHere("entry");
-};
+const noEntry = () => notHere("entry");

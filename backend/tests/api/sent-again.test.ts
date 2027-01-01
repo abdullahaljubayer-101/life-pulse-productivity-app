@@ -4,6 +4,7 @@ import { newId } from "@life-pulse/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
+import { Limiter } from "../../src/limits/limiter.ts";
 import type { Database } from "../../src/ports/database.ts";
 import { refusalOf, type Device } from "../helpers/devices.ts";
 import { signedIn } from "../helpers/signed-in.ts";
@@ -74,15 +75,12 @@ describe.each(forms)("a form for $path that is sent again, because the answer go
   });
 
   it("counts as one new thing of the day", async () => {
-    const takesRoom = vi.spyOn(database.repositories.rateLimits, "hit");
-    const newThings = () => new Set(takesRoom.mock.calls.map(([{ bucket }]) => bucket.split(":")[0]!));
+    const counted = vi.spyOn(Limiter.prototype, "takeIn");
     const id = newId();
     await send({ ...input, id });
-    const [forNew] = newThings();
-    takesRoom.mockClear();
+    expect(counted.mock.calls.map(([, { name }]) => name)).toEqual(["new-things:person"]);
     await send({ ...input, id });
-    expect(newThings().size).toBeGreaterThan(0);
-    expect(newThings()).not.toContain(forNew);
+    expect(counted).toHaveBeenCalledTimes(1);
   });
 
   it("still adds a new one each time for a phone app from before, which sends no id", async () => {

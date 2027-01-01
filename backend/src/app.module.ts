@@ -2,6 +2,7 @@ import { Module, type MiddlewareConsumer, type NestModule } from "@nestjs/common
 import { APP_FILTER, APP_GUARD, APP_PIPE } from "@nestjs/core";
 import { AuthModule } from "./auth/auth.module.ts";
 import { CategoriesModule } from "./categories/categories.module.ts";
+import { ChangesModule } from "./changes/changes.module.ts";
 import { ErrorFilter } from "./common/errors/error.filter.ts";
 import { AppVersionGuard } from "./common/guards/app-version.guard.ts";
 import { RequestIdMiddleware } from "./common/request/request-id.middleware.ts";
@@ -29,6 +30,7 @@ import { TodosModule } from "./todos/todos.module.ts";
     ConfigModule,
     InfrastructureModule,
     LimitsModule,
+    ChangesModule,
     SessionsModule,
     HealthModule,
     AuthModule,

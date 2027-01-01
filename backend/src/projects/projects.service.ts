@@ -1,21 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { requireRoomForProject, type ChangeProject, type NewProject, type Project, type Todo } from "@life-pulse/shared";
+import type { ChangeProject, NewProject, Project, Todo } from "@life-pulse/shared";
+import { Changes } from "../changes/changes.ts";
 import { notHere } from "../common/request/id.pipe.ts";
-import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { toTodo } from "../todos/todo-answers.ts";
 import { toProject } from "./project-answers.ts";
+import { addProject, changeProject, removeProject } from "./project-changes.ts";
 
 /** Every method takes the session, so nobody can ask for the projects of somebody else. */
 @Injectable()
 export class ProjectsService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
-    private readonly limiter: Limiter,
+    private readonly changes: Changes,
   ) {}
 
   async list({ user }: CurrentSession): Promise<Project[]> {
@@ -23,55 +23,31 @@ export class ProjectsService {
   }
 
   /** The project with all its to-dos. */
-  async show({ user }: CurrentSession, id: string): Promise<{ project: Project; todos: Todo[] }> {
-    const { projects, todos } = this.database.repositories;
-    const project = await projects.find(user.id, id);
-    if (!project) throw notHere("project");
-    return { project: toProject(project), todos: (await todos.listOfProject(user.id, id)).map(toTodo) };
+  async show(current: CurrentSession, id: string): Promise<{ project: Project; todos: Todo[] }> {
+    const project = await this.find(current, id);
+    return { project, todos: (await this.database.repositories.todos.listOfProject(current.user.id, id)).map(toTodo) };
   }
 
-  async add(current: CurrentSession, { id = randomUUID(), name, deadline }: NewProject): Promise<Project> {
-    const { user } = current;
-    const { projects } = this.database.repositories;
-    // The answer to the first try got lost, so the app sends it again.
-    if (await projects.find(user.id, id)) return this.change(current, id, { name, deadline });
-    await this.limiter.take(newThingsOf(user), user.id);
-    requireRoomForProject((await projects.list(user.id)).length);
-    const project = {
-      id,
-      ownerId: user.id,
-      name,
-      deadline,
-      finishedAt: null,
-      createdAt: new Date(),
-      isSample: false,
-      changedAt: null,
-    };
-    // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
-    if (!(await projects.add([project]))) return this.change(current, id, { name, deadline });
-    return toProject({ ...project, todoCount: 0, doneCount: 0 });
+  async add(current: CurrentSession, { id = randomUUID(), ...input }: NewProject): Promise<Project> {
+    // The id is there when the answer to the first try got lost, so the app sends it again.
+    await this.changes.now(current.user, async (moment) => (await addProject(moment, id, input)) || changeProject(moment, id, input));
+    return this.find(current, id);
   }
 
-  async change({ user }: CurrentSession, id: string, { name, deadline, isFinished }: ChangeProject): Promise<Project> {
-    await this.limiter.take(limits.changes, user.id);
-    const { projects } = this.database.repositories;
-    const now = new Date();
-    await projects.change(user.id, id, {
-      ...(name !== undefined && { name }),
-      ...(deadline !== undefined && { deadline }),
-      ...(isFinished !== undefined && { finishedAt: isFinished ? now : null }),
-      changedAt: now,
-    });
-    const project = await projects.find(user.id, id);
-    if (!project) throw notHere("project");
+  async change(current: CurrentSession, id: string, input: ChangeProject): Promise<Project> {
+    await this.changes.now(current.user, (moment) => changeProject(moment, id, input));
+    return this.find(current, id);
+  }
+
+  async remove({ user }: CurrentSession, id: string, isWithTodos: boolean): Promise<void> {
+    if (!(await this.changes.now(user, (moment) => removeProject(moment, id, isWithTodos)))) throw noProject();
+  }
+
+  private async find({ user }: CurrentSession, id: string): Promise<Project> {
+    const project = await this.database.repositories.projects.find(user.id, id);
+    if (!project) throw noProject();
     return toProject(project);
   }
-
-  async remove({ user }: CurrentSession, id: string, todosToo: boolean): Promise<void> {
-    await this.limiter.take(limits.changes, user.id);
-    await this.database.transaction(async ({ projects, todos }) => {
-      if (todosToo) await todos.removeOfProject(user.id, id);
-      if (!(await projects.remove(user.id, id))) throw notHere("project");
-    });
-  }
 }
+
+const noProject = () => notHere("project");

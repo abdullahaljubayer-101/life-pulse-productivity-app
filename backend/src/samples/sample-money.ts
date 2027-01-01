@@ -81,7 +81,7 @@ export function sampleMoney(owner: User, categories: StoredCategory[], now: Date
     // The first one in the list is the newest one of its day.
     createdAt: new Date(now.getTime() - place),
     isSample: true,
-    changedAt: null,
+    changedAt: null, fieldTimes: {},
   });
   const on = (inMonth: string, { date }: Sample): Day => `${inMonth}-${String(date).padStart(2, "0")}`;
 
@@ -92,6 +92,6 @@ export function sampleMoney(owner: User, categories: StoredCategory[], now: Date
   ];
   return {
     entries: entries.map(({ sample, on }, place) => toEntry(sample, on, place)),
-    budget: { ownerId, currency, month: monthAfter(month, -monthsBefore.length), amount: inSmallest(budget), isSample: true },
+    budget: { ownerId, currency, month: monthAfter(month, -monthsBefore.length), amount: inSmallest(budget), isSample: true, changedAt: null },
   };
 }

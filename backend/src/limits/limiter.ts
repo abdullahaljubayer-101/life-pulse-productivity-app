@@ -1,7 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { AppError } from "../common/errors/app-error.ts";
 import { Secrets } from "../common/secrets.ts";
-import type { Database } from "../ports/database.ts";
+import type { Database, Repositories } from "../ports/database.ts";
+import type { RateLimitRepository } from "../ports/rate-limit-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { Limit } from "./limits.ts";
 
@@ -17,27 +18,33 @@ export class Limiter {
   ) {}
 
   /** Counts one use by `who` and throws when there were too many. */
-  async take({ name, max, seconds, reason }: Limit, ...who: string[]): Promise<void> {
+  async take(limit: Limit, ...who: string[]): Promise<void> {
+    const { rateLimits } = this.database.repositories;
+    try {
+      const hits = await this.count(rateLimits, limit, who);
+      // A new window is a good moment to forget the old ones, so the table stays small without an extra job.
+      if (hits === 1) await rateLimits.deleteExpired(new Date());
+    } catch (cause) {
+      if (cause instanceof AppError) throw cause;
+      throw new AppError("unavailable", "The database is not ready. Please try again in a minute.", { cause });
+    }
+  }
+
+  /** The same inside a transaction. When something else stops the transaction, this use does not count. */
+  async takeIn({ rateLimits }: Pick<Repositories, "rateLimits">, limit: Limit, ...who: string[]): Promise<void> {
+    await this.count(rateLimits, limit, who);
+  }
+
+  private async count(rateLimits: RateLimitRepository, { name, max, seconds, reason }: Limit, who: string[]): Promise<number> {
     const now = Date.now();
     const length = seconds * 1000;
     const windowStart = now - (now % length);
     const windowEnd = windowStart + length;
 
     const bucket = `${name}:${this.secrets.hash("limit", name, ...who)}`;
-    const hits = await this.count(bucket, new Date(windowStart), new Date(windowEnd));
+    const hits = await rateLimits.hit({ bucket, windowStart: new Date(windowStart), expiresAt: new Date(windowEnd) });
     if (hits > max) throw tooMany(Math.ceil((windowEnd - now) / 1000), reason);
-  }
-
-  private async count(bucket: string, windowStart: Date, expiresAt: Date): Promise<number> {
-    const { rateLimits } = this.database.repositories;
-    try {
-      const hits = await rateLimits.hit({ bucket, windowStart, expiresAt });
-      // A new window is a good moment to forget the old ones, so the table stays small without an extra job.
-      if (hits === 1) await rateLimits.deleteExpired(new Date());
-      return hits;
-    } catch (cause) {
-      throw new AppError("unavailable", "The database is not ready. Please try again in a minute.", { cause });
-    }
+    return hits;
   }
 }
 

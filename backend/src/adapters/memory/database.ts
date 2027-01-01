@@ -7,6 +7,7 @@ import { createMemoryMoneyRepository } from "./repositories/money.ts";
 import { createMemoryProjectRepository } from "./repositories/projects.ts";
 import { createMemoryRateLimitRepository } from "./repositories/rate-limits.ts";
 import { createMemorySessionRepository } from "./repositories/sessions.ts";
+import { createMemorySyncRepository } from "./repositories/sync.ts";
 import { createMemoryTaskRunRepository } from "./repositories/task-runs.ts";
 import { createMemoryTodoRepository } from "./repositories/todos.ts";
 import { createMemoryUserRepository } from "./repositories/users.ts";
@@ -25,16 +26,20 @@ export function createMemoryDatabase(): Database {
     return result;
   }
 
+  const transaction: Database["transaction"] = (work) =>
+    inOrder(async () => {
+      const copy = structuredClone(store);
+      const result = await work(createRepositories((step) => Promise.resolve(copy).then(step)));
+      store = copy;
+      return result;
+    });
+
   return {
     kind: "memory",
     repositories: createRepositories((step) => inOrder(() => step(store))),
-    transaction: (work) =>
-      inOrder(async () => {
-        const copy = structuredClone(store);
-        const result = await work(createRepositories((step) => Promise.resolve(copy).then(step)));
-        store = copy;
-        return result;
-      }),
+    transaction,
+    // All steps come one after the other anyway.
+    change: (_ownerId, work) => transaction(work),
     check: () => Promise.resolve(),
     close: () => Promise.resolve(),
   };
@@ -54,5 +59,6 @@ function createRepositories(run: RunStep): Repositories {
     todos: createMemoryTodoRepository(run),
     habits: createMemoryHabitRepository(run),
     money: createMemoryMoneyRepository(run),
+    sync: createMemorySyncRepository(run),
   };
 }

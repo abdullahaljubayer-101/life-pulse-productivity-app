@@ -2,12 +2,13 @@ import type { Kysely } from "kysely";
 import type { ProjectChange, ProjectRepository, ProjectWithCounts } from "../../../ports/project-repository.ts";
 import type { Tables } from "../schema.ts";
 import { anywhere, dayAsText } from "./days.ts";
+import { idOf, isChanged, plainText } from "./sync.ts";
 
 export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
   const select = (ownerId: string) =>
     db
       .selectFrom("projects")
-      .select(["id", "owner_id", "name", "finished_at", "created_at", "is_sample", "changed_at"])
+      .select(["id", "owner_id", "name", "finished_at", "created_at", "is_sample", "changed_at", "field_times"])
       .select(dayAsText("deadline").as("deadline"))
       .select((project) => [
         project
@@ -34,6 +35,7 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
     createdAt: row.created_at,
     isSample: row.is_sample,
     changedAt: row.changed_at,
+    fieldTimes: row.field_times,
     todoCount: Number(row.todo_count),
     doneCount: Number(row.done_count),
   });
@@ -50,6 +52,7 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
         created_at: project.createdAt,
         is_sample: project.isSample,
         changed_at: project.changedAt,
+        field_times: JSON.stringify(project.fieldTimes),
       }));
       const added = await db.insertInto("projects").values(rows).onConflict((conflict) => conflict.column("id").doNothing()).returning("id").execute();
       return added.length === projects.length;
@@ -62,6 +65,12 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
 
     async list(ownerId) {
       return (await select(ownerId).execute()).map(toProject);
+    },
+
+    async listChanged(ownerId, changed) {
+      const key = idOf("projects");
+      const rows = await select(ownerId).where(isChanged("projects", key, changed)).orderBy(plainText(key)).limit(changed.limit).execute();
+      return rows.map(toProject);
     },
 
     async listOfDays(ownerId, from, to) {
@@ -112,9 +121,10 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
   };
 }
 
-const toColumns = ({ name, deadline, finishedAt, changedAt }: ProjectChange) => ({
+const toColumns = ({ name, deadline, finishedAt, changedAt, fieldTimes }: ProjectChange) => ({
   changed_at: changedAt,
   ...(name !== undefined && { name }),
   ...(deadline !== undefined && { deadline }),
   ...(finishedAt !== undefined && { finished_at: finishedAt }),
+  ...(fieldTimes !== undefined && { field_times: JSON.stringify(fieldTimes) }),
 });

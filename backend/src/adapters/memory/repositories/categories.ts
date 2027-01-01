@@ -1,5 +1,5 @@
 import type { CategoryRepository, StoredCategory } from "../../../ports/category-repository.ts";
-import type { RunStep, Store } from "../store.ts";
+import { changedRows, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryCategoryRepository(run: RunStep): CategoryRepository {
   const owned = (store: Store, ownerId: string, id: string): StoredCategory | null => {
@@ -21,14 +21,15 @@ export function createMemoryCategoryRepository(run: RunStep): CategoryRepository
 
     list: (ownerId) =>
       run(({ categories }) => structuredClone([...categories.values()].filter((category) => category.ownerId === ownerId))),
+    listChanged: (ownerId, changed) => run((store) => changedRows(store, "categories", ownerId, changed)),
 
     find: (ownerId, id) => run((store) => structuredClone(owned(store, ownerId, id))),
 
-    rename: (ownerId, id, name) =>
+    rename: (ownerId, id, name, fieldTimes) =>
       run((store) => {
         const category = owned(store, ownerId, id);
         if (category && isTaken(store, category, name)) return false;
-        if (category) category.name = name;
+        if (category) store.categories.set(id, { ...category, name, fieldTimes });
         return true;
       }),
 

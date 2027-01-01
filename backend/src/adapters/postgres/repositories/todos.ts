@@ -4,6 +4,7 @@ import { jsonArrayFrom } from "kysely/helpers/postgres";
 import type { StoredTodo, TodoChange, TodoRepository, TodoWithNames } from "../../../ports/todo-repository.ts";
 import type { Tables, TodoTable } from "../schema.ts";
 import { anywhere, dayAsText, timeAsText } from "./days.ts";
+import { idOf, isChanged, plainText } from "./sync.ts";
 
 export function createTodoRepository(db: Kysely<Tables>): TodoRepository {
   const select = (ownerId: string) => selectTodos(db).where("todos.owner_id", "=", ownerId);
@@ -39,6 +40,12 @@ export function createTodoRepository(db: Kysely<Tables>): TodoRepository {
 
     async listAll(ownerId) {
       return (await select(ownerId).execute()).map(toTodo);
+    },
+
+    async listChanged(ownerId, changed) {
+      const key = idOf("todos");
+      const rows = await select(ownerId).where(isChanged("todos", key, changed)).orderBy(plainText(key)).limit(changed.limit).execute();
+      return rows.map(toTodo);
     },
 
     async listCurrent(ownerId, finishedSince) {
@@ -120,8 +127,8 @@ export function createTodoRepository(db: Kysely<Tables>): TodoRepository {
       return numDeletedRows > 0n;
     },
 
-    async removeOfProject(ownerId, projectId) {
-      await db.deleteFrom("todos").where("owner_id", "=", ownerId).where("project_id", "=", projectId).execute();
+    async removeOfProject(ownerId, projectId, until) {
+      await db.deleteFrom("todos").where("owner_id", "=", ownerId).where("project_id", "=", projectId).where("created_at", "<=", until).execute();
     },
 
     async countSamples(ownerId) {
@@ -163,6 +170,7 @@ function selectTodos(db: Kysely<Tables>) {
       "todos.is_sample",
       "todos.changed_at",
       "todos.follows_id",
+      "todos.field_times",
     ])
     .select([dayAsText("todos.due_day").as("due_day"), timeAsText("todos.due_time").as("due_time")])
     .select((todo) =>
@@ -199,6 +207,7 @@ function toTodo(row: Row): TodoWithNames {
     isSample: row.is_sample,
     changedAt: row.changed_at,
     followsId: row.follows_id,
+    fieldTimes: row.field_times,
     steps: row.steps,
   };
 }
@@ -220,6 +229,7 @@ const toRow = (todo: StoredTodo): Insertable<TodoTable> => ({
   is_sample: todo.isSample,
   changed_at: todo.changedAt,
   follows_id: todo.followsId,
+  field_times: JSON.stringify(todo.fieldTimes),
 });
 
 const toStepRows = (todoId: string, steps: Step[]): Insertable<Tables["todo_steps"]>[] =>
@@ -239,5 +249,6 @@ function toChangedColumns(change: Omit<TodoChange, "steps">): Updateable<TodoTab
     ...(change.completedAt !== undefined && { completed_at: change.completedAt }),
     ...(change.changedAt !== undefined && { changed_at: change.changedAt }),
     ...(change.followsId !== undefined && { follows_id: change.followsId }),
+    ...(change.fieldTimes !== undefined && { field_times: JSON.stringify(change.fieldTimes) }),
   };
 }

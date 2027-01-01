@@ -12,6 +12,7 @@ export const aHabitDay = (day: string, change: Partial<StoredHabitDay> = {}): St
   goal: 1,
   round: 1,
   tapIds: [],
+  tickedAt: null,
   ...change,
 });
 
@@ -33,7 +34,7 @@ export const aStoredHabit = (owner: User, change: Partial<NewHabit> = {}): NewHa
   stoppedAt: null,
   createdAt: noon,
   isSample: false,
-  changedAt: null,
+  changedAt: null, fieldTimes: {},
   days: [],
   ...change,
 });

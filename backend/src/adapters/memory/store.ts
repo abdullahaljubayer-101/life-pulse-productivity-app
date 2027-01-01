@@ -1,3 +1,4 @@
+import { keyOfRow, type RowKind } from "@life-pulse/shared";
 import type { StoredCategory } from "../../ports/category-repository.ts";
 import type { EmailCode } from "../../ports/email-code-repository.ts";
 import type { StoredFile } from "../../ports/file-repository.ts";
@@ -7,6 +8,7 @@ import type { StoredProject } from "../../ports/project-repository.ts";
 import type { Session } from "../../ports/session-repository.ts";
 import type { StoredTodo } from "../../ports/todo-repository.ts";
 import type { User } from "../../ports/user-repository.ts";
+import type { Changed } from "../../ports/sync-repository.ts";
 import type { Visit } from "../../ports/visit-repository.ts";
 
 /** Everything that the in-memory database knows. Only plain data, so that it can be copied for a transaction. */
@@ -29,6 +31,14 @@ export interface Store {
   entries: Map<string, StoredEntry>;
   /** By the id of the person, the currency and the month. */
   budgets: Map<string, StoredBudget>;
+  /** By the id of the person. */
+  counters: Map<string, { version: number; prunedVersion: number }>;
+  /** The version of each row, and how it looked then. By the id of the person, the kind and the key. */
+  versions: Map<string, { ownerId: string; kind: RowKind; key: string; version: number; text: string }>;
+  /** What is gone, by the same. */
+  deletions: Map<string, { ownerId: string; kind: RowKind; key: string; version: number; deletedAt: Date }>;
+  /** By the id of the person and of the change. */
+  changes: Map<string, Date>;
 }
 
 export const emptyStore = (): Store => ({
@@ -47,6 +57,10 @@ export const emptyStore = (): Store => ({
   habitDays: new Map(),
   entries: new Map(),
   budgets: new Map(),
+  counters: new Map(),
+  versions: new Map(),
+  deletions: new Map(),
+  changes: new Map(),
 });
 
 /** Runs one step on the store, after all steps before it. */
@@ -69,9 +83,72 @@ export function removeUser(store: Store, id: string): void {
     store.filesToRemove.set(file.storageKey, new Date());
   }
   for (const [key, { habitId }] of store.habitDays) if (store.habits.get(habitId)?.ownerId === id) store.habitDays.delete(key);
-  for (const table of [store.categories, store.projects, store.todos, store.habits, store.entries, store.budgets]) removeOwned(table, id);
+  for (const table of [store.categories, store.projects, store.todos, store.habits, store.entries, store.budgets, store.versions, store.deletions]) {
+    removeOwned(table, id);
+  }
+  store.counters.delete(id);
+  for (const key of store.changes.keys()) if (key.startsWith(id)) store.changes.delete(key);
 }
 
 function removeOwned(table: Map<string, { ownerId: string }>, ownerId: string): void {
   for (const [key, row] of table) if (row.ownerId === ownerId) table.delete(key);
 }
+
+interface ChangedRows {
+  categories: StoredCategory;
+  projects: StoredProject;
+  todos: StoredTodo;
+  habits: StoredHabit;
+  habitDays: StoredHabitDay & { habitId: string };
+  entries: StoredEntry;
+  budgets: StoredBudget;
+}
+
+function rowsOf(store: Store, ownerId: string): { kind: RowKind; key: string; row: ChangedRows[RowKind] }[] {
+  const of = <Kind extends Exclude<RowKind, "habitDays">>(kind: Kind) =>
+    [...(store[kind] as Map<string, ChangedRows[Kind]>).values()]
+      .filter((row) => row.ownerId === ownerId)
+      .map((row) => ({ kind, key: (keyOfRow[kind] as (row: unknown) => string)(row), row }));
+  const days = [...store.habitDays.values()].filter(({ habitId }) => store.habits.get(habitId)?.ownerId === ownerId);
+  return [
+    ...of("categories"),
+    ...of("projects"),
+    ...of("todos"),
+    ...of("habits"),
+    ...days.map((row) => ({ kind: "habitDays" as const, key: keyOfRow.habitDays(row), row })),
+    ...of("entries"),
+    ...of("budgets"),
+  ];
+}
+
+/** What the triggers do in Postgres, but only when a phone asks: gives a new version to all that looks different now. */
+export function noticeChanges(store: Store, ownerId: string): void {
+  const counter = store.counters.get(ownerId) ?? { version: 0, prunedVersion: 0 };
+  const version = counter.version + 1;
+  const now = new Map(rowsOf(store, ownerId).map(({ kind, key, row }) => [`${ownerId} ${kind} ${key}`, { ownerId, kind, key, version, text: JSON.stringify(row) }]));
+  for (const [id, one] of now) {
+    if (store.versions.get(id)?.text === one.text) continue;
+    store.versions.set(id, one);
+    store.deletions.delete(id);
+    counter.version = version;
+  }
+  for (const [id, { ownerId: owner, kind, key }] of store.versions) {
+    if (owner !== ownerId || now.has(id)) continue;
+    store.versions.delete(id);
+    // The days go with their habit.
+    if (kind !== "habitDays") store.deletions.set(id, { ownerId, kind, key, version, deletedAt: new Date() });
+    counter.version = version;
+  }
+  store.counters.set(ownerId, counter);
+}
+
+/** One without a version came after the phone has asked for the state. It is for the next time. */
+export const isInPage = (version = Infinity, key: string, { from, to, after }: Changed): boolean => version > from && version <= to && key > after;
+export const byKey = (a: { key: string }, b: { key: string }): number => (a.key < b.key ? -1 : 1);
+
+export const changedRows = <Kind extends RowKind>(store: Store, kind: Kind, ownerId: string, changed: Changed): ChangedRows[Kind][] =>
+  rowsOf(store, ownerId)
+    .filter((one) => one.kind === kind && isInPage(store.versions.get(`${ownerId} ${kind} ${one.key}`)?.version, one.key, changed))
+    .sort(byKey)
+    .slice(0, changed.limit)
+    .map(({ row }) => structuredClone(row) as ChangedRows[Kind]);

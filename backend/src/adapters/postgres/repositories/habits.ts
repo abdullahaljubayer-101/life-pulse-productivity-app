@@ -2,12 +2,13 @@ import { sql, type Insertable, type Kysely, type Selectable, type Updateable } f
 import type { HabitChange, HabitRepository, HabitWithDays, StoredHabit, StoredHabitDay } from "../../../ports/habit-repository.ts";
 import type { HabitDayTable, HabitTable, Tables } from "../schema.ts";
 import { anywhere, dayAsText, timeAsText } from "./days.ts";
+import { idOf, isChanged, plainText } from "./sync.ts";
 
 export function createHabitRepository(db: Kysely<Tables>): HabitRepository {
   const select = (ownerId: string) =>
     db
       .selectFrom("habits")
-      .select(["id", "owner_id", "name", "goal", "unit", "round", "stopped_at", "created_at", "is_sample", "changed_at"])
+      .select(["id", "owner_id", "name", "goal", "unit", "round", "stopped_at", "created_at", "is_sample", "changed_at", "field_times"])
       .select(timeAsText("reminder_time").as("reminder_time"))
       .where("owner_id", "=", ownerId);
 
@@ -17,7 +18,7 @@ export function createHabitRepository(db: Kysely<Tables>): HabitRepository {
     const ids = rows.map(({ id }) => id);
     const days = await db
       .selectFrom("habit_days")
-      .select(["habit_id", "count", "goal", "round", "tap_ids"])
+      .select(["habit_id", "count", "goal", "round", "tap_ids", "ticked_at"])
       .select(dayAsText("day").$notNull().as("day"))
       .where("habit_id", "in", ids)
       .where("day", ">=", since)
@@ -55,6 +56,27 @@ export function createHabitRepository(db: Kysely<Tables>): HabitRepository {
 
     async list(ownerId, since) {
       return withDays(await select(ownerId).orderBy("created_at").orderBy("id").execute(), since);
+    },
+
+    async listChanged(ownerId, changed) {
+      const key = idOf("habits");
+      const rows = await select(ownerId).where(isChanged("habits", key, changed)).orderBy(plainText(key)).limit(changed.limit).execute();
+      return rows.map(toHabit);
+    },
+
+    async listChangedDays(ownerId, changed) {
+      const key = sql`habit_days.habit_id::text || ' ' || habit_days.day::text`;
+      const rows = await db
+        .selectFrom("habit_days")
+        .innerJoin("habits", "habits.id", "habit_days.habit_id")
+        .select(["habit_days.habit_id", "habit_days.count", "habit_days.goal", "habit_days.round", "habit_days.tap_ids", "habit_days.ticked_at"])
+        .select(dayAsText("habit_days.day").$notNull().as("day"))
+        .where("habits.owner_id", "=", ownerId)
+        .where(isChanged("habit_days", key, changed))
+        .orderBy(plainText(key))
+        .limit(changed.limit)
+        .execute();
+      return rows.map((row) => ({ ...toDay(row), habitId: row.habit_id }));
     },
 
     async listOfDays(ownerId, from, to) {
@@ -118,6 +140,7 @@ export function createHabitRepository(db: Kysely<Tables>): HabitRepository {
             goal: row.ref("excluded.goal"),
             round: row.ref("excluded.round"),
             tap_ids: row.ref("excluded.tap_ids"),
+            ticked_at: row.ref("excluded.ticked_at"),
           })),
         )
         .execute();
@@ -184,8 +207,8 @@ function streaksOf(db: Kysely<Tables>, ids: string[], since: string) {
     .execute();
 }
 
-type Row = Omit<Selectable<HabitTable>, "reminder_time"> & { reminder_time: string | null };
-type DayRow = Omit<Selectable<HabitDayTable>, "day" | "habit_id"> & { day: string };
+type Row = Omit<Selectable<HabitTable>, "reminder_time" | "version"> & { reminder_time: string | null };
+type DayRow = Omit<Selectable<HabitDayTable>, "day" | "habit_id" | "version"> & { day: string };
 
 const toHabit = (row: Row): StoredHabit => ({
   id: row.id,
@@ -199,6 +222,7 @@ const toHabit = (row: Row): StoredHabit => ({
   createdAt: row.created_at,
   isSample: row.is_sample,
   changedAt: row.changed_at,
+  fieldTimes: row.field_times,
 });
 
 const toRow = (habit: StoredHabit): Insertable<HabitTable> => ({
@@ -213,19 +237,28 @@ const toRow = (habit: StoredHabit): Insertable<HabitTable> => ({
   created_at: habit.createdAt,
   is_sample: habit.isSample,
   changed_at: habit.changedAt,
+  field_times: JSON.stringify(habit.fieldTimes),
 });
 
-const toDay = ({ day, count, goal, round, tap_ids }: DayRow): StoredHabitDay => ({ day, count, goal, round, tapIds: tap_ids });
-const toDayRow = (habitId: string, { day, count, goal, round, tapIds }: StoredHabitDay): Insertable<HabitDayTable> => ({
+const toDay = ({ day, count, goal, round, tap_ids, ticked_at }: DayRow): StoredHabitDay => ({
+  day,
+  count,
+  goal,
+  round,
+  tapIds: tap_ids,
+  tickedAt: ticked_at,
+});
+const toDayRow = (habitId: string, { day, count, goal, round, tapIds, tickedAt }: StoredHabitDay): Insertable<HabitDayTable> => ({
   habit_id: habitId,
   day,
   count,
   goal,
   round,
   tap_ids: tapIds,
+  ticked_at: tickedAt,
 });
 
-function toChangedColumns({ name, goal, unit, reminderTime, round, stoppedAt, changedAt }: HabitChange): Updateable<HabitTable> {
+function toChangedColumns({ name, goal, unit, reminderTime, round, stoppedAt, changedAt, fieldTimes }: HabitChange): Updateable<HabitTable> {
   return {
     ...(name !== undefined && { name }),
     ...(goal !== undefined && { goal }),
@@ -234,5 +267,6 @@ function toChangedColumns({ name, goal, unit, reminderTime, round, stoppedAt, ch
     ...(round !== undefined && { round }),
     ...(stoppedAt !== undefined && { stopped_at: stoppedAt }),
     ...(changedAt !== undefined && { changed_at: changedAt }),
+    ...(fieldTimes !== undefined && { field_times: JSON.stringify(fieldTimes) }),
   };
 }

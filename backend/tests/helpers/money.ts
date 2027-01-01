@@ -15,7 +15,7 @@ export const aStoredEntry = (owner: User, change: Partial<StoredEntry> = {}): St
   time: null,
   createdAt: noon,
   isSample: false,
-  changedAt: null,
+  changedAt: null, fieldTimes: {},
   ...change,
 });
 
@@ -25,5 +25,6 @@ export const aBudget = (owner: User, change: Partial<StoredBudget> = {}): Stored
   month: "2027-01",
   amount: 2_000_000,
   isSample: false,
+  changedAt: null,
   ...change,
 });

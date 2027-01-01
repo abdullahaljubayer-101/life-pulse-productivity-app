@@ -1,5 +1,5 @@
 import type { StoredTodo, TodoRepository, TodoWithNames } from "../../../ports/todo-repository.ts";
-import { addNew, type RunStep, type Store } from "../store.ts";
+import { addNew, changedRows, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryTodoRepository(run: RunStep): TodoRepository {
   const list = (store: Store, ownerId: string, isWanted: (todo: StoredTodo) => boolean = () => true) =>
@@ -14,6 +14,7 @@ export function createMemoryTodoRepository(run: RunStep): TodoRepository {
     findFollower: (ownerId, id) => run((store) => list(store, ownerId, ({ followsId }) => followsId === id)[0] ?? null),
 
     listAll: (ownerId) => run((store) => list(store, ownerId)),
+    listChanged: (ownerId, changed) => run((store) => changedRows(store, "todos", ownerId, changed)),
     listCurrent: (ownerId, finishedSince) =>
       run((store) => list(store, ownerId, ({ completedAt }) => completedAt === null || completedAt >= finishedSince)),
     listOfProject: (ownerId, projectId) => run((store) => list(store, ownerId, (todo) => todo.projectId === projectId)),
@@ -47,9 +48,9 @@ export function createMemoryTodoRepository(run: RunStep): TodoRepository {
       }),
 
     remove: (ownerId, id) => run((store) => removeAll(store, list(store, ownerId, (todo) => todo.id === id)) > 0),
-    removeOfProject: (ownerId, projectId) =>
+    removeOfProject: (ownerId, projectId, until) =>
       run((store) => {
-        removeAll(store, list(store, ownerId, (todo) => todo.projectId === projectId));
+        removeAll(store, list(store, ownerId, (todo) => todo.projectId === projectId && todo.createdAt <= until));
       }),
 
     countSamples: (ownerId) =>

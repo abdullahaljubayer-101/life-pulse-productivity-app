@@ -1,6 +1,6 @@
 import { addDays, isReached } from "@life-pulse/shared";
 import type { HabitRepository, HabitWithDays, StoredHabit, StoredHabitDay } from "../../../ports/habit-repository.ts";
-import type { RunStep, Store } from "../store.ts";
+import { changedRows, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryHabitRepository(run: RunStep): HabitRepository {
   const list = (store: Store, ownerId: string, isWanted: (habit: StoredHabit) => boolean = () => true) =>
@@ -27,6 +27,8 @@ export function createMemoryHabitRepository(run: RunStep): HabitRepository {
     findToChange: find,
 
     list: (ownerId, since) => run((store) => list(store, ownerId).map((habit) => withDays(habit, daysOf(store, habit.id), since))),
+    listChanged: (ownerId, changed) => run((store) => changedRows(store, "habits", ownerId, changed)),
+    listChangedDays: (ownerId, changed) => run((store) => changedRows(store, "habitDays", ownerId, changed)),
     listOfDays: (ownerId, from, to) =>
       run((store) =>
         list(store, ownerId).map((habit) => ({
@@ -86,7 +88,7 @@ function removeHabit({ habits, habitDays }: Store, id: string): void {
 function withDays(habit: StoredHabit, days: (StoredHabitDay & { habitId: string })[], since: string): HabitWithDays {
   return {
     ...habit,
-    days: days.filter(({ day }) => day >= since).map(({ day, count, goal, round, tapIds }) => ({ day, count, goal, round, tapIds: [...tapIds] })),
+    days: days.filter(({ day }) => day >= since).map(({ day, count, goal, round, tapIds, tickedAt }) => ({ day, count, goal, round, tapIds: [...tapIds], tickedAt })),
     ...streaksOf(habit, days, since),
   };
 }

@@ -12,6 +12,7 @@ export const aCategory = (owner: User, name: string, kind: CategoryKind = "todo"
   kind,
   name,
   createdAt: noon,
+  fieldTimes: {},
 });
 
 export const aProject = (owner: User, change: Partial<StoredProject> = {}): StoredProject => ({
@@ -22,7 +23,7 @@ export const aProject = (owner: User, change: Partial<StoredProject> = {}): Stor
   finishedAt: null,
   createdAt: noon,
   isSample: false,
-  changedAt: null,
+  changedAt: null, fieldTimes: {},
   ...change,
 });
 
@@ -41,7 +42,7 @@ export const aTodo = (owner: User, change: Partial<StoredTodo> = {}): StoredTodo
   completedAt: null,
   createdAt: noon,
   isSample: false,
-  changedAt: null,
+  changedAt: null, fieldTimes: {},
   followsId: null,
   steps: [],
   ...change,

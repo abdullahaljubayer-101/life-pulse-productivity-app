@@ -40,7 +40,7 @@ function changeRepeat(before: Due, change: RepeatChoice | null | undefined, dueD
 /**
  * The id of the to-do that comes after this one, and of each of its steps. It is made from the id before, so a phone
  * without internet and the API give the same one, and a to-do that is ticked off in two places comes again only once.
- * When the id is taken, the one after it is next. That happens when somebody takes a tick back and repeats the to-do anew.
+ * When the id is taken, both take the one after it. That happens when somebody takes a tick back and repeats the to-do anew.
  */
 export function nextIdOf(id: string): string {
   const end = (Number.parseInt(id.slice(-12), 16) + 1) % 2 ** 48;
@@ -52,11 +52,17 @@ interface Repeating extends Pick<Due, "dueDay" | "repeat"> {
   steps: Step[];
 }
 
+/** A to-do and its steps move on together. */
+export const withNextIds = ({ id, steps }: { id: string; steps: Step[] }): { id: string; steps: Step[] } => ({
+  id: nextIdOf(id),
+  steps: steps.map((step) => ({ ...step, id: nextIdOf(step.id) })),
+});
+
 /** What is new in the to-do that comes after this one. `null` when it does not come again. */
 export function nextTodoOf({ id, dueDay, repeat, steps }: Repeating, today: Day): { id: string; dueDay: Day; steps: Step[]; followsId: string } | null {
   const nextDay = repeat && dueDay && nextAfterFinishing(repeat, dueDay, today);
   if (!nextDay) return null;
-  return { id: nextIdOf(id), dueDay: nextDay, steps: steps.map((step) => ({ id: nextIdOf(step.id), title: step.title, isDone: false })), followsId: id };
+  return { ...withNextIds({ id, steps: steps.map((step) => ({ ...step, isDone: false })) }), dueDay: nextDay, followsId: id };
 }
 
 /** The list of steps that was sent, in its order. A step that is known keeps its tick. `newId` gives the id of a new one. */

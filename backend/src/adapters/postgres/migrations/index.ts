@@ -3,6 +3,7 @@ import * as foundation from "./0001-foundation.ts";
 import * as accounts from "./0002-accounts.ts";
 import * as todos from "./0003-todos.ts";
 import * as habitsMoney from "./0004-habits-money.ts";
+import * as sync from "./0005-sync.ts";
 
 /** Runs in this order. Add new ones at the end, and never change one that has run on the live database. */
 export const migrations: Record<string, Migration> = {
@@ -10,4 +11,5 @@ export const migrations: Record<string, Migration> = {
   "0002-accounts": accounts,
   "0003-todos": todos,
   "0004-habits-money": habitsMoney,
+  "0005-sync": sync,
 };

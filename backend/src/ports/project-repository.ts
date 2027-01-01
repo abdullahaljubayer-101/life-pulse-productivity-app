@@ -1,3 +1,5 @@
+import type { FieldTimes } from "@life-pulse/shared";
+import type { Changed } from "./sync-repository.ts";
 import type { SampleCount } from "./todo-repository.ts";
 
 export interface StoredProject {
@@ -12,10 +14,12 @@ export interface StoredProject {
   isSample: boolean;
   /** When the person has last changed it. */
   changedAt: Date | null;
+  /** When each part was changed last, for a change that comes late from a phone. */
+  fieldTimes: FieldTimes;
 }
 
 export type ProjectWithCounts = StoredProject & { todoCount: number; doneCount: number };
-export type ProjectChange = Partial<Pick<StoredProject, "name" | "deadline" | "finishedAt">> & { changedAt: Date };
+export type ProjectChange = Partial<Pick<StoredProject, "name" | "deadline" | "finishedAt" | "fieldTimes">> & { changedAt: Date };
 
 /** Every method takes the owner, and finds nothing of anybody else. */
 export interface ProjectRepository {
@@ -23,6 +27,7 @@ export interface ProjectRepository {
   add(projects: StoredProject[]): Promise<boolean>;
   find(ownerId: string, id: string): Promise<ProjectWithCounts | null>;
   list(ownerId: string): Promise<ProjectWithCounts[]>;
+  listChanged(ownerId: string, changed: Changed): Promise<StoredProject[]>;
   /** The ones with a deadline from `from` to `to`. */
   listOfDays(ownerId: string, from: string, to: string): Promise<ProjectWithCounts[]>;
   /** The ones with this text in their name, the newest first. */

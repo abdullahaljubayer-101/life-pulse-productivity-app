@@ -1,5 +1,5 @@
 import type { ProjectRepository, ProjectWithCounts, StoredProject } from "../../../ports/project-repository.ts";
-import { addNew, type RunStep, type Store } from "../store.ts";
+import { addNew, changedRows, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryProjectRepository(run: RunStep): ProjectRepository {
   const list = (store: Store, ownerId: string, isWanted: (project: StoredProject) => boolean = () => true) =>
@@ -10,6 +10,7 @@ export function createMemoryProjectRepository(run: RunStep): ProjectRepository {
 
     find: (ownerId, id) => run((store) => list(store, ownerId, (project) => project.id === id)[0] ?? null),
     list: (ownerId) => run((store) => list(store, ownerId)),
+    listChanged: (ownerId, changed) => run((store) => changedRows(store, "projects", ownerId, changed)),
     listOfDays: (ownerId, from, to) =>
       run((store) => list(store, ownerId, ({ deadline }) => deadline !== null && deadline >= from && deadline <= to)),
     search: (ownerId, text, limit) =>

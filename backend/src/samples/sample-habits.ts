@@ -36,8 +36,8 @@ export function sampleHabits(owner: User, now: Date): (StoredHabit & { days: Sto
       stoppedAt: null,
       createdAt: momentOf(dayBefore(counts.length - 1), "00:00", owner.timeZone),
       isSample: true,
-      changedAt: null,
-      days: counts.flatMap((count, daysAgo) => (count === 0 ? [] : [{ day: dayBefore(daysAgo), count, goal, round: 1, tapIds: [] }])),
+      changedAt: null, fieldTimes: {},
+      days: counts.flatMap((count, daysAgo) => (count === 0 ? [] : [{ day: dayBefore(daysAgo), count, goal, round: 1, tapIds: [], tickedAt: null }])),
     };
   });
 }

@@ -1,4 +1,4 @@
-import type { CategoryKind, Currency, EntryKind, Priority, RepeatRule, Theme } from "@life-pulse/shared";
+import type { CategoryKind, Currency, EntryKind, FieldTimes, Priority, RepeatRule, Theme } from "@life-pulse/shared";
 import type { ColumnType } from "kysely";
 
 /** The Postgres schema that holds every table of this app. My other apps have their own, and nothing here touches them. */
@@ -21,6 +21,9 @@ export interface Tables {
   habit_days: HabitDayTable;
   money_entries: MoneyEntryTable;
   budgets: BudgetTable;
+  sync_counters: SyncCounterTable;
+  sync_deletions: SyncDeletionTable;
+  sync_changes: SyncChangeTable;
 }
 
 interface VisitTable {
@@ -94,12 +97,21 @@ interface TaskRunTable {
   finished_at: Date | null;
 }
 
+/** Comes as text, because it can be bigger than a number of JavaScript. */
+type BigintColumn<Empty = never> = ColumnType<string | Empty, number | Empty, number | Empty>;
+/** The database writes it by itself, see the migration. */
+type VersionColumn = ColumnType<string, undefined, never>;
+/** Written as JSON text. */
+type FieldTimesColumn = ColumnType<FieldTimes, string | undefined, string>;
+
 export interface CategoryTable {
   id: string;
   owner_id: string;
   kind: CategoryKind;
   name: string;
   created_at: Date;
+  field_times: FieldTimesColumn;
+  version: VersionColumn;
 }
 
 /**
@@ -117,6 +129,8 @@ export interface ProjectTable {
   created_at: Date;
   is_sample: boolean;
   changed_at: Date | null;
+  field_times: FieldTimesColumn;
+  version: VersionColumn;
 }
 
 export interface TodoTable {
@@ -137,6 +151,8 @@ export interface TodoTable {
   is_sample: boolean;
   changed_at: Date | null;
   follows_id: string | null;
+  field_times: FieldTimesColumn;
+  version: VersionColumn;
 }
 
 export interface TodoStepTable {
@@ -159,6 +175,8 @@ export interface HabitTable {
   created_at: Date;
   is_sample: boolean;
   changed_at: Date | null;
+  field_times: FieldTimesColumn;
+  version: VersionColumn;
 }
 
 export interface HabitDayTable {
@@ -168,10 +186,9 @@ export interface HabitDayTable {
   goal: number;
   round: number;
   tap_ids: string[];
+  ticked_at: Date | null;
+  version: VersionColumn;
 }
-
-/** Comes as text, because it can be bigger than a number of JavaScript. */
-type BigintColumn<Empty = never> = ColumnType<string | Empty, number | Empty, number | Empty>;
 
 export interface MoneyEntryTable {
   id: string;
@@ -186,6 +203,8 @@ export interface MoneyEntryTable {
   created_at: Date;
   is_sample: boolean;
   changed_at: Date | null;
+  field_times: FieldTimesColumn;
+  version: VersionColumn;
 }
 
 export interface BudgetTable {
@@ -194,4 +213,27 @@ export interface BudgetTable {
   month: string;
   amount: BigintColumn<null>;
   is_sample: boolean;
+  changed_at: Date | null;
+  version: VersionColumn;
+}
+
+interface SyncCounterTable {
+  owner_id: string;
+  version: BigintColumn;
+  changed_in: string;
+  pruned_version: BigintColumn;
+}
+
+interface SyncDeletionTable {
+  owner_id: string;
+  kind: string;
+  row_key: string;
+  version: BigintColumn;
+  deleted_at: Date;
+}
+
+interface SyncChangeTable {
+  user_id: string;
+  change_id: string;
+  applied_at: Date;
 }

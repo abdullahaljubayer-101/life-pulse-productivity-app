@@ -100,7 +100,7 @@ export function sampleData(owner: User, categories: StoredCategory[], now: Date)
     completedAt: sample.doneDaysAgo === undefined ? null : doneAt(sample.doneDaysAgo),
     createdAt: now,
     isSample: true,
-    changedAt: null,
+    changedAt: null, fieldTimes: {},
     followsId: null,
   });
   /** What is done today was done a moment ago, because the time in the plan may still come. */
@@ -115,7 +115,7 @@ export function sampleData(owner: User, categories: StoredCategory[], now: Date)
       finishedAt: null,
       createdAt: now,
       isSample: true,
-      changedAt: null,
+      changedAt: null, fieldTimes: {},
     };
     return { project, todos: todos.map((sample) => toTodo(sample, project.id)) };
   });

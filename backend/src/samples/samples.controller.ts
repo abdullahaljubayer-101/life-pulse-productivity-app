@@ -32,9 +32,8 @@ export class SamplesController {
   @ApiOkResponse({ standardSchema: samplesSchema })
   async add(@Current() { user }: CurrentSession): Promise<Samples> {
     await this.limiter.take(limits.samples, user.id);
-    return this.database.transaction(async (own) => {
-      // Somebody who taps twice waits here for the first tap, and does not get everything twice.
-      await own.users.findToChange(user.id);
+    // Somebody who taps twice waits here for the first tap, and does not get everything twice.
+    return this.database.change(user.id, async (own) => {
       const parts = missingParts(await count(own, user.id));
       if (!Object.values(parts).includes(true)) throw new AppError("not_allowed", "The sample data is here already.");
       await addSamples(own, user, new Date(), parts);
@@ -47,7 +46,7 @@ export class SamplesController {
   @ApiOkResponse({ standardSchema: samplesSchema })
   async remove(@Current() { user }: CurrentSession): Promise<Samples> {
     await this.limiter.take(limits.changes, user.id);
-    return this.database.transaction(async (own) => {
+    return this.database.change(user.id, async (own) => {
       await own.todos.removeSamples(user.id);
       await own.projects.removeSamples(user.id);
       await own.habits.removeSamples(user.id);

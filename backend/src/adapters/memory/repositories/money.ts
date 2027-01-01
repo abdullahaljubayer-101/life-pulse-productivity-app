@@ -1,6 +1,6 @@
 import type { Currency } from "@life-pulse/shared";
 import type { EntryWithCategory, MoneyRepository, StoredEntry } from "../../../ports/money-repository.ts";
-import { addNew, type RunStep, type Store } from "../store.ts";
+import { addNew, changedRows, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryMoneyRepository(run: RunStep): MoneyRepository {
   const list = (store: Store, ownerId: string, isWanted: (entry: StoredEntry) => boolean = () => true) =>
@@ -12,6 +12,8 @@ export function createMemoryMoneyRepository(run: RunStep): MoneyRepository {
 
     find: (ownerId, id) => run((store) => list(store, ownerId, (entry) => entry.id === id)[0] ?? null),
     listAll: (ownerId) => run((store) => list(store, ownerId)),
+    listChanged: (ownerId, changed) => run((store) => changedRows(store, "entries", ownerId, changed)),
+    listChangedBudgets: (ownerId, changed) => run((store) => changedRows(store, "budgets", ownerId, changed)),
     listOfDays: (ownerId, from, to, currency) =>
       run((store) => list(store, ownerId, (entry) => entry.day >= from && entry.day <= to && (!currency || entry.currency === currency))),
     search: (ownerId, text, limit) =>

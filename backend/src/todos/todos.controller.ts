@@ -59,14 +59,14 @@ export class TodosController {
   @ApiOperation({ summary: "Ticks a to-do off. One that repeats comes again on its next day" })
   @ApiOkResponse({ standardSchema: todoSchema })
   finish(@Current() current: CurrentSession, @Param("id", IdPipe) id: string): Promise<Todo> {
-    return this.todos.finish(current, id);
+    return this.todos.tick(current, id, true);
   }
 
   @Delete(":id/done")
   @ApiOperation({ summary: "Takes the tick back, and removes the next one again if nobody has touched it" })
   @ApiOkResponse({ standardSchema: todoSchema })
   reopen(@Current() current: CurrentSession, @Param("id", IdPipe) id: string): Promise<Todo> {
-    return this.todos.reopen(current, id);
+    return this.todos.tick(current, id, false);
   }
 
   @Patch(":id/steps/:stepId")

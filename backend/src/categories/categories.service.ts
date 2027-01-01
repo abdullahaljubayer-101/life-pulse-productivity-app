@@ -1,19 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { byName, nameIsTaken, requireRoomForCategory, type Categories, type Category, type NewCategory } from "@life-pulse/shared";
+import { byName, type Categories, type Category, type NewCategory } from "@life-pulse/shared";
+import { Changes } from "../changes/changes.ts";
 import { notHere } from "../common/request/id.pipe.ts";
-import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
+import { addCategory, removeCategory, renameCategory } from "./category-changes.ts";
 
 /** Every method takes the session, so nobody can ask for the categories of somebody else. */
 @Injectable()
 export class CategoriesService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
-    private readonly limiter: Limiter,
+    private readonly changes: Changes,
   ) {}
 
   async list({ user }: CurrentSession): Promise<Categories> {
@@ -26,32 +26,23 @@ export class CategoriesService {
     return answer;
   }
 
-  async add(current: CurrentSession, { id = randomUUID(), name, kind }: NewCategory): Promise<Category> {
-    const { user } = current;
-    const { categories } = this.database.repositories;
-    // The answer to the first try got lost, so the app sends it again.
-    if (await categories.find(user.id, id)) return this.rename(current, id, name);
-    await this.limiter.take(newThingsOf(user), user.id);
-    const isForTodos = kind === "todo";
-    const sameList = (await categories.list(user.id)).filter((one) => (one.kind === "todo") === isForTodos);
-    requireRoomForCategory(sameList.length, isForTodos);
-    const category = { id, ownerId: user.id, kind, name, createdAt: new Date() };
-    await categories.add([category]);
-    // The database leaves out a name that is there already, also when two requests come at the same moment.
-    if (!(await categories.find(user.id, id))) throw nameIsTaken();
-    return { id, name };
+  async add({ user }: CurrentSession, { id = randomUUID(), ...input }: NewCategory): Promise<Category> {
+    await this.changes.now(user, async (moment) => {
+      // The id is there when the answer to the first try got lost, so the app sends it again.
+      const isSaved = (await addCategory(moment, id, input)) || (await renameCategory(moment, id, input.name));
+      if (!isSaved) throw noCategory();
+    });
+    return { id, name: input.name };
   }
 
   async rename({ user }: CurrentSession, id: string, name: string): Promise<Category> {
-    await this.limiter.take(limits.changes, user.id);
-    const { categories } = this.database.repositories;
-    if (!(await categories.find(user.id, id))) throw notHere("category");
-    if (!(await categories.rename(user.id, id, name))) throw nameIsTaken();
+    if (!(await this.changes.now(user, (moment) => renameCategory(moment, id, name)))) throw noCategory();
     return { id, name };
   }
 
   async remove({ user }: CurrentSession, id: string): Promise<void> {
-    await this.limiter.take(limits.changes, user.id);
-    if (!(await this.database.repositories.categories.remove(user.id, id))) throw notHere("category");
+    if (!(await this.changes.now(user, (moment) => removeCategory(moment, id)))) throw noCategory();
   }
 }
+
+const noCategory = () => notHere("category");
