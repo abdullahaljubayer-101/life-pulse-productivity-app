@@ -1,3 +1,4 @@
+import { moneyText } from "@life-pulse/shared";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { makeAccount, password } from "../people.ts";
 
@@ -7,6 +8,13 @@ async function tryDemo(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: /, Nadia$/ })).toBeVisible();
 }
 const habit = (page: Page, name: string) => page.getByRole("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
+
+/** What is left to spend, in poisha. It is another number on each day of a month, because the samples come on their days. */
+async function leftToSpend(page: Page): Promise<number> {
+  const { money } = (await (await page.request.get("/api/home")).json()) as { money: { budget: number; spent: number } };
+  return money.budget - money.spent;
+}
+const taka = (amount: number) => moneyText(amount, "BDT");
 
 /** The same person in a browser of its own. */
 async function secondDevice(browser: Browser, email: string) {
@@ -22,7 +30,8 @@ async function secondDevice(browser: Browser, email: string) {
 test("Home shows what is in the parts of the app, and changes with them", async ({ page }) => {
   await tryDemo(page);
   const main = page.getByRole("main");
-  for (const number of ["3/5", "12 days", "৳5,650", "6/10"]) await expect(main.getByText(number, { exact: true })).toBeVisible();
+  const left = await leftToSpend(page);
+  for (const number of ["3/5", "12 days", taka(left), "6/10"]) await expect(main.getByText(number, { exact: true })).toBeVisible();
 
   await main.locator("label:visible", { has: page.getByRole("checkbox", { name: "Football with the team" }) }).click();
   await expect(main.getByText("4/5", { exact: true })).toBeVisible();
@@ -32,12 +41,12 @@ test("Home shows what is in the parts of the app, and changes with them", async 
 
   await page.getByRole("main").getByRole("link", { name: "Add a habit" }).waitFor();
   await page.goto("/money/new");
-  await page.getByLabel("Amount (৳)").fill("6,150.50");
+  await page.getByLabel("Amount (৳)").fill(taka(left + 50_050).slice(1));
   await page.getByLabel(/^What for/).fill("New shoes");
   await page.getByLabel("Category").selectOption("Fun");
   await page.getByRole("button", { name: "Add it" }).click();
   await expect(page.getByText("৳500.50 over budget")).toBeVisible();
-  await expect(page.getByRole("link", { name: /^New shoes/ })).toContainText("৳6,150.50");
+  await expect(page.getByRole("link", { name: /^New shoes/ })).toContainText(taka(left + 50_050));
 
   await page.goto("/home");
   for (const number of ["4/5", "13 days", "৳500.50 over budget"]) await expect(main.getByText(number, { exact: true })).toBeVisible();
@@ -123,12 +132,13 @@ test("another currency starts at nothing, and the first one comes back with all 
   await page.getByLabel("Currency").selectOption("Bangladeshi taka (৳)");
   await expect(page.getByText("Saved.")).toBeVisible();
   await menu.getByRole("link", { name: "Money" }).click();
-  await expect(page.getByText("৳5,650", { exact: true })).toBeVisible();
+  await expect(page.getByText(taka(await leftToSpend(page)), { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/entries in another currency: US dollar/)).toBeVisible();
 });
 
 test("a budget counts from its month on, and the month before stays", async ({ page }) => {
   await tryDemo(page);
+  const left = await leftToSpend(page);
   await page.goto("/money");
   await page.getByRole("button", { name: "Change the budget" }).click();
   await page.getByLabel(/^Budget for/).fill("15000");
@@ -137,11 +147,12 @@ test("a budget counts from its month on, and the month before stays", async ({ p
   await page.getByRole("button", { name: "Month before" }).click();
   await expect(page.getByText("৳20,000 budget")).toBeVisible();
   await page.getByRole("button", { name: "Next month" }).click();
-  await expect(page.getByText("৳650", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(taka(left - 500_000), { exact: true }).first()).toBeVisible();
 });
 
 test("spending is saved once when the answer got lost and somebody tries again", async ({ page }) => {
   await tryDemo(page);
+  const left = await leftToSpend(page);
   // The API gets it and saves it, but its answer never reaches the page.
   await page.route("**/api/money/entries", async (route) => {
     await route.fetch();
@@ -157,5 +168,5 @@ test("spending is saved once when the answer got lost and somebody tries again",
   await page.getByRole("button", { name: "Add it" }).click();
   await expect(page.getByRole("link", { name: /^New shoes/ })).toHaveCount(1);
   await expect(page.getByRole("link", { name: /^New shoes/ })).toContainText("৳750");
-  await expect(page.getByText("৳4,900", { exact: true })).toBeVisible();
+  await expect(page.getByText(taka(left - 75_000), { exact: true }).first()).toBeVisible();
 });

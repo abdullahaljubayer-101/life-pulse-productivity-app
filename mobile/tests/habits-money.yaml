@@ -110,8 +110,9 @@ appId: ${APP_ID}
     element: "Add it"
     timeout: 60000
 - tapOn: "Add it"
+# Below the button, because the sum is another one on each day of a month.
 - extendedWaitUntil:
-    visible: ".*14,600 spent"
+    visible: "Change the budget"
     timeout: 60000
 
 - tapOn: "Change the budget"
@@ -120,11 +121,11 @@ appId: ${APP_ID}
     timeout: 60000
 - tapOn: "Budget for .*"
 - eraseText: 8
-- inputText: "14000"
+- inputText: "500"
 - takeScreenshot: ${THEME}-79-budget
 - tapOn: "Save the budget"
 - extendedWaitUntil:
-    visible: ".*600 over budget.*"
+    visible: ".*৳[0-9,]+ over budget.*"
     timeout: 60000
 - takeScreenshot: ${THEME}-80-over-budget
 - scrollUntilVisible:
@@ -133,10 +134,10 @@ appId: ${APP_ID}
     timeout: 60000
 - takeScreenshot: ${THEME}-81-money-chart
 # On an iPhone, a long swipe rolls on, and the new entry then lies behind the top of the page. So in small, slow steps, and
-# one step further than the entry below it.
+# one step further than the entry itself.
 - repeat:
     times: 20
-    while: { notVisible: "Tea and snacks, .*" }
+    while: { notVisible: "Food, .*250" }
     commands:
       - swipe:
           start: 50%, 65%
@@ -163,6 +164,6 @@ appId: ${APP_ID}
 
 - tapOn: { id: "place-Home" }
 - extendedWaitUntil:
-    visible: "Too much spent, .*600 over budget, .*14,600 spent"
+    visible: "Too much spent, ৳[0-9,]+ over budget, ৳[0-9,]+ spent"
     timeout: 60000
 - takeScreenshot: ${THEME}-85-home-over-budget

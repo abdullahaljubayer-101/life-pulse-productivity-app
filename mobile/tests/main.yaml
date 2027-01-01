@@ -19,7 +19,7 @@ appId: ${APP_ID}
     visible: "To-dos today, .*"
     timeout: 60000
 - assertVisible: "Read 20 minutes, 12 days in a row"
-- assertVisible: "Left to spend, ৳5,650, ৳14,350 spent"
+- assertVisible: "Left to spend, ৳[0-9,]+, ৳[0-9,]+ spent"
 - takeScreenshot: ${THEME}-02-home
 
 - tapOn: { id: "place-To-dos" }

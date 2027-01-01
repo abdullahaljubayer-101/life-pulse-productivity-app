@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { timeIn, dayIn, monthAfter, monthOf, partsOfDay, type Currency, type Day, type EntryKind } from "@life-pulse/shared";
+import { timeIn, dayIn, monthAfter, monthOf, type Currency, type Day, type EntryKind } from "@life-pulse/shared";
 import type { StoredCategory } from "../ports/category-repository.ts";
 import type { StoredBudget, StoredEntry } from "../ports/money-repository.ts";
 import type { User } from "../ports/user-repository.ts";
@@ -10,31 +10,32 @@ interface Sample {
   taka: number;
   category: string;
   kind?: EntryKind;
-  /** Like 0.5 for the middle of the month, or of the part of it that is over. */
-  at: number;
+  /** The day of the month. */
+  date: number;
   time?: string;
 }
 
-/** What Nadia has spent today and in the days of this month. Together it is always 14,350 taka, on every day of a month. */
-const today: Omit<Sample, "at">[] = [
+/** What Nadia has spent today. */
+const today: Omit<Sample, "date">[] = [
   { note: "Groceries", taka: 180, category: "Food", time: "16:00" },
   { note: "Lunch", taka: 180, category: "Food", time: "13:15" },
   { note: "Bus fare", taka: 60, category: "Transport", time: "09:10" },
 ];
+/** Like in real life, each one comes on its day. On the 2nd of a month there are only two. */
 const thisMonth: Sample[] = [
-  { note: "Salary", taka: 52_000, category: "Salary", kind: "income", at: 0 },
-  { note: "Rent share", taka: 4500, category: "Rent", at: 0.05 },
-  { note: "Weekly shopping", taka: 1650, category: "Food", at: 0.15 },
-  { note: "Internet", taka: 800, category: "Phone and internet", at: 0.2 },
-  { note: "Bus card", taka: 360, category: "Transport", at: 0.25 },
-  { note: "Cinema with Tisha", taka: 900, category: "Fun", at: 0.35 },
-  { note: "Weekly shopping", taka: 1480, category: "Food", at: 0.45 },
-  { note: "Phone", taka: 400, category: "Phone and internet", at: 0.5 },
-  { note: "Train ticket", taka: 780, category: "Transport", at: 0.6 },
-  { note: "Dinner with the family", taka: 1250, category: "Food", at: 0.7 },
-  { note: "New book", taka: 700, category: "Fun", at: 0.75 },
-  { note: "Taxi to the airport", taka: 650, category: "Transport", at: 0.85 },
-  { note: "Tea and snacks", taka: 460, category: "Food", at: 0.9 },
+  { note: "Salary", taka: 52_000, category: "Salary", kind: "income", date: 1 },
+  { note: "Rent share", taka: 4500, category: "Rent", date: 2 },
+  { note: "Weekly shopping", taka: 1650, category: "Food", date: 4 },
+  { note: "Internet", taka: 800, category: "Phone and internet", date: 6 },
+  { note: "Bus card", taka: 360, category: "Transport", date: 7 },
+  { note: "Cinema with Tisha", taka: 900, category: "Fun", date: 10 },
+  { note: "Weekly shopping", taka: 1480, category: "Food", date: 13 },
+  { note: "Phone", taka: 400, category: "Phone and internet", date: 15 },
+  { note: "Train ticket", taka: 780, category: "Transport", date: 17 },
+  { note: "Dinner with the family", taka: 1250, category: "Food", date: 19 },
+  { note: "New book", taka: 700, category: "Fun", date: 21 },
+  { note: "Taxi to the airport", taka: 650, category: "Transport", date: 24 },
+  { note: "Tea and snacks", taka: 460, category: "Food", date: 26 },
 ];
 
 /** The months before, so the chart shows how they go up and down. */
@@ -46,12 +47,12 @@ const monthsBefore = [
   { shopping: 5900, fun: 1200, extra: 800 },
 ];
 const olderMonth = ({ shopping, fun, extra }: (typeof monthsBefore)[number]): Sample[] => [
-  { note: "Salary", taka: 52_000, category: "Salary", kind: "income", at: 0 },
-  { note: "Rent share", taka: 4500, category: "Rent", at: 0.05 },
-  { note: "Internet and phone", taka: 1200, category: "Phone and internet", at: 0.2 },
-  { note: "Shopping", taka: shopping, category: "Food", at: 0.4 },
-  { note: "Going out", taka: fun, category: "Fun", at: 0.6 },
-  { note: "Bus and train", taka: extra, category: "Transport", at: 0.8 },
+  { note: "Salary", taka: 52_000, category: "Salary", kind: "income", date: 1 },
+  { note: "Rent share", taka: 4500, category: "Rent", date: 2 },
+  { note: "Internet and phone", taka: 1200, category: "Phone and internet", date: 6 },
+  { note: "Shopping", taka: shopping, category: "Food", date: 11 },
+  { note: "Going out", taka: fun, category: "Fun", date: 17 },
+  { note: "Bus and train", taka: extra, category: "Transport", date: 22 },
 ];
 
 const budget = 20_000;
@@ -66,7 +67,7 @@ export function sampleMoney(owner: User, categories: StoredCategory[], now: Date
   const month = monthOf(day);
   const inSmallest = (taka: number) => (taka * 100) / takaPerUnit(currency);
 
-  const toEntry = ({ note, taka, category, kind = "spending", time = undefined }: Omit<Sample, "at">, on: Day, place: number): StoredEntry => ({
+  const toEntry = ({ note, taka, category, kind = "spending", time = undefined }: Omit<Sample, "date">, on: Day, place: number): StoredEntry => ({
     id: randomUUID(),
     ownerId,
     kind,
@@ -82,16 +83,12 @@ export function sampleMoney(owner: User, categories: StoredCategory[], now: Date
     isSample: true,
     changedAt: null,
   });
-  /** `at` between the first day and the last one. */
-  const dayAt = (inMonth: string, lastDate: number, at: number): Day =>
-    `${inMonth}-${String(1 + Math.floor(at * (lastDate - 1))).padStart(2, "0")}`;
+  const on = (inMonth: string, { date }: Sample): Day => `${inMonth}-${String(date).padStart(2, "0")}`;
 
   const entries = [
     ...today.map((sample) => ({ sample, on: day })),
-    ...thisMonth.map((sample) => ({ sample, on: dayAt(month, partsOfDay(day).date, sample.at) })),
-    ...monthsBefore.flatMap((numbers, index) =>
-      olderMonth(numbers).map((sample) => ({ sample, on: dayAt(monthAfter(month, -1 - index), 28, sample.at) })),
-    ),
+    ...thisMonth.map((sample) => ({ sample, on: on(month, sample) })).filter((one) => one.on <= day),
+    ...monthsBefore.flatMap((numbers, index) => olderMonth(numbers).map((sample) => ({ sample, on: on(monthAfter(month, -1 - index), sample) }))),
   ];
   return {
     entries: entries.map(({ sample, on }, place) => toEntry(sample, on, place)),

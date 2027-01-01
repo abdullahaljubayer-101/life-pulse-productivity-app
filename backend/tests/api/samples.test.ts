@@ -104,19 +104,29 @@ describe("the sample data", () => {
     }
   });
 
-  it("has the same money on every day of a month, never in the future, and in the currency of the person", () => {
+  it("has money on each day that has come, never in the future, and in the currency of the person", () => {
     for (const currency of ["BDT", "USD"] as const) {
       const owner = aPerson({ currency });
+      let before = { today: "", spent: 0 };
       for (let day = 0; day < 366; day++) {
         const moment = new Date(Date.UTC(2027, 1, 27, 20) + day * 24 * 60 * 60_000);
         const today = dayIn(owner.timeZone, moment);
         const { entries, budget } = sampleMoney(owner, [], moment);
-        const spent = entries.filter((entry) => entry.kind === "spending" && entry.day.startsWith(today.slice(0, 7)));
-        const sum = spent.reduce((before, { amount }) => before + amount, 0);
-        expect([today, sum, budget.amount]).toEqual([today, currency === "BDT" ? 1_435_000 : 71_750, currency === "BDT" ? 2_000_000 : 100_000]);
+        const ofMonth = entries.filter((entry) => entry.day.startsWith(today.slice(0, 7)));
+        const spent = ofMonth.filter(({ kind }) => kind === "spending").reduce((sum, { amount }) => sum + amount, 0);
+        // It only grows during a month, from what was bought on its first day to the whole sum, and the budget is enough for it.
+        const [first, whole, most] = currency === "BDT" ? [42_000, 1_435_000, 2_000_000] : [2_100, 71_750, 100_000];
+        if (today.endsWith("-01")) expect([today, spent]).toEqual([today, first]);
+        else if (before.today) expect(spent).toBeGreaterThanOrEqual(before.spent);
+        if (Number(today.slice(8)) >= 26) expect([today, spent]).toEqual([today, whole]);
+        expect(budget.amount).toBe(most);
+        // No day looks as if somebody does nothing else than paying: three of today, and at most one that belongs to the day.
+        const counts = Map.groupBy(ofMonth, (entry) => entry.day);
+        for (const [one, all] of counts) expect(all.length).toBeLessThanOrEqual(one === today ? 4 : 1);
         expect(entries.every((entry) => entry.day <= today && entry.currency === currency && Number.isInteger(entry.amount))).toBe(true);
         // It is 2 am in Dhaka, so nothing has a time yet.
         expect(entries.every(({ time }) => time === null)).toBe(true);
+        before = { today, spent };
       }
     }
   });

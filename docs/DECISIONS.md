@@ -101,6 +101,7 @@ Approved on 31 December 2026.
 | "Stop" hides a habit and keeps its days. After "Start again", the streak begins at 0, and the longest one stays. "Delete" removes everything, after a question | A break is not the end, but it is also not a streak |
 | A budget counts from its month on until the next change | Most people have the same one every month |
 | Money left is the budget minus the spending. Income does not raise it. Above the budget, the app says "৳500 over budget" | A minus in front of a number is easy to miss |
+| Each money sample has a fixed day of the month and is only there when this day has come | Before, all of them were pushed into the days until today, so on the 1st there were 17 on one day. Now a month starts small, like in real life |
 | The samples count in the numbers of money while they are there, and the page says so with a link to remove them | A new account shows what the page can do, and nobody takes it for their own money |
 | Reminders of habits and to-dos share the 50 that the app plans, the earliest first | An iPhone keeps 64 at most. **With 20 habits that all remind, 50 are enough for about two and a half days.** Whoever does not open the app for longer gets no reminder after that. Each start and each tick fills them up again |
 | Home shows the habit with the longest streak right now | It is the one that somebody wants to keep |

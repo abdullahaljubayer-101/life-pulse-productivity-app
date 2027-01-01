@@ -4,7 +4,7 @@ One tap on "Try the demo" opens a filled app, on the phone and on the web. No ac
 
 ## What a visitor sees today
 
-A private Nadia with her profile, photo, theme, currency, time zone, export, and the emails that a real account gets. She has 25 to-dos, 2 projects, 3 habits with a history, and spending and income for half a year with a budget. They also fill Home, the calendar and the search. Every date is counted from today, so something is always due today, and this month always has ৳14,350 of ৳20,000 spent. Groups say that they are not built yet, and get their sample data in their phase.
+A private Nadia with her profile, photo, theme, currency, time zone, export, and the emails that a real account gets. She has 25 to-dos, 2 projects, 3 habits with a history, and spending and income for half a year with a budget. They also fill Home, the calendar and the search. Every date is counted from today, so something is always due today. The money of this month comes on fixed days, like the salary on the 1st and the rent on the 2nd, and only the days that have come are there. So the sum grows during a month, from ৳420 to ৳14,350 of ৳20,000. Groups say that they are not built yet, and get their sample data in their phase.
 
 ## Each visitor gets a private copy
 
