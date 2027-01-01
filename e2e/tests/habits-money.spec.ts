@@ -170,3 +170,17 @@ test("spending is saved once when the answer got lost and somebody tries again",
   await expect(page.getByRole("link", { name: /^New shoes/ })).toContainText("৳750");
   await expect(page.getByText(taka(left - 75_000), { exact: true }).first()).toBeVisible();
 });
+
+test("the amount on Home stays in one line at every width", async ({ page }) => {
+  await tryDemo(page);
+  const amount = page.locator("section").filter({ has: page.getByRole("link", { name: "Left to spend" }) }).getByText(/^৳[0-9,]+$/).first();
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const lines = await amount.evaluate((text) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+    });
+    expect(lines, `at ${width} pixels`).toBe(1);
+  }
+});

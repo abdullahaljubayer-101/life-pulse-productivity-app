@@ -4,9 +4,9 @@ For the person who deploys. This file and `PROGRESS.md` are removed before the m
 
 The site is online at [life-pulse-web.vercel.app](https://life-pulse-web.vercel.app). In Vercel, the production branch is `main` and stays so until the final merge. `main` still has the old app. So the branch `rebuild` is put live **by hand, at the end of each phase**.
 
-## Now: habits, money and Home
+## Now: the phone app without internet
 
-Nothing new is needed: no setting, no key, no account and no bucket. There is one migration, `0004-habits-money`. **Do it before the new version goes live, and put the new version live right after it.**
+Nothing new is needed: no setting, no key, no account and no bucket. There is one migration, `0005-sync`. **Do it before the new version goes live.**
 
 ### 1. The new tables
 
@@ -17,42 +17,42 @@ npm ci
 npm run migrate --workspace backend
 ```
 
-It says `Done: 0004-habits-money`. A second run says that everything was already up to date. It makes the tables for habits, their days, money entries and budgets. Each account that is there already gets the categories for money: Food, Rent, Transport, Fun, Phone and internet, and Salary. It changes nothing else.
+It says `Done: 0005-sync`. A second run says that everything was already up to date. It makes three small tables for the phone (`sync_counters`, `sync_changes`, `sync_deletions`), adds a few columns to the tables of the plans, and gives each row a number. All of it is in the schema `life_pulse`. Nothing that a person has written is changed.
 
-### 2. Put it live, right after that
+### 2. Put it live after that
 
 1. In Vercel, open **Deployments** and find the newest one of the branch `rebuild`. Its commit is the one in the report.
 2. Open its menu (…) and choose **Promote to Production**.
 
-Between the two steps, the old version works, with two small flaws. It shows the categories for money in the list for to-dos too. And somebody who signs up in these minutes gets no categories for money. They can add them in the settings.
+Between the two steps, the old version works as before. An installed APK from before also keeps working with the new version.
 
-### 3. Check it
+### 3. Check it on the web
 
-On `https://life-pulse-web.vercel.app`. A demo that was open before has no habits and no money: leave it and open a new one.
+On `https://life-pulse-web.vercel.app`.
 
 | Step | Expected |
 |---|---|
 | Open `/api/health` | `"status":"ok"` and `"database":"postgres"` |
-| **Try the demo** | Home shows the to-dos of today, "Read 20 minutes" with 12 days, ৳5,650 left to spend, and "Cox's Bazar trip" with 6/10 |
-| Tick off a to-do on Home | the number goes up at once, and stays after a reload |
-| **Habits**: tap **Add one** at "Drink 8 glasses" as fast as you can, five times | 11 of 8 glasses. The same after a reload |
-| **Mark done** at "Read 20 minutes" | 13 days in a row, and the longest streak on its page stays 21 |
-| On its page, **Stop the habit**, then **Start the habit again** | the streak begins again, and the longest one is still there |
-| **Money, Add spending or income**: 250 for Food | ৳5,400 left |
-| **Change the budget** to 14000 | "৳600 over budget", also on Home. The month before still has ৳20,000 |
-| Settings, another currency | the hint says before that nothing is converted. Money shows nothing, and says that there are entries in Bangladeshi taka. Back to taka, everything is there again |
-| **Calendar**, today | the habits that are done, and the money of the day |
-| **Search** for "bus" | "Bus fare" and "Bus card" |
-| Log in with your own account from before | it is as it was, with no habits and no money. The button for samples in the settings adds only the parts without samples |
-| **Remove the sample data** | the samples are gone from the numbers of money too, and your own entries stay |
+| Log in with your own account from before | to-dos, projects, habits and money are as they were |
+| Leave an old demo, and open a new one with **Try the demo** | Home, To-dos, Habits and Money are filled. The money of this month depends on the day: ৳420 on the 1st, and up to ৳14,350 late in the month |
+| Add, change, tick off and delete a to-do, and reload | everything stays |
 
-On a phone, in Expo Go or with the newest APK ([PHONES.md](PHONES.md)):
+### 4. Check it on a phone
+
+In Expo Go or with the newest APK ([PHONES.md](PHONES.md)), with your own account, and with the website open next to it.
 
 | Step | Expected |
 |---|---|
-| Add a habit with a reminder a few minutes from now, close the app and wait | the reminder comes at its minute. A tap opens the habit |
-| Add another one, and tick it off before its time | no reminder comes today |
-| Look at Home, Habits and Money in the light and the dark theme | the same numbers as on the web |
+| Log in, and wait until Home is there. Turn on the flight mode | above the bar at the bottom it says "No internet." |
+| Add a to-do, tick off a habit, add 250 as spending, and change the name of a to-do | all of it shows at once, and the bar says "No internet. 4 changes wait." |
+| Close the app completely, switch the phone off and on, and open the app, still in flight mode | everything is there, and the 4 changes still wait |
+| On the website, give the same to-do a high priority | - |
+| Turn off the flight mode | the bar goes away after some seconds. On the phone and on the website, the to-do has the new name **and** the high priority. The spending is there once |
+| Flight mode on, add a to-do, then Settings, **Log out** | "1 change is not sent yet. If you log out now, it is lost." Tap **Stay** |
+| On the website: Settings, **Log out on all devices**. Then turn off the flight mode of the phone | the log-in page says "1 change is waiting on this phone. Log in again to send it." Log in, and the to-do is there, also on the website |
+| Open the demo, turn on the flight mode, tap **Leave the demo** | the first page. Nothing of the demo is left |
+
+The page "Not saved" only comes when the server refuses something. To see it: in flight mode, add a habit on the phone. Meanwhile, add habits on the website until it says that there is room for 20. Then turn off the flight mode. The phone says "1 change could not be saved.", and a tap shows why.
 
 ### If something does not work
 
@@ -62,6 +62,7 @@ On a phone, in Expo Go or with the newest APK ([PHONES.md](PHONES.md)):
 | `/api/health` answers 503 with `unavailable`, or the demo says that the server has a problem | Step 1 is missing, or the database does not answer. The log has the code of the error |
 | "This part of Life Pulse is not set up yet" | One of the pairs is missing, or it was added after the last deployment |
 | No email comes | The log says `Background task failed` with `send ...` and the answer of Gmail. Code 535 means that the app password is wrong |
+| The phone says "The server has a problem." for longer than a minute, and the web works | The migration `0005-sync` is missing. The log has the code of the error. Nothing on the phone is lost |
 | A photo cannot be saved | The bucket is missing, or the secret key belongs to another project |
 
 If the new version has to go away again, use **Instant Rollback** in Vercel. The new tables do not disturb the older version.
@@ -83,6 +84,12 @@ After a failure, only the stories that failed can run again. The names are the o
 
 ```bash
 gh workflow run ios.yml --ref rebuild -f stories="plans phone-parts"
+```
+
+An APK from before has to work with the new API too. This takes the app of an older run, with the number from its address, and uses it with the API of the branch:
+
+```bash
+gh workflow run android.yml --ref rebuild -f stories="plans habits-money" -f older_app=53048928452
 ```
 
 Free Macs are rare at GitHub on some days. When a run ends after 15 minutes with "The job was not acquired by Runner", nothing is wrong with the app. Start it again.

@@ -32,6 +32,13 @@ Many phones in one mobile network can share one address, so a limit for a networ
 - A new password counts for all apps. The pages and the emails say so.
 - "Log out on all devices" and "Delete my account" only touch Life Pulse.
 
+## What is on the phone
+
+- The plans are in one file, and it belongs to one person. Logging out and the end of a demo delete it, also without internet.
+- When a login ends by itself, everything is removed apart from the changes that were not sent. What is removed is overwritten in the file, and not only marked as free. The log-in page says how many changes wait, and nothing else.
+- The API answers with the plans of the token that asks. A change can only touch rows of this person, so a changed app cannot reach others. Tests try it with the ids of other people.
+- The key of the session is not in this file but in the safe store of the phone. After a log-out without internet, the old key stays there only until the login is also ended on the server.
+
 ## Sessions
 
 - The database has only the hash of a token. A session ends after 30 quiet days, and each person has 20 at most.

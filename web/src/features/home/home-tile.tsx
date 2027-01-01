@@ -33,7 +33,7 @@ export function HomeTile({ section, name, to = `/${section}`, detail, className 
 
 /** The number that counts. A long one, like a big amount, is smaller. */
 export function BigText({ children }: { children: string }) {
-  const size = children.length > 12 ? "text-2xl" : children.length > 7 ? "text-3xl lg:text-4xl" : "text-4xl lg:text-5xl";
+  const size = children.length > 12 ? "text-2xl" : children.length > 6 ? "text-2xl min-[360px]:text-3xl lg:text-4xl" : "text-4xl lg:text-5xl";
   return <p className={`font-semibold wrap-anywhere ${size}`}>{children}</p>;
 }
 

@@ -272,4 +272,4 @@ A repeating to-do that was finished in two places makes one next to-do, not two.
 
 ## The app and the API can have different versions
 
-The phone app sends `X-App-Version`. When a version is too old, the API answers with code 426 and `update_required`, and the app shows one page with a button to `/get`. Fields are only added to answers. A field is removed only after the oldest allowed version does not need it any more.
+The phone app sends `X-App-Version`. When a version is too old, the API answers with code 426 and `update_required`, and the phone app says so in its bar and keeps what waits. A page with a button to `/get` comes together with `/get` in phase 11. Fields are only added to answers. A field is removed only after the oldest allowed version does not need it any more.

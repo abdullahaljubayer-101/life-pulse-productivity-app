@@ -161,6 +161,22 @@ Approved on 31 December 2026.
 
 | Decision | Why |
 |---|---|
+| The phone keeps the plans in one SQLite file, with what the API said and a waiting list next to it | A page shows the first with the second on top. So a change that is refused goes away by itself, and nothing has to be undone |
+| The rules and the sums are in `shared/`, and the API, the web app and the phone use the same ones | Without internet, the phone has to say no for the same reasons as the API. A test plays hundreds of random days with two phones and compares every page with the answers of the API |
+| Only two new packages, `expo-sqlite` and `expo-network`. No ready-made sync service | Both belong to Expo and work in Expo Go. A service would cost money or need its own server |
+| Everything goes through one address, `POST /sync`, with up to 100 changes at once | 300 changes after a week without internet are three requests. So they never reach the limit of 120 a minute |
+| Nothing is sent while the app is closed | Both systems start a closed app only when they want to. The reminders are made by the phone itself and do not need it |
+| One bar for everything, and no mark on single items | A small cloud on each item would be on every second line after a day without internet, and nobody can do anything about it |
+| A change that was refused is not tried again by itself. Later changes of the same new thing stay with it | The reason does not go away by waiting. And ticks of a habit that is not there would each fail alone, with a reason that nobody understands |
+| A change that is older than 60 days can only be deleted, and has no "Try again" | It would be refused again for the same reason |
+| A change counts for the day on which it was made, and a new thing for the limit of the day on which it arrives | A tick from yesterday belongs to the streak of yesterday. The limit protects the free database, and it gets the rows today |
+| At most 3,000 changes a day from the phone for one account, and 1,000 for a demo visit | The database remembers the number of each one for 70 days. Without a limit, one person could fill the free database with ticks |
+| When a login ends by itself, only the changes that were not sent stay in the file, and the log-in page says how many | They are nowhere else. Anybody can look at this page, so it shows no name and no content |
+| Somebody else who logs in is asked before these changes are deleted | They belong to another person. But a lost phone or a shared one must not be blocked by them for ever |
+| A file that cannot be read any more is replaced by a new one, after the app has taken out the changes that were not sent. Any other problem, like a full storage, leaves the file as it is | Everything else comes back from the API. So only these changes matter, and a short problem must never cost them |
+| The file is not encrypted by the app | Both systems encrypt the storage and protect it with the lock of the phone. A second key next to the file would add nothing. The login itself is in the safe store |
+| The file is not in Android backups. On an iPhone it is | Android has a switch for it. For an iPhone, no package of Expo can take out a single file. A new phone that gets this file, also from a cable between two Android phones, has no login: it shows nothing until the same person logs in, and what was sent before does not count twice |
+| Only the page that somebody sees works after a tap | With 5,000 to-dos and 5,000 money entries, all open pages together would make each tick slow |
 | Changes are compared field by field, and the newest one wins | Two people who change different things both keep their change. A question on the screen would only confuse |
 | Progress, streaks and money left are worked out and never stored | They cannot be wrong |
 | SSLCommerz is the only gateway | The sandbox of Stripe ends after 7 days without an account, and Bangladesh is not on its country list |

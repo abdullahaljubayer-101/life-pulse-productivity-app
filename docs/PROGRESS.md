@@ -40,6 +40,16 @@
 - The web app loads each page only when somebody opens it. The first visit needs 148 KB and not 166.
 - Tests: five fast taps are five, also with late answers, on two devices and when a request comes twice. Streaks around midnight and in other time zones, big amounts, months at the change of the year, two currencies, people who try the ids of others, 20 habits and many to-dos with reminders, and the step from the version before with filled accounts.
 
+**The phone app without internet**
+
+- To-dos, projects, habits, money, categories, the calendar, the search and Home work without internet, also after a restart of the phone. Only the first log-in needs it.
+- What was changed goes to the server when the internet is back. The same thing can be changed on the phone and on the web: different parts are both kept, the newest change of the same part wins, and deleting wins.
+- One bar says why nothing is sent and how many changes wait. A page "Not saved" shows what the server has refused and why, with "Try again" and "Delete".
+- Logging out or leaving a demo removes everything from the phone, also without internet. Before changes are lost, the app says how many, and asks. The next person on the same phone never sees or sends them.
+- Each change counts once, also when the answer of the server gets lost, and for the day on which it was made. Streaks, budgets and reminders are right after a midnight and a new month without internet.
+- The web app and an app from before work with the new API, and the old API works with the new tables.
+- Tests: hundreds of random days with two phones and the web, with restarts, lost answers and wrong clocks; log-out, another person, a login that ends by itself, a file from a backup, and a broken file.
+
 **The Blocks design on phone and web**
 
 - Colours, sizes, names and the font with the Taka sign are in `shared/`, so both apps look the same.
@@ -65,7 +75,9 @@ The code of the first version is removed.
 - How long the network of Supabase really keeps a deleted photo can only be seen on the live site. The link lives for 1 minute.
 - The website cannot remind. That, and the choice of notifications, come with the notifications in phase 9.
 - With 20 habits that all remind, the phone has planned about two and a half days ahead. Whoever does not open the app for longer gets no reminder after that.
-- A change needs the internet. Without it, the app says so and takes the tick back. Phase 6 changes that for the phone.
+- Nothing is sent while the app is closed. Somebody who ticks something off without internet and then does not open the app sees it on the web only later.
+- The website needs the internet for everything.
+- An iPhone simulator has no flight mode. So on the iPhone, the tests take the server away and not the internet of the phone.
 - A project belongs to one person. Sharing it and giving its to-dos to others come with the groups.
 - On real phones, this version was not opened yet. Expo Go and the APK on a real Android phone are still open.
 - The steps for a Mac with Xcode were not tried.
@@ -78,4 +90,4 @@ The code of the first version is removed.
 
 ## Next
 
-Phase 6: the phone app without internet.
+Phase 7: groups and chat.

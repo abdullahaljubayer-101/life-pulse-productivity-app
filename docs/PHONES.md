@@ -11,7 +11,9 @@ There are three ways to open the phone app. Only the installed app can do everyt
 | Push messages | no | from phase 9 | no, they need a paid Apple account |
 | Lasts | while the computer runs | until it is removed | 7 days, then install it again |
 
-The page **What works on this phone** in the app shows the same for the phone in your hand, says if the server is ready, and sends a test reminder. The link to it is on the first page and in the settings.
+The page **What works on this phone** in the app shows the same for the phone in your hand, says if the server is ready, and sends a test reminder. The link to it is on the first page and in the settings. For somebody who is logged in, it also says how much is kept on the phone and how fast the app reads it.
+
+Without internet, all three open with everything that was there, and keep what you change until the internet is back. Expo Go needs the computer to open the app, so there the flight mode only works after the app is open. To test a restart without internet, use the APK.
 
 Accounts, the demo, photos and the export work in all three. The key of the session is in the safe place of the phone. Expo Go keeps it apart from the installed app, so each of them asks for its own log-in.
 
