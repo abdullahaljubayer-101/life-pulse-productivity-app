@@ -22,7 +22,7 @@ export class BlocksService {
     const blocked = await blocks.list(userId);
     if (blocked.some(({ id }) => id === otherId)) return blocked;
     if (otherId === userId || !(await blocks.hasMet(userId, otherId))) throw notHere("person");
-    if (blocked.length >= mostBlocked) throw new AppError("too_many_requests", `You can block ${mostBlocked} people.`);
+    if (blocked.length >= mostBlocked) throw new AppError("not_allowed", `You can block ${mostBlocked} people.`);
     await blocks.add(userId, otherId, new Date());
     return blocks.list(userId);
   }

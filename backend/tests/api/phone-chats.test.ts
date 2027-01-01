@@ -242,6 +242,19 @@ describe("the people whom somebody has blocked, on a phone", () => {
     expect([names(), phone.chats.getState().unsentCount]).toEqual([["Rafi"], 0]);
   });
 
+  it("still wait when the API says that this was too fast", async () => {
+    await sync();
+    phone.internet = "off";
+    phone.chats.setBlocked(await person(), true);
+    phone.internet = "on";
+    later();
+    for (let hits = 0; hits < 120; hits++) await phone.device.send("delete", `/blocks/${newId()}`);
+    await expect(phone.loop.now()).rejects.toMatchObject({ code: "too_many_requests" });
+    expect([names(), phone.chats.getState().unsentCount]).toEqual([["Rafi"], 1]);
+    await sync();
+    expect([await blockedOnTheServer(), phone.chats.getState().unsentCount]).toEqual([["Rafi"], 0]);
+  });
+
   it("stay with what was not sent when the login ends, and nothing else of the chats does", async () => {
     await say(rafi, group, "Hello");
     await sync();

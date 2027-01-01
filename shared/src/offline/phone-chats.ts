@@ -1,4 +1,5 @@
 import { blocksSchema, withoutBlocked, type Blocked } from "../blocks.ts";
+import { ApiError } from "../api-error.ts";
 import { ChatRoom, isTemporary, type AskApi, type OpenLive, type SavedChat } from "../chat-room.ts";
 import { chatsSchema, type Chat } from "../chat.ts";
 import type { PhoneFile, SavedBlocks, WaitingBlock } from "./phone-file.ts";
@@ -123,7 +124,7 @@ export class PhoneChats {
         await this.parts.ask(change.isBlocked ? "PUT" : "DELETE", `/blocks/${change.person.id}`, blocksSchema);
       } catch (error) {
         // For example when the account of this person is gone. Then there is nobody to block.
-        if (isTemporary(error)) throw error;
+        if (isTemporary(error) || isOnlyBusy(error)) throw error;
       }
       if (this.isStopped) return;
       // Somebody can have chosen something else in the meantime.
@@ -200,3 +201,6 @@ function newestOf(chat: SavedChat): SavedChat {
   if (chat.messages.length <= keptMessages) return chat;
   return { ...chat, messages: chat.messages.slice(-keptMessages), hasOlder: true };
 }
+
+/** A block is never lost, because nobody would notice it. */
+const isOnlyBusy = (error: unknown): boolean => error instanceof ApiError && ["too_many_requests", "unavailable"].includes(error.code);
