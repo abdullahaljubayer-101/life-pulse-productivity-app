@@ -185,8 +185,9 @@ describe("the nightly cleanup", () => {
     const sendAgain = async () => (await phone.ask([add, tap])).body as SyncAnswer;
     for (const [days, remembered, results] of [
       [59, before.sync_changes!.length, ["saved", "saved"]],
-      [61, before.sync_changes!.length, ["refused"]],
-      [69, before.sync_changes!.length, ["refused"]],
+      // Too old for a new change, but the API still knows that it has counted.
+      [61, before.sync_changes!.length, ["saved", "saved"]],
+      [69, before.sync_changes!.length, ["saved", "saved"]],
       [71, 0, ["refused"]],
     ] as const) {
       vi.setSystemTime(minutesLater(days * day));

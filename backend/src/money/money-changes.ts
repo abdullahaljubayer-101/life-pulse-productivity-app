@@ -19,11 +19,13 @@ export async function changeEntry(moment: Moment, id: string, input: ChangeEntry
   const { own, user, at, today } = moment;
   const before = await own.money.find(user.id, id);
   if (!before) return false;
-  const { change, times } = newestParts(before.fieldTimes, touchedParts(moment, { ...before }, input), at.toISOString());
+  const touched = touchedParts(moment, { ...before }, input);
+  // Spending and income have categories of their own. So with another kind, the old category is a choice too, and a wrong one.
+  if (touched.kind !== undefined && input.categoryId !== undefined) touched.categoryId = input.categoryId;
+  const { change, times } = newestParts(before.fieldTimes, touched, at.toISOString());
   // An entry keeps its day when only something else changes, also when the time zone is another one now.
   if (change.day !== undefined && change.day !== before.day) requireEntryDay(change.day, today);
   const kind = change.kind ?? before.kind;
-  // Spending and income have categories of their own.
   const losesCategory = kind !== before.kind && change.categoryId === undefined;
   return own.money.change(user.id, id, {
     ...change,
