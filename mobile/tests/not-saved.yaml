@@ -1,0 +1,79 @@
+# A new habit that the server refuses, because meanwhile there is no room for one more. Then there is room again.
+# Needs: APP_ID, THEME, somebody who is logged in with the account of helper.mjs, and no change that waits.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: internet.yaml
+    env: { IS: "off" }
+- tapOn: { id: "place-add" }
+- scrollUntilVisible:
+    element: "Habit"
+    timeout: 60000
+- tapOn: "Habit"
+- extendedWaitUntil:
+    visible: "New habit"
+    timeout: 60000
+- tapOn: "What do you want to do every day?"
+- inputText: "Paint"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Add the habit"
+    timeout: 60000
+- tapOn: "Add the habit"
+- scrollUntilVisible:
+    element: "Mark done, Paint"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Mark done, Paint"
+- extendedWaitUntil:
+    visible: ".* 2 changes wait."
+    timeout: 60000
+- takeScreenshot: ${THEME}-95-changes-wait
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=fill-habits" }
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- extendedWaitUntil:
+    visible: "2 changes could not be saved."
+    timeout: 120000
+- takeScreenshot: ${THEME}-95-not-saved-bar
+- tapOn: "2 changes could not be saved."
+- extendedWaitUntil:
+    visible: "New habit: Paint"
+    timeout: 60000
+- takeScreenshot: ${THEME}-96-not-saved
+- scrollUntilVisible:
+    element: "With 1 later change of the same thing."
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Delete"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Delete"
+- scrollUntilVisible:
+    element: "Go back"
+    timeout: 60000
+- assertVisible: "Do you want to delete 2 changes.*"
+- takeScreenshot: ${THEME}-97-not-saved-delete
+- tapOn: "Go back"
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "web?do=free-habit" }
+- scrollUntilVisible:
+    element: "Try again"
+    direction: UP
+    timeout: 60000
+- tapOn: "Try again"
+- extendedWaitUntil:
+    visible: "Everything is saved"
+    timeout: 60000
+- takeScreenshot: ${THEME}-98-all-saved
+- tapOn: "Back"
+- extendedWaitUntil:
+    notVisible: { id: "offline-bar" }
+    timeout: 120000
+- scrollUntilVisible:
+    element: "Paint, .*"
+    timeout: 60000

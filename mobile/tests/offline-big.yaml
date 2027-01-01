@@ -1,0 +1,26 @@
+# The bar and the page "Not saved" with very big letters. Needs: APP_ID, and helper.mjs on this machine.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: internet.yaml
+    env: { IS: "on" }
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "account" }
+- evalScript: ${output.email = output.answer}
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element: "Log in"
+    centerElement: true
+    timeout: 120000
+- tapOn: "Log in"
+- runFlow:
+    file: log-in.yaml
+    env: { EMAIL: "${output.email}" }
+- extendedWaitUntil:
+    visible: "To-dos today, .*"
+    timeout: 60000
+- runFlow:
+    file: not-saved.yaml
+    env: { THEME: "big" }

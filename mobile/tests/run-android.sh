@@ -38,6 +38,7 @@ set_theme light
 echo "Very big letters, for people with weak eyes"
 adb shell settings put system font_scale 2.0
 run --env APP_ID="$app" mobile/tests/big-text.yaml
+run --env APP_ID="$app" mobile/tests/offline-big.yaml
 adb shell settings put system font_scale 1.0
 
 echo "An account with as many plans as the API allows"

@@ -32,6 +32,7 @@ set_theme light
 echo "Very big letters, for people with weak eyes"
 xcrun simctl ui booted content_size accessibility-extra-large
 run --env APP_ID="$app" mobile/tests/big-text.yaml
+run --env APP_ID="$app" mobile/tests/offline-big.yaml
 xcrun simctl ui booted content_size large
 
 echo "An account with as many plans as the API allows"

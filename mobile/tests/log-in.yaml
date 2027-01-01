@@ -8,6 +8,9 @@ appId: ${APP_ID}
 - inputText: "right password 1"
 - pressKey: Enter
 # The title of the page has the same words.
+- scrollUntilVisible:
+    element: { text: "Log in", below: "Password" }
+    timeout: 60000
 - tapOn: { text: "Log in", below: "Password" }
 - runFlow: iphone-saves-password.yaml
 - extendedWaitUntil:
