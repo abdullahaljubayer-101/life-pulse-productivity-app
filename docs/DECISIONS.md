@@ -176,7 +176,7 @@ Approved on 31 December 2026.
 | A file that cannot be read any more is replaced by a new one, after the app has taken out the changes that were not sent. Any other problem, like a full storage, leaves the file as it is | Everything else comes back from the API. So only these changes matter, and a short problem must never cost them |
 | The file is not encrypted by the app | Both systems encrypt the storage and protect it with the lock of the phone. A second key next to the file would add nothing. The login itself is in the safe store |
 | The file is not in Android backups. On an iPhone it is | Android has a switch for it. For an iPhone, no package of Expo can take out a single file. A new phone that gets this file, also from a cable between two Android phones, has no login: it shows nothing until the same person logs in, and what was sent before does not count twice |
-| Only the page that somebody sees works after a tap | With 5,000 to-dos and 5,000 money entries, all open pages together would make each tick slow |
+| After a tap, only the page that somebody sees is drawn again, and in a long list only the line that has changed. The reminders are planned half a second later | With 5,000 to-dos and 5,000 money entries, all open pages together made a tick take a second on a slow phone |
 | Changes are compared field by field, and the newest one wins | Two people who change different things both keep their change. A question on the screen would only confuse |
 | Progress, streaks and money left are worked out and never stored | They cannot be wrong |
 | SSLCommerz is the only gateway | The sandbox of Stripe ends after 7 days without an account, and Bangladesh is not on its country list |
