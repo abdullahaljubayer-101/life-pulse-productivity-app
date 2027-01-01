@@ -118,7 +118,8 @@ function Chat({ group }: { group: Group }) {
 
   return (
     <View className="flex-1 bg-background">
-      <ChatHeader group={group} online={state.online} />
+      {/* Without internet, nobody knows who is there. */}
+      <ChatHeader group={group} online={isOffline ? [] : state.online} />
       <AboveKeyboard>
         <View className="flex-1">
           {state.isLoaded || state.waiting.length > 0 ? (

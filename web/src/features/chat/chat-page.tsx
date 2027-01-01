@@ -45,6 +45,8 @@ function Chat({ page: { group } }: { page: GroupPage }) {
     );
   }
   const lines = chatLines(state, { myId, members, timeZone, now });
+  /** Then nobody knows who is there. */
+  const isOffline = state.problem?.code === "no_connection";
   const startWriting = (next: Writing) => {
     setWriting(next);
     setOpenId(null);
@@ -61,7 +63,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
         <Link to={`/groups/${id}`} state={here} className="flex min-h-11 min-w-0 grow items-center justify-between gap-3 rounded-full pr-3 first:pl-3">
           <span className="flex min-w-0 flex-col">
             <h1 className="truncate text-lg/6 font-semibold">{name}</h1>
-            <span className="text-sm">{presenceText(group, state.online)}</span>
+            <span className="text-sm">{presenceText(group, isOffline ? [] : state.online)}</span>
           </span>
           <Users aria-label="People and projects" size={22} className="shrink-0" />
         </Link>
@@ -87,7 +89,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
                   </li>
                 );
               case "waiting":
-                return <WaitingLine key={line.key} message={line.message} nameOf={nameOf} isOffline={state.problem?.code === "no_connection"} room={room} />;
+                return <WaitingLine key={line.key} message={line.message} nameOf={nameOf} isOffline={isOffline} room={room} />;
               case "message":
                 return (
                   <MessageLine
@@ -115,7 +117,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
         {state.isLoaded && state.problem && (
           <p role="status" className="flex items-center gap-2 text-sm text-quiet-text">
             <CloudOff aria-hidden size={18} className="shrink-0" />
-            {state.problem.code === "no_connection" ? chatTexts.noInternet : state.problem.message}
+            {isOffline ? chatTexts.noInternet : state.problem.message}
           </p>
         )}
         {justBlocked !== null && <p role="status">{blockTexts.done(justBlocked)}</p>}

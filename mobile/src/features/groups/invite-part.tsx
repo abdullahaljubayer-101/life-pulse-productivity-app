@@ -35,7 +35,7 @@ export function InvitePart({ page: { group, invite, canInvite } }: { page: Group
   const address = inviteAddress(siteUrl, invite.code);
   return (
     <Part title="Invite people">
-      <Block color="quietSurface">
+      <Block color="quietSurface" className="gap-3">
         <AppText selectable weight="medium">
           {address}
         </AppText>

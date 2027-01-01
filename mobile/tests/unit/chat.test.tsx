@@ -225,6 +225,12 @@ describe(`the chat on ${Platform.OS}`, () => {
     await waitFor(() => expect(sentTo(api, /read$/).map(({ body }) => body)).toEqual([{ number: 1 }, { number: 2 }]));
     await tell("active");
     await waitFor(() => expect(mockLive.isClosed).toBe(false));
+    await waitFor(() => expect(screen.getByText("3 members, 2 online")).toBeTruthy());
+    goOffline(api);
+    await write("Later");
+    // Without internet, nobody knows who is there.
+    expect(await screen.findByText("Waits for the internet")).toBeTruthy();
+    expect(screen.getByText("3 members")).toBeTruthy();
   });
 });
 

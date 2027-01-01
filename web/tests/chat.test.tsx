@@ -281,6 +281,15 @@ describe("a live chat", () => {
     hear("something new", { from: "a newer API" });
   });
 
+  it("says of nobody that they are online while there is no internet", async () => {
+    const { api, id } = await startLive();
+    api.routes[`POST /groups/${id}/messages`] = () => Promise.reject(new TypeError("offline"));
+    write("Later");
+    expect(await screen.findByText("Waits for the internet")).toBeTruthy();
+    expect(screen.queryByText("3 members, 2 online")).toBeNull();
+    expect(screen.getByText("3 members")).toBeTruthy();
+  });
+
   it("hears nothing on another page or behind another tab", async () => {
     const { hear, say } = await startLive();
     const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");

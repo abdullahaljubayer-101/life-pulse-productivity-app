@@ -23,6 +23,7 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Waits for the internet"
     timeout: 60000
+- assertVisible: "Flat 4B, 2 members. People and projects"
 - takeScreenshot: ${THEME}-90-chat-waits
 - runScript:
     file: ask-helper.js
