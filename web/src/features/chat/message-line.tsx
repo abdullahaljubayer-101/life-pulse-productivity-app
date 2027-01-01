@@ -105,7 +105,7 @@ function Quote({ replyTo, nameOf }: { replyTo: NonNullable<Message["replyTo"]>; 
       onClick={() => document.getElementById(replyTo.id)?.scrollIntoView({ block: "center" })}
       className="flex min-h-11 min-w-0 cursor-pointer flex-col justify-center border-l-3 border-current pl-2.5 text-left text-sm opacity-80"
     >
-      <span className="font-semibold">{replyTo.author ? nameOf(replyTo.author) : "Answer to"}</span>
+      <span className="font-semibold">{replyTo.author ? nameOf(replyTo.author) : "Answer"}</span>
       <span className="line-clamp-2">{shortMessage(replyTo)}</span>
     </button>
   );

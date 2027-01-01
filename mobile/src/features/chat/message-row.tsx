@@ -108,7 +108,7 @@ function Quote({ replyTo, nameOf, color }: { replyTo: NonNullable<Message["reply
   return (
     <View className={`border-l-4 pl-2.5 opacity-80 ${color === "inverse" ? "border-background" : "border-text"}`}>
       <AppText weight="semibold" color={color} className="text-sm">
-        {replyTo.author ? nameOf(replyTo.author) : "Answer to"}
+        {replyTo.author ? nameOf(replyTo.author) : "Answer"}
       </AppText>
       <AppText numberOfLines={2} color={color} className="text-sm">
         {shortMessage(replyTo)}

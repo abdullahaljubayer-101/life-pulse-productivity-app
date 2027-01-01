@@ -19,8 +19,10 @@ export const hasRealtimeServer = Boolean(servers.realtime && realtimeDatabaseUrl
 
 /** The secret is in tests/supabase/compose.yaml and opens nothing but these servers. */
 export const testJwtSecret = "only-for-tests-on-this-computer-0123456789";
-export const testSecretKey = signToken(testJwtSecret, { role: "service_role", aud: "authenticated" });
-export const testPublishableKey = signToken(testJwtSecret, { role: "anon" });
+/** The phone tests need more than an hour. */
+const tomorrow = Math.floor(Date.now() / 1000) + 24 * 3600;
+export const testSecretKey = signToken(testJwtSecret, { role: "service_role", aud: "authenticated", exp: tomorrow });
+export const testPublishableKey = signToken(testJwtSecret, { role: "anon", exp: tomorrow });
 
 export function signToken(secret: string, content: object): string {
   const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString("base64url");

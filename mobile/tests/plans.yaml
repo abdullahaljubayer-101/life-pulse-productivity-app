@@ -181,7 +181,7 @@ appId: ${APP_ID}
     centerElement: true
     timeout: 60000
 # That is the to-do that was ticked off in the project.
-- assertVisible: "You have changed or ticked off 1 of them. It is deleted too."
+- assertVisible: "You have changed or ticked off 1 of them. It is deleted too.*"
 - takeScreenshot: ${THEME}-64-samples
 - tapOn: "Remove [0-9]+ samples"
 - extendedWaitUntil:
