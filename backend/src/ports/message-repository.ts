@@ -54,6 +54,12 @@ export interface OwnChat extends ChatState {
   last: StoredMessage | null;
 }
 
+export interface FilledChat {
+  messages: NewStoredMessage[];
+  reactions: { messageId: string; userId: string; emoji: ReactionEmoji }[];
+  reads: { userId: string; number: number }[];
+}
+
 /**
  * The chat of a group. It takes the id of a group, so first ask who is in it. Everything that writes goes into
  * `database.change(groupId)`. Then the numbers come in the order in which others can see the messages, and nobody misses one.
@@ -61,6 +67,8 @@ export interface OwnChat extends ChatState {
 export interface MessageRepository {
   /** `false` when the id is taken. */
   add(message: NewStoredMessage): Promise<boolean>;
+  /** The chat of a new group, in one step. The first message gets number 1. */
+  fill(groupId: string, chat: FilledChat): Promise<void>;
   find(groupId: string, id: string): Promise<StoredMessage | null>;
   /** The newest ones before this number, with the oldest of them first. */
   listBefore(groupId: string, before: number | null, limit: number): Promise<StoredMessage[]>;

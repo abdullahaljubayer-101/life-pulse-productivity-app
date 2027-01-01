@@ -13,7 +13,8 @@ import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import { addNotice } from "../chat/notices.ts";
 import { giveProjectsBack } from "../projects/project-changes.ts";
-import { canInvite, toGroup } from "./group-answers.ts";
+import { newChannelKey } from "./channel-key.ts";
+import { canInvite, countOwn, toGroup } from "./group-answers.ts";
 import { noGroup, onlyOwner } from "./group-role.guard.ts";
 
 const canBeOwner = ({ kind }: Member): boolean => kind === "real" || kind === "demo";
@@ -58,7 +59,7 @@ export class GroupsService {
       // An id of somebody else gives the same answer as one that is not there.
       if (await own.groups.find(id)) throw noGroup();
       await this.limiter.takeIn(own, newThingsOf(user), user.id);
-      requireRoomForGroup((await own.groups.listOwn(user.id)).length, user.kind === "demo");
+      requireRoomForGroup(countOwn(await own.groups.listOwn(user.id)), user.kind === "demo");
       const now = new Date();
       const group = { id, name, visitId: user.visitId, isSample: false, channelKey: newChannelKey(), createdAt: now };
       await own.groups.add(group, [{ userId: user.id, role: "owner", joinedAt: now }]);
@@ -83,6 +84,20 @@ export class GroupsService {
       await own.groups.remove(id);
     });
     this.live.tellMoved(group);
+    this.files.cleanUpSoon();
+  }
+
+  /** With everything in them. Only a project that the person has brought goes back to them. */
+  async removeSamples(user: User): Promise<void> {
+    for (const { id } of (await this.database.repositories.groups.listOwn(user.id)).filter(({ isSample }) => isSample)) {
+      const group = await this.database.change(id, async (own) => {
+        const found = await own.groups.findOwn(user.id, id);
+        if (found) await giveProjectsBack(own, id);
+        if (found) await own.groups.remove(id);
+        return found;
+      });
+      if (group) this.live.tellMoved(group);
+    }
     this.files.cleanUpSoon();
   }
 
@@ -179,6 +194,3 @@ export class GroupsService {
     });
   }
 }
-
-/** With a new key, the live channel has another name. Whoever has left does not know it. */
-export const newChannelKey = (): string => randomUUID();

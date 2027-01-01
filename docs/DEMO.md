@@ -4,23 +4,24 @@ One tap on "Try the demo" opens a filled app, on the phone and on the web. No ac
 
 ## What a visitor sees today
 
-A private Nadia with her profile, photo, theme, currency, time zone, export, and the emails that a real account gets. She has 25 to-dos, 2 projects, 3 habits with a history, and spending and income for half a year with a budget. They also fill Home, the calendar and the search. Every date is counted from today, so something is always due today. The money of this month comes on fixed days, like the salary on the 1st and the rent on the 2nd, and only the days that have come are there. So the sum grows during a month, from ৳420 to ৳14,350 of ৳20,000. Groups say that they are not built yet, and get their sample data in their phase.
+A private Nadia with her profile, photo, theme, currency, time zone, export, and the emails that a real account gets. She has 25 to-dos, 2 projects, 3 habits with a history, spending and income for half a year with a budget, and two groups with sample people. Each group has a shared project, given to-dos and a chat, and one to-do is given to her. They also fill Home, the calendar and the search. Every date is counted from today, so something is always due today. The money of this month comes on fixed days, like the salary on the 1st and the rent on the 2nd, and only the days that have come are there. So the sum grows during a month, from ৳420 to ৳14,350 of ৳20,000.
 
 ## Each visitor gets a private copy
 
-1. `POST /api/demo` makes a visit, a person called Nadia, and her data: to-dos, projects, 3 habits with a history, money for six months, and from phase 7 also 2 groups. That is about 250 small rows, which I estimate at 100 to 200 KB.
+1. `POST /api/demo` makes a visit, a person called Nadia, and her data: to-dos, projects, 3 habits with a history, money for six months, and 2 groups with their chats. That is about 300 small rows, which I estimate at 100 to 200 KB.
 2. Every row belongs to Nadia or to a group of this visit. So the normal rule "only your own things" also keeps visitors apart. No extra filter is needed.
-3. The sample members (Rafi, Tisha, Imran and others) are fixed rows for all visits. They cannot sign in, and nobody can change them.
+3. The sample members (Tisha, Rafi, Imran and Mitu) are fixed rows for all visits. They cannot sign in, and nobody can change them.
 4. The dates are set when the visit starts, so "today" always has something in it.
 5. Coming back on the same day in the same browser or app opens the same visit.
 6. Logging in, signing up or "Leave the demo" ends the visit at once, and its place is free.
 
-**Real accounts** start with the same data, marked with "Sample". In the settings, one tap removes all of it. Before that, the app says how many samples there are, how many of them the person has changed or ticked off, and that these are deleted too. Everything else stays. An account from before stays as it is and has a button to add the samples. It adds only the parts that have no sample: to-dos with projects, habits, or money. While samples are in the numbers of money, the page says so and has a link to remove them.
+**Real accounts** start with the same data, marked with "Sample". In the settings, one tap removes all of it. Before that, the app says how many samples there are, how many of them the person has changed or ticked off, and that these are deleted too. Everything else stays. An account from before stays as it is and has a button to add the samples. It adds only the parts that have no sample: to-dos with projects, habits, money, or groups. A sample group goes with everything that the person has written there, and the app says so before. A project that they have shared there comes back to them. Sample groups take no place of the 20 groups that somebody can have. While samples are in the numbers of money, the page says so and has a link to remove them.
 
 ## Chat and calls
 
-- Sample members answer with ready-made messages after a few seconds. The page says: "Demo chat: sample members send ready-made replies".
-- The browser asks for the next answer, so no server has to wait. The API decides what is said.
+- Sample members answer with ready-made messages after a few seconds. The page says: "Sample members send ready-made replies." This is the same in a demo and in the sample groups of a real account.
+- The app asks for the next answer, so no server has to wait. The API decides what is said. Each message of a person gets one answer at most, and it counts for the limit of messages. With a guest in the group, the real people talk alone.
+- In a real account, a sample group has no invite link.
 - **With a friend, for real:** each demo group has an invite link. Whoever opens it becomes a guest of this visit and can chat and call. The guest sees only this group, and the link stops with the visit. It also works in a second tab of the same browser, because a guest has an own cookie. Nadia stays signed in in the first tab. [ARCHITECTURE.md](ARCHITECTURE.md) shows how.
 - In a call with sample members, their tiles show that they are samples. A second tab or a friend makes it a real call.
 

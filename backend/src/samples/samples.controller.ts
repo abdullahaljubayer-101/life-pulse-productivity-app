@@ -2,6 +2,7 @@ import { Controller, Delete, Get, Header, HttpCode, Inject, Post } from "@nestjs
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { samplesSchema, type Samples } from "@life-pulse/shared";
 import { AppError } from "../common/errors/app-error.ts";
+import { GroupsService } from "../groups/groups.service.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
@@ -16,6 +17,7 @@ export class SamplesController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     private readonly limiter: Limiter,
+    private readonly groups: GroupsService,
   ) {}
 
   @Get()
@@ -46,6 +48,7 @@ export class SamplesController {
   @ApiOkResponse({ standardSchema: samplesSchema })
   async remove(@Current() { user }: CurrentSession): Promise<Samples> {
     await this.limiter.take(limits.changes, user.id);
+    await this.groups.removeSamples(user);
     return this.database.change(user.id, async (own) => {
       await own.todos.removeSamples(user.id);
       await own.projects.removeSamples(user.id);
@@ -61,6 +64,7 @@ async function count(own: Repositories, ownerId: string): Promise<Samples> {
   const projects = await own.projects.countSamples(ownerId);
   const habits = await own.habits.countSamples(ownerId);
   const entries = await own.money.countSamples(ownerId);
-  const changed = todos.changed + projects.changed + habits.changed + entries.changed;
-  return { todos: todos.all, projects: projects.all, habits: habits.all, entries: entries.all, changed };
+  const groups = await own.groups.countSamples(ownerId);
+  const changed = todos.changed + projects.changed + habits.changed + entries.changed + groups.changed;
+  return { todos: todos.all, projects: projects.all, habits: habits.all, entries: entries.all, groups: groups.all, changed };
 }

@@ -32,7 +32,8 @@ afterEach(async () => {
 
 const make = async (device: Device, name = "Weekend Team") => groupPageSchema.parse((await device.send("post", "/groups", { name })).body).group;
 const show = async (device: Device, id: string) => groupPageSchema.parse((await device.send("get", `/groups/${id}`)).body);
-const list = async (device: Device) => groupsSchema.parse((await device.send("get", "/groups")).body).groups;
+/** Without the two samples that everybody starts with. */
+const list = async (device: Device) => groupsSchema.parse((await device.send("get", "/groups")).body).groups.filter(({ isSample }) => !isSample);
 const invite = async (device: Device, id: string) => inviteSchema.parse((await device.send("put", `/groups/${id}/invite`)).body);
 const join = (device: Device, code: string) => device.send("post", "/invites/join", { code });
 const preview = async (code: string) => openBrowser(app).send("get", `/invites/${code}`);

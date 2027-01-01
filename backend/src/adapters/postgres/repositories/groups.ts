@@ -31,6 +31,24 @@ export function createGroupRepository(db: Kysely<Tables>): GroupRepository {
       const row = await db.selectFrom("groups").selectAll().where("id", "=", groupId).executeTakeFirst();
       return row ? toGroup(row) : null;
     },
+    async countSamples(userId) {
+      const rows = await db
+        .selectFrom("groups")
+        .innerJoin("group_members", "group_members.group_id", "groups.id")
+        .select((query) => {
+          const isOther = (table: "todos" | "projects") =>
+            query.exists(query.selectFrom(table).select("id").whereRef("owner_id", "=", "groups.id").where((one) => one.or([one("changed_at", "is not", null), one("is_sample", "=", false)])));
+          // What the person "has said" in a new sample group is as old as the group.
+          const hasWritten = query.exists(
+            query.selectFrom("messages").select("id").whereRef("group_id", "=", "groups.id").where("author_id", "=", userId).where("kind", "<>", "notice").whereRef("messages.created_at", ">", "groups.created_at"),
+          );
+          return ["groups.id", query.or([hasWritten, isOther("todos"), isOther("projects")]).as("is_changed")];
+        })
+        .where("groups.is_sample", "=", true)
+        .where("group_members.user_id", "=", userId)
+        .execute();
+      return { all: rows.length, changed: rows.filter(({ is_changed }) => is_changed).length };
+    },
     async listOfVisit(visitId) {
       return (await db.selectFrom("groups").selectAll().where("visit_id", "=", visitId).execute()).map(toGroup);
     },

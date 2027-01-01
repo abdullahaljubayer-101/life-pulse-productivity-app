@@ -38,7 +38,7 @@ function Chat({ group }: { group: Group }) {
   const { members } = group;
   const { id: myId, timeZone } = useProfile();
   const { bottom } = useSafeAreaInsets();
-  const { room, state, setBlocked } = useChat(group.id);
+  const { room, state, setBlocked } = useChat(group);
   const [writing, setWriting] = useState<Writing>({ kind: "new" });
   const [openId, setOpenId] = useState<string | null>(null);
   /** Whom somebody has blocked a moment ago. */

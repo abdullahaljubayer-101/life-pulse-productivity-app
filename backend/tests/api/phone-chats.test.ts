@@ -129,8 +129,8 @@ describe("the chats on a phone", () => {
     expect(chatOf()!.unread).toBe(0);
     phone.internet = "on";
     await sync();
-    const { chats } = (await phone.device.send("get", "/chats")).body as { chats: { unread: number }[] };
-    expect([chats[0]!.unread, chatOf()!.unread]).toEqual([0, 0]);
+    const { chats } = chatsSchema.parse((await phone.device.send("get", "/chats")).body);
+    expect([chats.find(({ groupId }) => groupId === group)!.unread, chatOf()!.unread]).toEqual([0, 0]);
   });
 
   it("are gone from the phone with the group, and nothing is sent there any more", async () => {
@@ -144,7 +144,8 @@ describe("the chats on a phone", () => {
     phone.internet = "on";
     await sync();
     phone.restart();
-    expect([phone.file.chats(), phone.chats.getState()]).toEqual([[], { chats: [], blocked: [], unsentCount: 0 }]);
+    expect([...phone.file.chats(), ...phone.chats.getState().chats].filter(({ groupId }) => groupId === group)).toEqual([]);
+    expect(phone.chats.getState().unsentCount).toBe(0);
     expect(await onTheServer()).toEqual(["Secret"]);
   });
 });

@@ -100,9 +100,9 @@ export const aMessage = (fields: Partial<Message> = {}): Message => ({
   ...fields,
 });
 /** A group of Tisha. Without other members, she is alone in it. */
-export function aGroup({ name = "Weekend Team", isOwner = true, others = [], ...fields }: { name?: string; isOwner?: boolean; others?: Member[] } & Partial<GroupPage> = {}): GroupPage {
+export function aGroup({ name = "Weekend Team", isOwner = true, isSample = false, others = [], ...fields }: { name?: string; isOwner?: boolean; isSample?: boolean; others?: Member[] } & Partial<GroupPage> = {}): GroupPage {
   const members = [aMember("Tisha", { id: myId, isOwner }), ...others];
-  return { group: { id: newId(), name, isOwner, isSample: false, members }, invite: null, canInvite: true, removed: [], ...fields };
+  return { group: { id: newId(), name, isOwner, isSample, members }, invite: null, canInvite: true, removed: [], ...fields };
 }
 
 type Input = Record<string, unknown>;
@@ -194,6 +194,10 @@ export function fakePlans() {
       case "PUT read":
         plans.reads = [...plans.reads.filter((one) => one.groupId !== groupId || one.personId !== myId), { groupId, personId: myId, number: input.number as number }];
         return null;
+      case "POST sample-answer": {
+        const sample = plans.groups.find(({ group }) => group.id === groupId)!.group.members.find(({ kind }) => kind === "sample")!;
+        return { message: all.at(-1)?.author?.id === myId ? plans.say(groupId, sample, "Sounds good to me.") : null };
+      }
       case "GET photos":
         return { url: `https://project.supabase.co/${id}.jpg`, expiresAt: new Date(Date.now() + 300_000).toISOString() };
       default:
@@ -210,6 +214,7 @@ export function fakePlans() {
     projects: plans.projects.filter(({ isSample }) => isSample).length,
     habits: plans.habits.filter(({ isSample }) => isSample).length,
     entries: plans.entries.filter(({ isSample }) => isSample).length,
+    groups: plans.groups.filter(({ group }) => group.isSample).length,
     changed: plans.changedSamples,
   });
   const changeTodo = (id: string, change: (todo: Todo) => Todo): Todo | undefined => {
@@ -287,7 +292,7 @@ export function fakePlans() {
     const [path = "", query = ""] = address.split("?");
     const [, kind = "", id = "", part = "", partId = "", what = "", emoji = ""] = path.split("/");
     if (what === "report") return plans.reported;
-    if (kind === "groups" && ["messages", "seen", "channel", "typing", "read", "photos"].includes(part)) {
+    if (kind === "groups" && ["messages", "seen", "channel", "typing", "read", "photos", "sample-answer"].includes(part)) {
       if (!plans.groups.some(({ group }) => group.id === id)) throw new Error("This group is gone. Give the route an answer of its own.");
       return chatAnswer(method!, id, part, partId, query, input, decodeURIComponent(emoji));
     }
@@ -493,6 +498,7 @@ export function fakePlans() {
         if (id !== "sample-data") return undefined;
         if (samples().todos === 0) plans.todos.push(aTodo({ title: "Football with the team", isSample: true }));
         if (samples().habits === 0) plans.habits.push(aHabit({ isSample: true }));
+        if (samples().groups === 0) plans.groups.push(aGroup({ others: [aMember("Imran", { kind: "sample" })], isSample: true }));
         if (samples().entries === 0) plans.entries.push(anEntry({ note: "Lunch", day: today(), isSample: true }));
         return samples();
       case "DELETE me":
@@ -501,6 +507,7 @@ export function fakePlans() {
         plans.projects = plans.projects.filter(({ isSample }) => !isSample);
         plans.habits = plans.habits.filter(({ isSample }) => !isSample);
         plans.entries = plans.entries.filter(({ isSample }) => !isSample);
+        plans.groups = plans.groups.filter(({ group }) => !group.isSample);
         plans.changedSamples = 0;
         return samples();
     }

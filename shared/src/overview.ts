@@ -49,6 +49,7 @@ export const samplesSchema = z.object({
   projects: z.number(),
   habits: z.number(),
   entries: z.number(),
+  groups: z.number(),
   changed: z.number(),
 });
 

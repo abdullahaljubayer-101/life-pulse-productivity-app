@@ -43,8 +43,8 @@ const visitor = async (timeZone = "Asia/Dhaka") => {
 };
 const habitsOf = async (device: Device) => habitsSchema.parse((await device.send("get", "/habits")).body).habits;
 const moneyOf = async (device: Device, month = "2026-12") => moneyMonthSchema.parse((await device.send("get", `/money/months/${month}`)).body);
-const all = { todos: 25, projects: 2, habits: 3, entries: 46, changed: 0 };
-const none = { todos: 0, projects: 0, habits: 0, entries: 0, changed: 0 };
+const all = { todos: 25, projects: 2, habits: 3, entries: 46, groups: 2, changed: 0 };
+const none = { todos: 0, projects: 0, habits: 0, entries: 0, groups: 0, changed: 0 };
 
 describe("the sample data", () => {
   it.each([
@@ -54,11 +54,12 @@ describe("the sample data", () => {
     const device = await arrive();
     const lists = todoListsOf(await listOf(device), { timeZone: "Asia/Dhaka", now });
     expect(lists.map(({ name, todos }) => [name, todos.length])).toEqual([
-      ["Still to do", 2], ["Done today", 3], ["Tomorrow", 3], ["Later", 7], ["Without a date", 1],
+      ["Still to do", 2], ["Done today", 3], ["Tomorrow", 3], ["Later", 8], ["Without a date", 1],
     ]);
     expect(lists[0]?.todos.map(({ title }) => title)).toEqual(["Football with the team", "Call the landlord"]);
     expect(await projectsOf(device)).toMatchObject([
       { name: "Cox's Bazar trip", deadline: "2027-01-02", doneCount: 6, todoCount: 10 }, { name: "Learn the guitar", doneCount: 1, todoCount: 3 },
+      { name: "Hotel and bus", group: { name: "Cox's Bazar trip" }, doneCount: 1, todoCount: 5 }, { name: "Football on the weekend", group: { name: "Weekend Team" }, doneCount: 1, todoCount: 3 },
     ]);
     const days = { from: "2026-12-01", to: "2027-01-31" };
     const calendar = calendarSchema.parse((await device.send("get", `/calendar?from=${days.from}&to=${days.to}`)).body);

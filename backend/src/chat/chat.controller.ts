@@ -13,6 +13,7 @@ import {
   photoLinkSchema,
   reactionSchema,
   readSchema,
+  sampleAnswerSchema,
   seenSchema,
   type Blocked,
   type Channel,
@@ -118,6 +119,15 @@ export class ChatController {
     @Network() network: string,
   ): Promise<Message> {
     return this.chat.edit(user, group, id, text, network);
+  }
+
+  @Post("groups/:id/sample-answer")
+  @HttpCode(200)
+  @UseGuards(GroupRoleGuard)
+  @ApiOperation({ summary: "A sample person answers the last message with a ready-made text, if it has no answer yet. Only in a sample group" })
+  @ApiOkResponse({ standardSchema: sampleAnswerSchema })
+  async answerAsSample(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Network() network: string): Promise<{ message: Message | null }> {
+    return { message: await this.chat.answerAsSample(user, group, network) };
   }
 
   @Delete("groups/:id/messages/:messageId")

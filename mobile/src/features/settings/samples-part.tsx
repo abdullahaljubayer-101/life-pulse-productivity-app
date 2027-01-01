@@ -71,7 +71,7 @@ function Remove({ samples, change }: RemoveProps) {
         question={
           <View>
             <AppText weight="medium">{`${planTexts.removeSamples(samples)}?`}</AppText>
-            <AppText>{planTexts.samplesChanged(samples.changed)}</AppText>
+            <AppText>{planTexts.samplesChanged(samples)}</AppText>
           </View>
         }
         confirm={planTexts.removeSamples(samples)}

@@ -41,6 +41,8 @@ export interface GroupRepository {
   /** The ones that somebody joined first are first. */
   listOwn(userId: string): Promise<OwnGroup[]>;
   find(groupId: string): Promise<StoredGroup | null>;
+  /** The sample groups of this person. `changed` are the ones where they have written something, or changed or added to-dos. */
+  countSamples(userId: string): Promise<{ all: number; changed: number }>;
   listOfVisit(visitId: string): Promise<StoredGroup[]>;
   change(groupId: string, change: GroupChange): Promise<void>;
   /** With everything that belongs to it. */

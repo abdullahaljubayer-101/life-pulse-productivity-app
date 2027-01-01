@@ -2,8 +2,9 @@ import type { z } from "zod";
 import { ApiError, nothingSchema } from "./api-error.ts";
 import { reportedSchema, type Reported } from "./blocks.ts";
 import {
-  channelSchema, liveEvents, liveTimes, messageSchema, messagesSchema, seenSchema, type Channel, type LiveEvent, type Message, type Messages, type NewMessage, type ReactionEmoji, type Seen,
+  channelSchema, liveEvents, liveTimes, messageSchema, messagesSchema, sampleAnswerSchema, seenSchema, type Channel, type LiveEvent, type Message, type Messages, type NewMessage, type ReactionEmoji, type Seen,
 } from "./chat.ts";
+import type { Group } from "./group.ts";
 import { newId } from "./new-id.ts";
 
 // This code runs in browsers, on phones and in the tests, and all of them have these two.
@@ -228,6 +229,11 @@ export class ChatRoom {
   }
   async react(id: string, emoji: ReactionEmoji, isOn: boolean): Promise<void> {
     this.takeOne(await this.parts.ask(isOn ? "PUT" : "DELETE", `${this.path}/messages/${id}/reactions/${encodeURIComponent(emoji)}`, messageSchema));
+  }
+  /** In a sample group, somebody answers the last message. */
+  async askSamples(): Promise<void> {
+    const { message } = await this.parts.ask("POST", `${this.path}/sample-answer`, sampleAnswerSchema);
+    if (message) this.takeOne(message);
   }
   /** Sends a copy to the person who runs Life Pulse. */
   report(id: string): Promise<Reported> {
@@ -501,3 +507,13 @@ function withRead(reads: Seen["reads"], personId: string, number: number): Seen[
 export const isTemporary = (error: unknown): boolean => !(error instanceof ApiError) || ["no_connection", "internal_error", "not_signed_in", "update_required"].includes(error.code);
 /** With a wrong field, its own words say more. */
 const messageOf = (error: unknown): string => (error instanceof ApiError && Object.values(error.fields)[0]) || (error instanceof Error ? error.message : "This did not work.");
+
+/** So long after a message, a sample person answers. */
+export const samplesAnswerAfter = 2500;
+/** The message that a sample person should answer now, or `null`. The API has the last word. */
+export function messageForSamples({ isSample, members }: Group, { messages, waiting, isLoaded }: ChatRoomState, myId: string): string | null {
+  const last = messages.at(-1);
+  // With a guest in the group, the real people talk alone.
+  const isAlone = members.every(({ id, kind }) => id === myId || kind === "sample");
+  return isSample && isAlone && isLoaded && waiting.length === 0 && last?.author?.id === myId && last.kind !== "notice" && !last.isDeleted ? last.id : null;
+}

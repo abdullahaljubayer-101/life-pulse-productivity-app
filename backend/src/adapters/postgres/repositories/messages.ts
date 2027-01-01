@@ -1,5 +1,5 @@
-import { sql, type Kysely } from "kysely";
-import type { MessageRepository, OwnChat, StoredMessage } from "../../../ports/message-repository.ts";
+import { sql, type Insertable, type Kysely } from "kysely";
+import type { MessageRepository, NewStoredMessage, OwnChat, StoredMessage } from "../../../ports/message-repository.ts";
 import { schemaName, type Tables } from "../schema.ts";
 
 /** Kysely adds the schema by itself, but not to SQL that is written by hand. */
@@ -124,27 +124,18 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
         .where("id", "=", message.groupId)
         .returning(["message_number", "message_change"])
         .executeTakeFirstOrThrow();
-      await db
-        .insertInto("messages")
-        .values({
-          id: message.id,
-          group_id: message.groupId,
-          number,
-          change,
-          author_id: message.authorId,
-          kind: message.kind,
-          text: message.text,
-          file_id: message.fileId,
-          todo_id: message.todoId,
-          reply_to_id: message.replyToId,
-          notice: message.notice,
-          person_id: message.personId,
-          created_at: message.createdAt,
-          edited_at: null,
-          deleted_at: null,
-        })
-        .execute();
+      await db.insertInto("messages").values(toRow(message, number, change)).execute();
       return true;
+    },
+
+    async fill(groupId, { messages, reactions, reads }) {
+      await db.insertInto("messages").values(messages.map((message, index) => toRow(message, index + 1, index + 1))).execute();
+      if (reactions.length > 0) await db.insertInto("reactions").values(reactions.map(({ messageId, userId, emoji }) => ({ message_id: messageId, user_id: userId, emoji }))).execute();
+      await db.updateTable("groups").set({ message_number: messages.length, message_change: messages.length }).where("id", "=", groupId).execute();
+      for (const number of new Set(reads.map((read) => read.number))) {
+        const people = reads.filter((read) => read.number === number).map(({ userId }) => userId);
+        await db.updateTable("group_members").set({ read_number: number }).where("group_id", "=", groupId).where("user_id", "in", people).execute();
+      }
     },
 
     async find(groupId, id) {
@@ -283,3 +274,21 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
     },
   };
 }
+
+const toRow = (message: NewStoredMessage, number: number, change: number): Insertable<Tables["messages"]> => ({
+  id: message.id,
+  group_id: message.groupId,
+  number,
+  change,
+  author_id: message.authorId,
+  kind: message.kind,
+  text: message.text,
+  file_id: message.fileId,
+  todo_id: message.todoId,
+  reply_to_id: message.replyToId,
+  notice: message.notice,
+  person_id: message.personId,
+  created_at: message.createdAt,
+  edited_at: null,
+  deleted_at: null,
+});

@@ -198,4 +198,5 @@ Approved on 31 December 2026.
 | A page shows no message before it knows who is blocked | Otherwise a message of a blocked person could be there for a moment |
 | A report goes out at once and not in the background | Then the app can say if it did not work, and the person can try again |
 | A command on the computer deletes reported messages and locks accounts, and no page | It is needed rarely. A page for it would be one more door |
+| The ready-made answers fit to a few words, like "Hello" or a question, and are chosen by fixed rules | No outside service is needed, and the same message always gets the same answer. The page says that they are ready-made |
 | A guest of the demo has a second cookie | The guest and Nadia can be signed in in two tabs of one browser, and no token is ever in the reach of JavaScript |

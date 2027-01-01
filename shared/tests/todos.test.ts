@@ -215,14 +215,14 @@ describe("the form for a to-do", () => {
 });
 
 describe("the texts about samples", () => {
-  const samples = { todos: 25, projects: 2, habits: 3, entries: 1, changed: 0 };
+  const samples = { todos: 25, projects: 2, habits: 3, entries: 1, groups: 2, changed: 0 };
 
   test("count them, and say what happens to changed ones", () => {
-    expect(planTexts.removeSamples(samples)).toBe("Remove 31 samples");
-    expect(planTexts.samples(samples)).toContain("You have 25 to-dos, 2 projects, 3 habits and 1 money entry as examples.");
-    expect(planTexts.samples({ ...samples, projects: 0, habits: 0, entries: 0 })).toContain("You have 25 to-dos as examples.");
-    expect(planTexts.samplesChanged(1)).toBe("You have changed or ticked off 1 of them. It is deleted too.");
-    expect(planTexts.samplesChanged(3)).toBe("You have changed or ticked off 3 of them. These are deleted too.");
+    expect(planTexts.removeSamples(samples)).toBe("Remove 33 samples");
+    expect(planTexts.samples(samples)).toContain("You have 25 to-dos, 2 projects, 3 habits, 1 money entry and 2 groups as examples.");
+    expect(planTexts.samples({ ...samples, projects: 0, habits: 0, entries: 0, groups: 0 })).toContain("You have 25 to-dos as examples.");
+    expect(planTexts.samplesChanged({ ...samples, changed: 1, groups: 0 })).toBe("You have changed or ticked off 1 of them. It is deleted too.");
+    expect(planTexts.samplesChanged({ ...samples, changed: 3 })).toMatch(/^You have changed or ticked off 3 of them. These are deleted too. The sample groups go with everything/);
   });
 
   test("say which parts are missing", () => {

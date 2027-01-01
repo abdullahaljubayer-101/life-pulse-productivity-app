@@ -16,6 +16,7 @@ import type { StoredMessage } from "../ports/message-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import { toMessage } from "./chat-answers.ts";
+import { sampleReply } from "./sample-replies.ts";
 
 /** So that one answer stays small, also on a slow connection. */
 const mostAtOnce = 50;
@@ -115,6 +116,29 @@ export class ChatService {
     });
   }
 
+  /**
+   * The next ready-made answer in a sample group, or nothing. An app asks for it some seconds after a message, so no
+   * server has to wait. Each message gets one at most, and with a guest in the group the real people talk alone.
+   */
+  async answerAsSample(user: User, group: OwnGroup, network: string): Promise<Message | null> {
+    if (!group.isSample) throw new AppError("not_allowed", "Nobody in this group sends ready-made answers.");
+    await this.limiter.take(limits.changes, user.id);
+    const id = randomUUID();
+    const message = await this.change({ user, network }, group.id, async (own) => {
+      const members = await own.groups.listMembers([group.id]);
+      const people = members.filter(({ kind }) => kind === "sample");
+      const [last] = (await own.messages.listBefore(group.id, null, 1)).slice(-1);
+      const isForSample = last && last.kind !== "notice" && !last.deletedAt && last.author !== null && last.author.kind !== "sample";
+      if (!isForSample || people.length === 0 || members.length - people.length > 1) return null;
+      await this.countMessage(own, user, network);
+      const { by, text } = sampleReply(last, people);
+      await own.messages.add({ id, groupId: group.id, authorId: by.userId, kind: "text", text, fileId: null, todoId: null, replyToId: null, notice: null, personId: null, createdAt: new Date() });
+      for (const { userId } of people) await own.messages.setRead(group.id, userId, last.number + 1);
+      return find(own, group.id, id);
+    });
+    return message;
+  }
+
   async edit(user: User, group: OwnGroup, id: string, text: string, network: string): Promise<Message> {
     await this.limiter.take(limits.changes, user.id);
     return this.change({ user, network }, group.id, async (own) => {
@@ -179,12 +203,13 @@ export class ChatService {
   }
 
   /** Looks inside the transaction if the person is still a member, because that can have changed a moment ago. */
-  private async change(from: Sender, groupId: string, work: (own: Repositories, group: OwnGroup) => Promise<StoredMessage>): Promise<Message> {
+  private async change<Result extends StoredMessage | null>(from: Sender, groupId: string, work: (own: Repositories, group: OwnGroup) => Promise<Result>): Promise<Message | (Result & null)> {
     const { message, isNew, last } = await this.database.change(groupId, async (own) => {
       const group = await own.groups.findOwn(from.user.id, groupId);
       if (!group) throw noGroup();
       const before = await own.messages.stateOf(groupId);
-      const message = toMessage(await work(own, group));
+      const changed = await work(own, group);
+      const message = changed && toMessage(changed);
       const { change } = await own.messages.stateOf(groupId);
       return { message, last: change, isNew: change > before.change };
     });

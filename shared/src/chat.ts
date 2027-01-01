@@ -71,6 +71,8 @@ export const messagesSchema = z.object({
   firstNumber: z.number(),
 });
 
+export const sampleAnswerSchema = z.object({ message: messageSchema.nullable() });
+
 /** One line for each group: how many messages are new, and the last one. And whom this person has blocked, so the apps can hide them. */
 export const chatsSchema = z.object({
   blocked: blockedSchema,

@@ -15,6 +15,14 @@ export function createMemoryMessageRepository(run: RunStep): MessageRepository {
         return true;
       }),
 
+    fill: (groupId, { messages, reactions, reads }) =>
+      run((store) => {
+        for (const [index, message] of messages.entries()) store.messages.set(message.id, { ...message, number: index + 1, change: index + 1, editedAt: null, deletedAt: null });
+        store.reactions.push(...structuredClone(reactions));
+        store.messageCounters.set(groupId, { number: messages.length, change: messages.length });
+        for (const { userId, number } of reads) store.reads.set(keyOf(groupId, userId), number);
+      }),
+
     find: (groupId, id) => run((store) => listOf(store, groupId).find((one) => one.id === id) ?? null),
     listBefore: (groupId, before, limit) =>
       run((store) =>

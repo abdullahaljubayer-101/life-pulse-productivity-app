@@ -34,7 +34,7 @@ beforeEach(async () => {
 afterEach(() => app.close());
 
 const blocked = async (device: Device) => chatsSchema.parse((await device.send("get", "/chats")).body).blocked.map(({ name }) => name);
-const chatOf = async (device: Device) => chatsSchema.parse((await device.send("get", "/chats")).body).chats[0]!;
+const chatOf = async (device: Device) => chatsSchema.parse((await device.send("get", "/chats")).body).chats.find(({ groupId }) => groupId === group)!;
 const report = (device: Device, id: string) => device.send("post", `/groups/${group}/messages/${id}/report`);
 
 describe("blocking", () => {

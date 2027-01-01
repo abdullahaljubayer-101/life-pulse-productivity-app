@@ -1,13 +1,15 @@
-import { withoutBlocked, type Blocked, type ChatRoomState } from "@life-pulse/shared";
+import { messageForSamples, samplesAnswerAfter, withoutBlocked, type Blocked, type ChatRoomState, type Group } from "@life-pulse/shared";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useChats, useOpenPlans } from "../plans/use-plans.ts";
+import { useProfile } from "../session/use-session.ts";
 
 /** The chat of a group, live while its page is on the screen. Give each group a component of its own, with a `key`. */
-export function useChat(groupId: string) {
+export function useChat(group: Group) {
   const { chats } = useOpenPlans();
-  const [room] = useState(() => chats.room(groupId));
+  const { id: myId } = useProfile();
+  const [room] = useState(() => chats.room(group.id));
   const all = useSyncExternalStore(room.subscribe, room.getState);
   const { blocked } = useChats();
   const state = useMemo((): ChatRoomState => {
@@ -28,5 +30,11 @@ export function useChat(groupId: string) {
       };
     }, [room]),
   );
+  const unanswered = messageForSamples(group, all, myId);
+  useEffect(() => {
+    if (!unanswered) return;
+    const timer = setTimeout(() => void room.askSamples().catch(() => undefined), samplesAnswerAfter);
+    return () => clearTimeout(timer);
+  }, [room, unanswered]);
   return { room, state, setBlocked: (person: Blocked, isBlocked: boolean) => chats.setBlocked(person, isBlocked) };
 }

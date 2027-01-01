@@ -103,6 +103,9 @@ async function visitor(device: Device) {
   await useEverything(device);
 }
 
+/** The same four for everybody. */
+const samplePeople = 4;
+
 describe("the nightly cleanup", () => {
   it("removes everything of ended visits, and changes nothing of real people and open visits", async () => {
     const old = openBrowser(app);
@@ -112,7 +115,7 @@ describe("the nightly cleanup", () => {
     vi.setSystemTime(minutesLater(day + 1));
     await backgroundIsDone();
     const ofOldVisits = await everything();
-    expect(ofOldVisits.users).toHaveLength(2);
+    expect(ofOldVisits.users).toHaveLength(2 + samplePeople);
 
     const [tisha, rafi, nadia] = [openBrowser(app), openPhone(app), openPhone(app)];
     await realPerson("tisha", tisha);
@@ -126,23 +129,27 @@ describe("the nightly cleanup", () => {
     vi.spyOn(Logger.prototype, "log").mockReturnValue();
 
     const before = await everything();
-    expect([before.visits!.length, before.users!.length, before.photos!.length]).toEqual([3, 5, 5]);
-    // Each of the five has the samples, an own to-do and the one that comes after it.
-    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 13]);
+    expect([before.visits!.length, before.users!.length, before.photos!.length]).toEqual([3, 5 + samplePeople, 5]);
+    // Each of the five has the samples, with the ones in two groups, an own to-do and the one that comes after it.
+    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * (27 + 8), 5 * (3 + 2), 5 * 13]);
+    expect([before.groups!.length, before.group_members!.length, before.messages!.length]).toEqual([5 * 2, 5 * (5 + 4), 5 * (10 + 5)]);
     // The samples are in taka, and everybody has changed the currency.
     expect([before.habits!.length, before.money_entries!.length, before.budgets!.length]).toEqual([5 * 4, 5 * 40, 5 * 2]);
     expect(before.habit_days!.length).toBe(5 * (33 + 12 + 13 + 1));
-    expect([before.sync_changes!.length, before.sync_deletions!.length, before.sync_counters!.length]).toEqual([5 * 2, 5, 5]);
+    expect([before.sync_changes!.length, before.sync_deletions!.length, before.sync_counters!.length]).toEqual([5 * 2, 5, 5 * 3]);
     // Limits that are over may go too.
     const now = new Date();
     const isOver = (row: string) => {
       const { expires_at } = JSON.parse(row) as { expires_at?: string };
       return expires_at !== undefined && new Date(expires_at) <= now;
     };
+    // The sample people are the same ones for all visits, so they stay.
+    const sampleIds = before.users!.map((row) => JSON.parse(row) as { id: string; kind: string }).flatMap(({ id, kind }) => (kind === "sample" ? [id] : []));
+    const isOfSamples = (row: string) => sampleIds.some((id) => row.startsWith(`{"id":"${id}"`));
     const expected = Object.fromEntries(
       Object.entries(before).map(([table, rows]) => [
         table,
-        rows.filter((row) => !ofOldVisits[table]?.includes(row) && (table === "photos" || !isOver(row))),
+        rows.filter((row) => (!ofOldVisits[table]?.includes(row) || isOfSamples(row)) && (table === "photos" || !isOver(row))),
       ]),
     );
 
@@ -165,7 +172,10 @@ describe("the nightly cleanup", () => {
     vi.setSystemTime(minutesLater(5 * day));
     expect((await runNightly().expect(200)).body).toEqual({ ran: true });
     const left = await everything();
-    expect([left.visits, left.users, left.sessions, left.files, left.file_removals, left.photos]).toEqual([[], [], [], [], [], []]);
+    expect([left.visits, left.sessions, left.files, left.file_removals, left.photos]).toEqual([[], [], [], [], []]);
+    // The sample people are for everybody, so they stay.
+    expect(left.users).toHaveLength(samplePeople);
+    expect([left.groups, left.group_members, left.messages, left.reactions]).toEqual([[], [], [], []]);
     expect([left.categories, left.projects, left.todos, left.todo_steps]).toEqual([[], [], [], []]);
     expect([left.habits, left.habit_days, left.money_entries, left.budgets]).toEqual([[], [], [], []]);
     expect([left.sync_changes, left.sync_deletions, left.sync_counters]).toEqual([[], [], []]);

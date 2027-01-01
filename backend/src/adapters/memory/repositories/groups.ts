@@ -1,4 +1,4 @@
-import type { GroupRepository, Member, StoredMember } from "../../../ports/group-repository.ts";
+import type { GroupRepository, Member, StoredGroup, StoredMember } from "../../../ports/group-repository.ts";
 import { removeGroup, type RunStep, type Store } from "../store.ts";
 
 const keyOf = (groupId: string, userId: string) => `${groupId} ${userId}`;
@@ -21,6 +21,14 @@ export function createMemoryGroupRepository(run: RunStep): GroupRepository {
     findOwn: (userId, groupId) => run((store) => listOwn(store, userId).find(({ id }) => id === groupId) ?? null),
     listOwn: (userId) => run((store) => listOwn(store, userId)),
     find: (groupId) => run(({ groups }) => structuredClone(groups.get(groupId) ?? null)),
+    countSamples: (userId) =>
+      run(({ groups, groupMembers, messages, todos, projects }) => {
+        const samples = [...groups.values()].filter((group) => group.isSample && groupMembers.has(keyOf(group.id, userId)));
+        const isChanged = ({ id, createdAt }: StoredGroup) =>
+          [...messages.values()].some((one) => one.groupId === id && one.authorId === userId && one.kind !== "notice" && one.createdAt > createdAt) ||
+          [...todos.values(), ...projects.values()].some((one) => one.ownerId === id && (one.changedAt !== null || !one.isSample));
+        return { all: samples.length, changed: samples.filter(isChanged).length };
+      }),
     listOfVisit: (visitId) => run(({ groups }) => structuredClone([...groups.values()].filter((group) => group.visitId === visitId))),
     change: (groupId, change) =>
       run(({ groups }) => {

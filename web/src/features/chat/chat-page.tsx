@@ -26,7 +26,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
   const { id, name, members } = group;
   usePageTitle(name);
   const { id: myId, timeZone } = useProfile();
-  const { room, state, markRead, tryAgain } = useChat(id);
+  const { room, state, markRead, tryAgain } = useChat(group);
   const [writing, setWriting] = useState<Writing>({ kind: "new" });
   const [openId, setOpenId] = useState<string | null>(null);
   /** Whom somebody has blocked a moment ago. */

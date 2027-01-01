@@ -379,3 +379,27 @@ describe("blocking and reporting", () => {
     expect(screen.getByText(/^No email was sent/)).toBeTruthy();
   });
 });
+
+describe("the ready-made answers of a sample group", () => {
+  it("come some seconds after a message, and not when a guest is there", async () => {
+    const { api, id, plans } = start();
+    plans.groups = [aGroup({ others: [imran], isSample: true })];
+    const sample = plans.groups[0]!.group;
+    const [withGuest] = [aGroup({ others: [imran, aMember("Sumi", { kind: "guest" })], isSample: true })];
+    plans.groups.push(withGuest);
+    expect(id).not.toBe(sample.id);
+    await openChat(sample.id);
+    expect(await screen.findByText("Sample members send ready-made replies.")).toBeTruthy();
+    write("Who is in?");
+    expect(await screen.findByText("Sounds good to me.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(sentTo(api, /sample-answer/)).toHaveLength(1);
+
+    cleanup();
+    await openChat(withGuest.group.id);
+    await screen.findByText(/Say hello/);
+    write("Only you and me");
+    await screen.findByText("Only you and me");
+    await new Promise((resolve) => setTimeout(resolve, 2700));
+    expect(sentTo(api, /sample-answer/)).toHaveLength(1);
+  });
+});

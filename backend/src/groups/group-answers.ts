@@ -6,6 +6,8 @@ const kinds: Record<User["kind"], MemberAnswer["kind"]> = { real: "person", demo
 
 export const kindOf = (kind: User["kind"]): MemberAnswer["kind"] => kinds[kind];
 
+/** The samples take no place of the groups that somebody can have. */
+export const countOwn = (groups: StoredGroup[]): number => groups.filter(({ isSample }) => !isSample).length;
 /** A sample group of a real account is only an example. In a demo, the same group is there to try everything. */
 export const canInvite = ({ isSample, visitId }: StoredGroup): boolean => !isSample || visitId !== null;
 

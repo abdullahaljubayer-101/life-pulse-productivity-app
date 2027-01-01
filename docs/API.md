@@ -49,7 +49,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Phone without internet | `POST /sync` (sends what has waited, and gets everything that is new) |
 | Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/:id/leave`, `DELETE /groups/:id/members/:memberId` (remove somebody), `DELETE /groups/:id/removed/:memberId` (let them come back), `PUT, DELETE /groups/:id/invite` |
 | Invite links | `GET /invites/:code` (without a login: only the name and the number of people), `POST /invites/join` |
-| Chat | `GET /chats` (how many are new in each group, the last message, and whom the person has blocked), `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen` |
+| Chat | `GET /chats` (how many are new in each group, the last message, and whom the person has blocked), `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen`, `POST /groups/:id/sample-answer` (only in a sample group) |
 | Block and report | `PUT, DELETE /blocks/:personId`, `POST /groups/:id/messages/:messageId/report` |
 | Photos in a chat | `POST /groups/:id/photos`, `GET /groups/:id/photos/:photoId` (an address that works for 5 minutes) |
 | Calls | `POST /groups/:id/calls`, `POST /calls/:id/join`, `POST /calls/:id/leave`, `POST /webhooks/livekit` |

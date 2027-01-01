@@ -345,9 +345,9 @@ describe(`the settings for plans on ${Platform.OS}`, () => {
 
   it("offer the samples of a part that has none, to somebody who was here before it was built", async () => {
     const { plans } = await open("/settings", { todos: [aTodo({ isSample: true })] });
-    expect(await screen.findByText("There are also examples for habits and money.")).toBeTruthy();
+    expect(await screen.findByText("There are also examples for habits, money and groups.")).toBeTruthy();
     await press("Add the missing samples");
-    expect(await screen.findByText("You have 1 to-do, 1 habit and 1 money entry as examples. Your own things stay when you remove them.")).toBeTruthy();
+    expect(await screen.findByText("You have 1 to-do, 1 habit, 1 money entry and 1 group as examples. Your own things stay when you remove them.")).toBeTruthy();
     expect([plans.todos.length, plans.habits.length, plans.entries.length]).toEqual([1, 1, 1]);
   });
 

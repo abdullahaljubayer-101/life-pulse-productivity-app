@@ -10,7 +10,7 @@ import type { Invite, OwnGroup } from "../ports/group-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import { addNotice } from "../chat/notices.ts";
-import { canInvite } from "./group-answers.ts";
+import { canInvite, countOwn } from "./group-answers.ts";
 import { noGroup } from "./group-role.guard.ts";
 import { GroupsService } from "./groups.service.ts";
 
@@ -67,7 +67,7 @@ export class InvitesService {
       if (await own.groups.isRemoved(groupId, user.id)) {
         throw new AppError("not_allowed", "The owner has removed you from this group. Only the owner can let you come back.");
       }
-      requireRoomForGroup((await own.groups.listOwn(user.id)).length, false);
+      requireRoomForGroup(countOwn(await own.groups.listOwn(user.id)), false);
       requireRoomForMember((await own.groups.listMembers([groupId])).length);
       await own.groups.addMember({ groupId, userId: user.id, role: "member", joinedAt: new Date() });
       await addNotice(own, groupId, { kind: "joined", byId: user.id });

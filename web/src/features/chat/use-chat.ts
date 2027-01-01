@@ -1,4 +1,4 @@
-import { ApiError, withoutBlocked, type ChatRoomState } from "@life-pulse/shared";
+import { ApiError, messageForSamples, samplesAnswerAfter, withoutBlocked, type ChatRoomState, type Group } from "@life-pulse/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { chatsQuery } from "../plans/plans.ts";
@@ -6,7 +6,8 @@ import { useProfile } from "../session/use-session.ts";
 import { roomOf } from "./rooms.ts";
 
 /** The chat of a group, live while the page is on the screen. Give each group a component of its own, with a `key`. */
-export function useChat(groupId: string) {
+export function useChat(group: Group) {
+  const { id: groupId } = group;
   const queryClient = useQueryClient();
   const { id: myId } = useProfile();
   const [room] = useState(() => roomOf(queryClient, myId, groupId));
@@ -34,6 +35,13 @@ export function useChat(groupId: string) {
       void queryClient.invalidateQueries(chatsQuery);
     };
   }, [room, queryClient]);
+
+  const unanswered = messageForSamples(group, all, myId);
+  useEffect(() => {
+    if (!unanswered) return;
+    const timer = setTimeout(() => void room.askSamples().catch(() => undefined), samplesAnswerAfter);
+    return () => clearTimeout(timer);
+  }, [room, unanswered]);
 
   /** The newest message is on the screen. */
   const markRead = () => {

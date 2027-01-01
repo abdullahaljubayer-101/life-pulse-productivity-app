@@ -275,3 +275,15 @@ describe(`blocking and reporting on ${Platform.OS}`, () => {
     expect(screen.getByText(/^No email was sent/)).toBeTruthy();
   });
 });
+
+describe(`the ready-made answers of a sample group on ${Platform.OS}`, () => {
+  it("come some seconds after a message", async () => {
+    const { api, plans } = start();
+    plans.groups = [aGroup({ others: [imran], isSample: true })];
+    await openChat(plans.groups[0]!.group.id);
+    expect(await screen.findByText("Sample members send ready-made replies.")).toBeTruthy();
+    await write("Who is in?");
+    expect(await screen.findByText("Sounds good to me.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(sentTo(api, /sample-answer/)).toHaveLength(1);
+  });
+});

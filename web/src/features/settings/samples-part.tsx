@@ -66,7 +66,7 @@ function Remove({ samples, change }: RemoveProps) {
         question={
           <div>
             <p className="font-medium">{planTexts.removeSamples(samples)}?</p>
-            <p>{planTexts.samplesChanged(samples.changed)}</p>
+            <p>{planTexts.samplesChanged(samples)}</p>
           </div>
         }
         confirm={planTexts.removeSamples(samples)}
