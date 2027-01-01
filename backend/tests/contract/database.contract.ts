@@ -53,6 +53,15 @@ export function describeDatabase(name: string, open: () => Promise<Database>) {
     });
 
     describe("rate limits", () => {
+      it("count several at once, but only when all of them fit", async () => {
+        const { rateLimits } = database.repositories;
+        const tries = [await rateLimits.hitIfRoom(window, 6, 10), await rateLimits.hitIfRoom(window, 5, 10), await rateLimits.hitIfRoom(window, 4, 10), await rateLimits.hitIfRoom(window, 0, 10), await rateLimits.hitIfRoom(window, 1, 10)];
+        expect(tries).toEqual([true, false, true, true, false]);
+        expect(await rateLimits.hitIfRoom({ ...window, bucket: "b" }, 11, 10)).toBe(false);
+        const together = await Promise.all(Array.from({ length: 8 }, () => rateLimits.hitIfRoom({ ...window, bucket: "c" }, 3, 10)));
+        expect(together.filter(Boolean)).toHaveLength(3);
+      });
+
       it("count each window on its own", async () => {
         const { rateLimits } = database.repositories;
         expect(await rateLimits.hit(window)).toBe(1);

@@ -54,6 +54,10 @@ export interface GroupRepository {
   addMember(member: StoredMember): Promise<void>;
   /** The owner before becomes a member. */
   setOwner(groupId: string, userId: string): Promise<void>;
+  /** This person has the chat on the screen. */
+  setSeen(groupId: string, userId: string, now: Date): Promise<void>;
+  /** Who has had it on the screen since then. */
+  listSeen(groupId: string, since: Date): Promise<string[]>;
   /** Their to-dos belong to nobody then. */
   removeMember(groupId: string, userId: string): Promise<boolean>;
 

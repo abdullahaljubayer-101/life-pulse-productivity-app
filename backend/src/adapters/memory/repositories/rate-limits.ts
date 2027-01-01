@@ -12,6 +12,15 @@ export function createMemoryRateLimitRepository(run: RunStep): RateLimitReposito
         return window.hits;
       }),
 
+    hitIfRoom: ({ bucket, windowStart, expiresAt }, hits, max) =>
+      run(({ rateLimits }) => {
+        const key = `${bucket} ${windowStart.toISOString()}`;
+        const before = rateLimits.get(key)?.hits ?? 0;
+        if (before + hits > max) return false;
+        rateLimits.set(key, { hits: before + hits, expiresAt });
+        return true;
+      }),
+
     deleteExpired: (now) =>
       run(({ rateLimits }) => {
         const expired = [...rateLimits].filter(([, window]) => window.expiresAt <= now);

@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { requireRoomForGroup, type Group, type GroupPage, type LeftGroup, type NewGroup } from "@life-pulse/shared";
 import { AppError, fieldError } from "../common/errors/app-error.ts";
 import { notHere } from "../common/request/id.pipe.ts";
+import { LiveService } from "../live/live.service.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
@@ -22,6 +23,7 @@ export class GroupsService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     private readonly limiter: Limiter,
+    private readonly live: LiveService,
   ) {}
 
   async list(user: User): Promise<Group[]> {
@@ -69,24 +71,27 @@ export class GroupsService {
       await own.groups.change(id, { name });
       await addNotice(own, id, { kind: "renamed", byId: user.id, text: name });
     });
+    this.live.tellNews({ user }, id);
     return this.show(user, id);
   }
 
   async remove(user: User, id: string): Promise<void> {
-    await this.changeAsOwner(user, id, async (own) => {
+    const group = await this.changeAsOwner(user, id, async (own) => {
       await giveProjectsBack(own, id);
       await own.groups.remove(id);
     });
+    this.live.tellMoved(group);
   }
 
   async removeMember(user: User, id: string, memberId: string): Promise<GroupPage> {
     if (memberId === user.id) throw new AppError("not_allowed", "To go yourself, leave the group.");
-    await this.changeAsOwner(user, id, async (own) => {
+    const group = await this.changeAsOwner(user, id, async (own) => {
       if (!(await own.groups.removeMember(id, memberId))) throw notHere("person");
       await own.groups.addRemoval(id, memberId, new Date());
       await addNotice(own, id, { kind: "removed", byId: user.id, personId: memberId });
       await own.groups.change(id, { channelKey: newChannelKey() });
     });
+    this.live.tellMoved(group);
     return this.show(user, id);
   }
 
@@ -97,12 +102,14 @@ export class GroupsService {
 
   async leave(user: User, id: string, newOwnerId?: string): Promise<LeftGroup> {
     await this.limiter.take(limits.changes, user.id);
-    return this.database.change(id, (own) => this.leaveIn(own, user, id, (next) => {
+    const { isDeleted, group } = await this.database.change(id, (own) => this.leaveIn(own, user, id, (next) => {
       if (!newOwnerId) throw fieldError("newOwnerId", "Please choose the new owner first.");
       const chosen = next.find(({ userId }) => userId === newOwnerId);
       if (!chosen) throw fieldError("newOwnerId", "This person cannot be the owner. Please choose somebody else.");
       return chosen;
     }));
+    this.live.tellMoved(group);
+    return { isDeleted };
   }
 
   /** Leaves every group and removes the account. Of each group, whoever joined first becomes the owner. */
@@ -112,13 +119,13 @@ export class GroupsService {
     while (!isGone) {
       // One group after the other, because a transaction with several could wait for another one that waits for it.
       for (const { id } of await groups.listOwn(user.id)) {
-        await this.database.change(id, async (own) => {
-          if (await own.groups.findOwn(user.id, id)) await this.leaveIn(own, user, id, ([oldest]) => oldest!);
-        });
+        const left = await this.database.change(id, async (own) => ((await own.groups.findOwn(user.id, id)) ? this.leaveIn(own, user, id, ([oldest]) => oldest!) : null));
+        if (left) this.live.tellMoved(left.group);
       }
       // Everywhere, also in groups that they have left before.
       for (const { groupId, ids } of await messages.listWrittenBy(user.id)) {
         await this.database.change(groupId, (own) => own.messages.empty(groupId, ids, new Date()));
+        this.live.tellNews({ user }, groupId);
       }
       isGone = await this.database.change(user.id, async (own) => {
         // Another device can have made or joined a group a moment ago.
@@ -129,7 +136,7 @@ export class GroupsService {
     }
   }
 
-  private async leaveIn(own: Repositories, user: User, id: string, choose: (next: Member[]) => Member): Promise<LeftGroup> {
+  private async leaveIn(own: Repositories, user: User, id: string, choose: (next: Member[]) => Member): Promise<LeftGroup & { group: OwnGroup }> {
     const group = await own.groups.findOwn(user.id, id);
     if (!group) throw noGroup();
     if (group.role === "owner") {
@@ -138,7 +145,7 @@ export class GroupsService {
       if (next.length === 0) {
         await giveProjectsBack(own, id);
         await own.groups.remove(id);
-        return { isDeleted: true };
+        return { isDeleted: true, group };
       }
       const { userId } = choose(next);
       // Without this, an account that is deleted at this moment would leave a group without an owner.
@@ -150,17 +157,18 @@ export class GroupsService {
     await own.groups.removeMember(id, user.id);
     await addNotice(own, id, { kind: "left", byId: user.id });
     await own.groups.change(id, { channelKey: newChannelKey() });
-    return { isDeleted: false };
+    return { isDeleted: false, group };
   }
 
-  /** Looks inside the transaction who the owner is, because that can have changed a moment ago. */
-  private async changeAsOwner(user: User, id: string, work: (own: Repositories, group: OwnGroup) => Promise<unknown>): Promise<void> {
+  /** Looks inside the transaction who the owner is, because that can have changed a moment ago. Gives the group as it was before. */
+  private async changeAsOwner(user: User, id: string, work: (own: Repositories, group: OwnGroup) => Promise<unknown>): Promise<OwnGroup> {
     await this.limiter.take(limits.changes, user.id);
-    await this.database.change(id, async (own) => {
+    return this.database.change(id, async (own) => {
       const group = await own.groups.findOwn(user.id, id);
       if (!group) throw noGroup();
       if (group.role !== "owner") throw onlyOwner();
       await work(own, group);
+      return group;
     });
   }
 }

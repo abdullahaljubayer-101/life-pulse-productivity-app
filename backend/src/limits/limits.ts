@@ -63,6 +63,13 @@ export const limits = {
   messagesOfDemoNetwork: { name: "messages:demo-network", max: 600, seconds: day, reason: "Your network has written many demo messages today." },
   messagesOfEverybody: { name: "messages:everybody", max: 5000, seconds: day, reason: "Our free chat has reached its limit for today." },
 
+  /** Each live message counts once for sending and once for each person who can get it. Above these, the chat only gets slower. */
+  liveOfPerson: { name: "live:person", max: 4000, seconds: day },
+  liveOfVisit: { name: "live:visit", max: 2000, seconds: day },
+  liveOfDemoNetwork: { name: "live:demo-network", max: 6000, seconds: day },
+  liveOfEverybody: { name: "live:everybody", max: 40_000, seconds: day },
+  typing: { name: "typing:person", max: 1, seconds: 3 },
+
   /** What a phone without internet has collected, 100 changes in each. It also asks once a minute what is new. */
   syncs: { name: "syncs:person", max: 20, seconds: minutes(1) },
   /** A phone that is new, or was away for long, gets everything in several parts. */

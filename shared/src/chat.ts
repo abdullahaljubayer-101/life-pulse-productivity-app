@@ -102,3 +102,45 @@ export type Messages = z.infer<typeof messagesSchema>;
 export type Chat = z.infer<typeof chatsSchema>["chats"][number];
 export type NoticeKind = (typeof noticeKinds)[number];
 export type ReactionEmoji = (typeof reactionEmojis)[number];
+
+/** Where and how an app listens. It needs a new pass before this one ends. */
+export const channelSchema = z.object({
+  /** `null` when there are no live messages now. The app then asks for new ones every 15 seconds. */
+  live: z.object({ url: z.string(), key: z.string(), channel: z.string(), token: z.string(), expiresAt: z.iso.datetime() }).nullable(),
+});
+/** What the app hears while somebody has the chat on the screen, and asks once a minute. */
+export const seenSchema = z.object({
+  /** Who else has the chat open. */
+  online: z.array(z.uuid()),
+  reads: z.array(z.object({ personId: z.uuid(), number: z.number() })),
+  /** The newest change. If the app is not that far, something did not arrive. */
+  change: z.number(),
+  isLive: z.boolean(),
+});
+
+/** Everything that comes on a live channel. An app leaves out what it does not know. */
+export const liveEvents = {
+  /** One message that is new or was changed. `last` is the newest change, so the app sees if it missed one. */
+  message: z.object({ message: messageSchema, last: z.number() }),
+  /** Something has changed. The app asks what. */
+  news: z.object({}),
+  read: z.object({ personId: z.uuid(), number: z.number() }),
+  typing: z.object({ personId: z.uuid() }),
+  /** The channel has another name now. Whoever is still a member gets it from the API. */
+  moved: z.object({}),
+} as const;
+export type LiveEvent = keyof typeof liveEvents;
+/** In seconds. */
+export const liveTimes = {
+  /** Without live messages, the open chat asks this often. */
+  ask: 15,
+  /** The app tells that somebody looks at the chat. Whoever has not done so for the second time counts as away. */
+  seen: 60,
+  away: 130,
+  typing: 3,
+  /** As long as nobody says so again, the line goes away. */
+  typingShown: 6,
+} as const;
+
+export type Seen = z.infer<typeof seenSchema>;
+export type Channel = z.infer<typeof channelSchema>;

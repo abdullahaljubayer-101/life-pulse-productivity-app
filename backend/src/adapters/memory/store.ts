@@ -32,6 +32,8 @@ export interface Store {
   messageCounters: Map<string, { number: number; change: number }>;
   /** By the id of the group and of the person. */
   reads: Map<string, number>;
+  /** When somebody had a chat on the screen, by the same. */
+  seen: Map<string, Date>;
   files: Map<string, StoredFile>;
   /** Keys of files that have to go, with the earliest time for it. */
   filesToRemove: Map<string, Date>;
@@ -69,6 +71,7 @@ export const emptyStore = (): Store => ({
   reactions: [],
   messageCounters: new Map(),
   reads: new Map(),
+  seen: new Map(),
   files: new Map(),
   filesToRemove: new Map(),
   rateLimits: new Map(),
@@ -106,7 +109,7 @@ export function removeUser(store: Store, id: string): void {
   for (const key of store.changes.keys()) if (key.startsWith(id)) store.changes.delete(key);
 
   for (const table of [store.groupMembers, store.groupRemovals]) for (const [key, { userId }] of table) if (userId === id) table.delete(key);
-  for (const key of store.reads.keys()) if (key.endsWith(id)) store.reads.delete(key);
+  for (const table of [store.reads, store.seen]) for (const key of table.keys()) if (key.endsWith(id)) table.delete(key);
   store.reactions = store.reactions.filter(({ userId }) => userId !== id);
   for (const message of store.messages.values()) {
     if (message.authorId === id) message.authorId = null;
@@ -131,7 +134,7 @@ function removeFilesOf(store: Store, ownerId: string): void {
 export function removeGroup(store: Store, id: string): void {
   store.groups.delete(id);
   store.messageCounters.delete(id);
-  for (const key of store.reads.keys()) if (key.startsWith(id)) store.reads.delete(key);
+  for (const table of [store.reads, store.seen]) for (const key of table.keys()) if (key.startsWith(id)) table.delete(key);
   for (const [key, { groupId }] of store.messages) if (groupId === id) store.messages.delete(key);
   store.reactions = store.reactions.filter(({ messageId }) => store.messages.has(messageId));
   removeFilesOf(store, id);

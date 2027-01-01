@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { mayAnswerMessage, mayDeleteMessage, mayEditMessage, tooLateToEdit, type Chat, type Message, type Messages, type NewMessage, type ReactionEmoji } from "@life-pulse/shared";
+import { liveTimes, mayAnswerMessage, mayDeleteMessage, mayEditMessage, tooLateToEdit, type Chat, type Message, type Messages, type NewMessage, type ReactionEmoji, type Seen } from "@life-pulse/shared";
 import { AppError, fieldError } from "../common/errors/app-error.ts";
 import { notHere } from "../common/request/id.pipe.ts";
 import { noGroup } from "../groups/group-role.guard.ts";
+import { LiveService, type Sender } from "../live/live.service.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
@@ -23,6 +24,7 @@ export class ChatService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     private readonly limiter: Limiter,
+    private readonly live: LiveService,
   ) {}
 
   /** One line for each group of this person. */
@@ -51,7 +53,7 @@ export class ChatService {
 
   async send(user: User, group: OwnGroup, { id = randomUUID(), text, replyToId, todoId }: NewMessage, network: string): Promise<Message> {
     await this.limiter.take(limits.changes, user.id);
-    return this.change(user, group.id, async (own) => {
+    return this.change({ user, network }, group.id, async (own) => {
       const known = await own.messages.find(group.id, id);
       // The answer to the first try got lost, so the app sends it again.
       if (known) {
@@ -83,9 +85,9 @@ export class ChatService {
     });
   }
 
-  async edit(user: User, group: OwnGroup, id: string, text: string): Promise<Message> {
+  async edit(user: User, group: OwnGroup, id: string, text: string, network: string): Promise<Message> {
     await this.limiter.take(limits.changes, user.id);
-    return this.change(user, group.id, async (own) => {
+    return this.change({ user, network }, group.id, async (own) => {
       const message = await find(own, group.id, id);
       if (message.author?.id !== user.id || message.kind !== "text") throw new AppError("not_allowed", "You can only change your own messages.");
       if (message.deletedAt) throw notHere("message");
@@ -96,9 +98,9 @@ export class ChatService {
     });
   }
 
-  async remove(user: User, group: OwnGroup, id: string): Promise<Message> {
+  async remove(user: User, group: OwnGroup, id: string, network: string): Promise<Message> {
     await this.limiter.take(limits.changes, user.id);
-    return this.change(user, group.id, async (own, { role }) => {
+    return this.change({ user, network }, group.id, async (own, { role }) => {
       const message = await find(own, group.id, id);
       if (message.deletedAt) return message;
       if (!mayDeleteMessage(toMessage(message), { personId: user.id, isGroupOwner: role === "owner" })) {
@@ -109,9 +111,9 @@ export class ChatService {
     });
   }
 
-  async react(user: User, group: OwnGroup, id: string, emoji: ReactionEmoji, isOn: boolean): Promise<Message> {
+  async react(user: User, group: OwnGroup, id: string, emoji: ReactionEmoji, isOn: boolean, network: string): Promise<Message> {
     await this.limiter.take(limits.changes, user.id);
-    return this.change(user, group.id, async (own) => {
+    return this.change({ user, network }, group.id, async (own) => {
       const message = await find(own, group.id, id);
       if (!mayAnswerMessage(toMessage(message))) throw notHere("message");
       await own.messages.react(group.id, id, user.id, emoji, isOn);
@@ -120,20 +122,43 @@ export class ChatService {
   }
 
   /** Everything up to this number is not new any more. */
-  async read(user: User, { id }: OwnGroup, number: number): Promise<void> {
+  async read(user: User, { id }: OwnGroup, wanted: number, network: string): Promise<void> {
     await this.limiter.take(limits.changes, user.id);
     const { messages } = this.database.repositories;
-    await messages.setRead(id, user.id, Math.min(number, (await messages.stateOf(id)).number));
+    const number = Math.min(wanted, (await messages.stateOf(id)).number);
+    if (await messages.setRead(id, user.id, number)) this.live.tell({ user, network }, id, "read", { personId: user.id, number });
+  }
+
+  /** Somebody has the chat on the screen. The answer has everything that the live channel could have lost. */
+  async seen(user: User, { id }: OwnGroup): Promise<Seen> {
+    await this.limiter.take(limits.changes, user.id);
+    const { groups, messages } = this.database.repositories;
+    const now = Date.now();
+    await groups.setSeen(id, user.id, new Date(now));
+    const seen = await groups.listSeen(id, new Date(now - liveTimes.away * 1000));
+    return {
+      online: seen.filter((one) => one !== user.id),
+      reads: (await messages.listReads(id)).map(({ userId, number }) => ({ personId: userId, number })),
+      change: (await messages.stateOf(id)).change,
+      isLive: await this.live.hasRoomFor(user),
+    };
+  }
+  async typing(user: User, { id }: OwnGroup, network: string): Promise<void> {
+    if (await this.limiter.hasRoom(limits.typing, 1, user.id, id)) this.live.tell({ user, network }, id, "typing", { personId: user.id });
   }
 
   /** Looks inside the transaction if the person is still a member, because that can have changed a moment ago. */
-  private async change(user: User, groupId: string, work: (own: Repositories, group: OwnGroup) => Promise<StoredMessage>): Promise<Message> {
-    const message = await this.database.change(groupId, async (own) => {
-      const group = await own.groups.findOwn(user.id, groupId);
+  private async change(from: Sender, groupId: string, work: (own: Repositories, group: OwnGroup) => Promise<StoredMessage>): Promise<Message> {
+    const { message, isNew, last } = await this.database.change(groupId, async (own) => {
+      const group = await own.groups.findOwn(from.user.id, groupId);
       if (!group) throw noGroup();
-      return work(own, group);
+      const before = await own.messages.stateOf(groupId);
+      const message = toMessage(await work(own, group));
+      const { change } = await own.messages.stateOf(groupId);
+      return { message, last: change, isNew: change > before.change };
     });
-    return toMessage(message);
+    if (isNew) this.live.tell(from, groupId, "message", { message, last });
+    return message;
   }
 
   /** Inside the transaction, so a message that is sent twice or refused does not count. */

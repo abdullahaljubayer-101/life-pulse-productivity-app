@@ -17,6 +17,22 @@ export function createRateLimitRepository(db: Kysely<Tables>): RateLimitReposito
       return hits;
     },
 
+    async hitIfRoom({ bucket, windowStart, expiresAt }, hits, max) {
+      if (hits > max) return false;
+      const row = await db
+        .insertInto("rate_limits")
+        .values({ bucket, window_start: windowStart, hits, expires_at: expiresAt })
+        .onConflict((conflict) =>
+          conflict
+            .columns(["bucket", "window_start"])
+            .doUpdateSet({ hits: sql`rate_limits.hits + ${hits}::int` })
+            .where(sql<boolean>`rate_limits.hits + ${hits}::int <= ${max}::int`),
+        )
+        .returning("hits")
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
     async deleteExpired(now) {
       const { numDeletedRows } = await db.deleteFrom("rate_limits").where("expires_at", "<=", now).executeTakeFirst();
       return Number(numDeletedRows);

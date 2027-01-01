@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { inviteCodeFrom, inviteCodeLength, inviteCodeSchema, requireRoomForGroup, requireRoomForMember, type GroupPage, type Invite as InviteAnswer, type InvitePreview } from "@life-pulse/shared";
 import { AppError } from "../common/errors/app-error.ts";
+import { LiveService } from "../live/live.service.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
@@ -22,6 +23,7 @@ export class InvitesService {
     @Inject(DATABASE) private readonly database: Database,
     private readonly limiter: Limiter,
     private readonly groups: GroupsService,
+    private readonly live: LiveService,
   ) {}
 
   async open(user: User, group: OwnGroup): Promise<InviteAnswer> {
@@ -70,6 +72,7 @@ export class InvitesService {
       await own.groups.addMember({ groupId, userId: user.id, role: "member", joinedAt: new Date() });
       await addNotice(own, groupId, { kind: "joined", byId: user.id });
     });
+    this.live.tellNews({ user }, groupId);
     return this.groups.show(user, groupId);
   }
 

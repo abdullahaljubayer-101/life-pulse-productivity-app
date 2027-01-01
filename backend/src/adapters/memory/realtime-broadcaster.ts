@@ -5,10 +5,11 @@ type Listener = (event: string, data: Record<string, unknown>) => void;
 
 /** Channels inside this process. `listen` plays the part of an app that shows its pass. */
 export class MemoryRealtimeBroadcaster implements RealtimeBroadcaster {
-  /** No browser can connect to the memory of this process. */
-  readonly address: RealtimeBroadcaster["address"] = null;
   private readonly passes = new Map<string, { channels: string[]; expiresAt: Date }>();
   private readonly listeners = new Map<string, Set<Listener>>();
+
+  /** No browser can connect to the memory of this process, so only tests give an address. */
+  constructor(readonly address: RealtimeBroadcaster["address"] = null) {}
 
   createPass(_personId: string, channels: string[], seconds: number): Promise<ChannelPass> {
     const token = randomUUID();

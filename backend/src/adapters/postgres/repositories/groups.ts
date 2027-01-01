@@ -91,6 +91,13 @@ export function createGroupRepository(db: Kysely<Tables>): GroupRepository {
       await db.updateTable("group_members").set({ role: "member" }).where("group_id", "=", groupId).where("role", "=", "owner").execute();
       await db.updateTable("group_members").set({ role: "owner" }).where("group_id", "=", groupId).where("user_id", "=", userId).execute();
     },
+    async setSeen(groupId, userId, now) {
+      await db.updateTable("group_members").set({ last_seen_at: now }).where("group_id", "=", groupId).where("user_id", "=", userId).execute();
+    },
+    async listSeen(groupId, since) {
+      const rows = await db.selectFrom("group_members").select("user_id").where("group_id", "=", groupId).where("last_seen_at", ">=", since).orderBy("joined_at").orderBy("user_id").execute();
+      return rows.map(({ user_id }) => user_id);
+    },
     async removeMember(groupId, userId) {
       const { numDeletedRows } = await db.deleteFrom("group_members").where("group_id", "=", groupId).where("user_id", "=", userId).executeTakeFirst();
       await db.updateTable("todos").set({ assignee_id: null }).where("owner_id", "=", groupId).where("assignee_id", "=", userId).execute();

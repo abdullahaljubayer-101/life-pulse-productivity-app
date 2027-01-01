@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { AppError } from "../common/errors/app-error.ts";
 import { Secrets } from "../common/secrets.ts";
 import type { Database, Repositories } from "../ports/database.ts";
-import type { RateLimitRepository } from "../ports/rate-limit-repository.ts";
+import type { RateLimitRepository, RateLimitWindow } from "../ports/rate-limit-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { Limit } from "./limits.ts";
 
@@ -35,16 +35,22 @@ export class Limiter {
     await this.count(rateLimits, limit, who);
   }
 
-  private async count(rateLimits: RateLimitRepository, { name, max, seconds, reason }: Limit, who: string[]): Promise<number> {
+  /** For something that can be left out. Counts `hits` uses if they all fit, and says whether they did. */
+  async hasRoom(limit: Limit, hits: number, ...who: string[]): Promise<boolean> {
+    return this.database.repositories.rateLimits.hitIfRoom(this.windowOf(limit, who), hits, limit.max);
+  }
+
+  private async count(rateLimits: RateLimitRepository, limit: Limit, who: string[]): Promise<number> {
+    const window = this.windowOf(limit, who);
+    const hits = await rateLimits.hit(window);
+    if (hits > limit.max) throw tooMany(Math.ceil((window.expiresAt.getTime() - Date.now()) / 1000), limit.reason);
+    return hits;
+  }
+  private windowOf({ name, seconds }: Limit, who: string[]): RateLimitWindow {
     const now = Date.now();
     const length = seconds * 1000;
     const windowStart = now - (now % length);
-    const windowEnd = windowStart + length;
-
-    const bucket = `${name}:${this.secrets.hash("limit", name, ...who)}`;
-    const hits = await rateLimits.hit({ bucket, windowStart: new Date(windowStart), expiresAt: new Date(windowEnd) });
-    if (hits > max) throw tooMany(Math.ceil((windowEnd - now) / 1000), reason);
-    return hits;
+    return { bucket: `${name}:${this.secrets.hash("limit", name, ...who)}`, windowStart: new Date(windowStart), expiresAt: new Date(windowStart + length) };
   }
 }
 

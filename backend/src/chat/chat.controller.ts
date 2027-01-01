@@ -1,26 +1,28 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   changeMessageSchema,
+  channelSchema,
   chatsSchema,
   messageSchema,
   messagesSchema,
   newMessageSchema,
   reactionSchema,
   readSchema,
+  seenSchema,
+  type Channel,
   type Chat,
   type Message,
   type Messages,
   type NewMessage,
   type ReactionEmoji,
+  type Seen,
 } from "@life-pulse/shared";
-import type { Request } from "express";
 import { z } from "zod";
-import { clientNetwork } from "../common/request/client-network.ts";
 import { IdPipe } from "../common/request/id.pipe.ts";
-import { SETTINGS } from "../config/config.module.ts";
-import type { Settings } from "../config/settings.ts";
+import { Network } from "../common/request/network.pipe.ts";
 import { CurrentGroup, GroupRoleGuard } from "../groups/group-role.guard.ts";
+import { LiveService } from "../live/live.service.ts";
 import type { OwnGroup } from "../ports/group-repository.ts";
 import { Current } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
@@ -34,7 +36,7 @@ const messagesQuery = z.object({ before: number.optional(), since: number.option
 export class ChatController {
   constructor(
     private readonly chat: ChatService,
-    @Inject(SETTINGS) private readonly settings: Settings,
+    private readonly live: LiveService,
   ) {}
 
   @Get("chats")
@@ -60,8 +62,8 @@ export class ChatController {
   @UseGuards(GroupRoleGuard)
   @ApiOperation({ summary: "Sends a message. With the same id, it is there once" })
   @ApiCreatedResponse({ standardSchema: messageSchema })
-  send(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Body({ schema: newMessageSchema }) input: NewMessage, @Req() request: Request): Promise<Message> {
-    return this.chat.send(user, group, input, clientNetwork(request, this.settings.isOnVercel));
+  send(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Body({ schema: newMessageSchema }) input: NewMessage, @Network() network: string): Promise<Message> {
+    return this.chat.send(user, group, input, network);
   }
 
   @Patch("groups/:id/messages/:messageId")
@@ -73,16 +75,17 @@ export class ChatController {
     @CurrentGroup() group: OwnGroup,
     @Param("messageId", IdPipe) id: string,
     @Body({ schema: changeMessageSchema }) { text }: z.infer<typeof changeMessageSchema>,
+    @Network() network: string,
   ): Promise<Message> {
-    return this.chat.edit(user, group, id, text);
+    return this.chat.edit(user, group, id, text, network);
   }
 
   @Delete("groups/:id/messages/:messageId")
   @UseGuards(GroupRoleGuard)
   @ApiOperation({ summary: "Deletes an own message, or any message for the owner of the group. Its place stays" })
   @ApiOkResponse({ standardSchema: messageSchema })
-  remove(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Param("messageId", IdPipe) id: string): Promise<Message> {
-    return this.chat.remove(user, group, id);
+  remove(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Param("messageId", IdPipe) id: string, @Network() network: string): Promise<Message> {
+    return this.chat.remove(user, group, id, network);
   }
 
   @Put("groups/:id/messages/:messageId/reactions/:emoji")
@@ -94,8 +97,9 @@ export class ChatController {
     @CurrentGroup() group: OwnGroup,
     @Param("messageId", IdPipe) id: string,
     @Param("emoji", { schema: reactionSchema }) emoji: ReactionEmoji,
+    @Network() network: string,
   ): Promise<Message> {
-    return this.chat.react(user, group, id, emoji, true);
+    return this.chat.react(user, group, id, emoji, true, network);
   }
 
   @Delete("groups/:id/messages/:messageId/reactions/:emoji")
@@ -107,8 +111,9 @@ export class ChatController {
     @CurrentGroup() group: OwnGroup,
     @Param("messageId", IdPipe) id: string,
     @Param("emoji", { schema: reactionSchema }) emoji: ReactionEmoji,
+    @Network() network: string,
   ): Promise<Message> {
-    return this.chat.react(user, group, id, emoji, false);
+    return this.chat.react(user, group, id, emoji, false, network);
   }
 
   @Put("groups/:id/read")
@@ -116,7 +121,35 @@ export class ChatController {
   @HttpCode(204)
   @ApiOperation({ summary: "Everything up to this message is read" })
   @ApiNoContentResponse()
-  read(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Body({ schema: readSchema }) { number: last }: z.infer<typeof readSchema>): Promise<void> {
-    return this.chat.read(user, group, last);
+  read(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Body({ schema: readSchema }) { number: last }: z.infer<typeof readSchema>, @Network() network: string): Promise<void> {
+    return this.chat.read(user, group, last, network);
+  }
+
+  @Post("groups/:id/channel")
+  @UseGuards(GroupRoleGuard)
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "A pass to listen on the live channel of this group for 10 minutes" })
+  @ApiOkResponse({ standardSchema: channelSchema })
+  channel(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup): Promise<Channel> {
+    return this.live.open(user, group);
+  }
+
+  @Post("groups/:id/seen")
+  @UseGuards(GroupRoleGuard)
+  @HttpCode(200)
+  @ApiOperation({ summary: "Once a minute while the chat is on the screen. Says who else is there, and how far everybody has read" })
+  @ApiOkResponse({ standardSchema: seenSchema })
+  seen(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup): Promise<Seen> {
+    return this.chat.seen(user, group);
+  }
+
+  @Post("groups/:id/typing")
+  @UseGuards(GroupRoleGuard)
+  @HttpCode(204)
+  @ApiOperation({ summary: "This person is writing a message right now" })
+  @ApiNoContentResponse()
+  typing(@Current() { user }: CurrentSession, @CurrentGroup() group: OwnGroup, @Network() network: string): Promise<void> {
+    return this.chat.typing(user, group, network);
   }
 }
