@@ -8,6 +8,7 @@ import { Page } from "../components/page.tsx";
 import { TextLink } from "../components/text-link.tsx";
 import { callsWorkHere } from "../features/calls/calls.ts";
 import { sendTestReminder } from "../features/notifications/reminders.ts";
+import { phone } from "../features/offline/phone.ts";
 import { ServerBlock } from "../features/server/server-block.tsx";
 import { usePushState, type PushState } from "../features/notifications/use-push-state.ts";
 import { appVersion, buildKey } from "../version.ts";
@@ -15,6 +16,7 @@ import { appVersion, buildKey } from "../version.ts";
 /** Shows what this phone can do, because Expo Go and the installed app are not the same. */
 export default function PhoneScreen() {
   const push = usePushState();
+  const [plans] = useState(() => phone.describe());
   const [reminder, setReminder] = useState<keyof typeof reminderMessages>("ask");
 
   const testReminder = () => {
@@ -31,6 +33,7 @@ export default function PhoneScreen() {
           <Button title="Send a test reminder" onPress={testReminder} className="self-start" />
         )}
       </Part>
+      {plans && <Part title="Your plans" text={plans} />}
       <Part title="Push messages" text={pushMessages[push]} />
       <Part title="Calls" text={callsWorkHere() ? "Can run in this app." : "Need the installed app."}>
         <TextLink href="/calls" title="Open calls" />

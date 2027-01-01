@@ -1,4 +1,4 @@
-import { addDays, dayIn, momentOf, type Day } from "../days.ts";
+import { dayIn, momentOf, placeOfDay, type Day } from "../days.ts";
 import { daysToShow, firstDayToTick } from "../habit-days.ts";
 import { isReached } from "../habit-rules.ts";
 import type { Habit } from "../habit.ts";
@@ -58,12 +58,17 @@ export function todoAnswer(data: PlanData, _viewer: Viewer, id: string): { todos
   return todo ? { todos: [toTodo(data, todo)] } : null;
 }
 
-function toProject({ todos }: PlanData, project: ProjectRow): Project {
-  const own = [...todos.values()].filter(({ projectId }) => projectId === project.id);
-  return { ...project, todoCount: own.length, doneCount: own.filter(({ completedAt }) => completedAt !== null).length };
+function projectsOf({ projects, todos }: PlanData, isWanted: (project: ProjectRow) => boolean = () => true): Project[] {
+  const answer = new Map([...projects.values()].filter(isWanted).map((project) => [project.id, { ...project, todoCount: 0, doneCount: 0 }]));
+  // Once through all to-dos for all projects together, because this runs after each tap.
+  for (const { projectId, completedAt } of todos.values()) {
+    const project = projectId !== null && answer.get(projectId);
+    if (!project) continue;
+    project.todoCount += 1;
+    if (completedAt !== null) project.doneCount += 1;
+  }
+  return [...answer.values()];
 }
-const projectsOf = (data: PlanData, isWanted: (project: ProjectRow) => boolean = () => true): Project[] =>
-  [...data.projects.values()].filter(isWanted).map((project) => toProject(data, project));
 export const projectsAnswer = (data: PlanData): { projects: Project[] } => ({ projects: projectsOf(data) });
 export function projectAnswer(data: PlanData, _viewer: Viewer, id: string): { project: Project; todos: Todo[] } | null {
   const [project] = projectsOf(data, (one) => one.id === id);
@@ -87,14 +92,20 @@ const daysOf = ({ habitDays }: PlanData, id: string): HabitDayRow[] => [...(habi
 /** The longest row of done days in each round, and the one of this round that ends right before `since`. */
 function streaksOf(days: HabitDayRow[], round: number, since: Day): { longestStreak: number; streakBefore: number } {
   let longestStreak = 0;
-  const lengths = new Map<string, number>();
+  // Where the row of each round ends so far. The days come in their order, so nothing has to be looked up.
+  const ends = new Map<number, { place: number; length: number }>();
+  let streakBefore = 0;
+  const last = placeOfDay(since) - 1;
   for (const one of days) {
     if (!isReached(one)) continue;
-    const length = (lengths.get(`${one.round} ${addDays(one.day, -1)}`) ?? 0) + 1;
-    lengths.set(`${one.round} ${one.day}`, length);
+    const place = placeOfDay(one.day);
+    const before = ends.get(one.round);
+    const length = before?.place === place - 1 ? before.length + 1 : 1;
+    ends.set(one.round, { place, length });
     longestStreak = Math.max(longestStreak, length);
+    if (place === last && one.round === round) streakBefore = length;
   }
-  return { longestStreak, streakBefore: lengths.get(`${round} ${addDays(since, -1)}`) ?? 0 };
+  return { longestStreak, streakBefore };
 }
 
 function toHabit(data: PlanData, { round, ...habit }: HabitRow, today: Day): Habit {

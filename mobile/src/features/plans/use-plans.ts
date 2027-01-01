@@ -43,12 +43,29 @@ interface Question<Answer> {
  * A question has at most two values, like an id or two days.
  */
 export function usePlans<Answer, Values extends (string | number)[]>(ask: Ask<Answer, Values>, ...values: Values): Question<Answer> {
-  const { loop, viewer } = useOpenPlans();
-  const { data } = usePlanState();
+  const { loop, viewer: viewerNow } = useOpenPlans();
+  const { data: dataNow } = usePlanState();
   const { isBusy, problem } = useLoopState();
+  const data = useWhileVisible(dataNow);
+  const viewer = useWhileVisible(viewerNow);
   const [first, second] = values;
   const answer = useMemo(() => (data ? ask(data, viewer, ...([first, second] as unknown as Values)) : undefined), [ask, data, viewer, first, second]);
   return { data: answer, error: problem, isFetching: isBusy, refetch: () => loop.quietly() };
+}
+
+/** All pages that were open once stay in the memory. Only the one that somebody sees works after each tap. */
+function useWhileVisible<T>(now: T): T {
+  const isVisible = useIsFocused();
+  const [last, setLast] = useState(now);
+  if (isVisible && now !== last) setLast(now);
+  return isVisible ? now : last;
+}
+
+/** For something that belongs to no page. */
+export function useAllPlans<Answer>(ask: Ask<Answer, []>): Answer | undefined {
+  const { viewer } = useOpenPlans();
+  const { data } = usePlanState();
+  return useMemo(() => (data ? ask(data, viewer) : undefined), [ask, data, viewer]);
 }
 
 /** The same for a single thing. If it is deleted while its page is open, the page keeps what it has shown until somebody leaves. */

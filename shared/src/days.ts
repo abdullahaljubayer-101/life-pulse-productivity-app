@@ -22,17 +22,18 @@ export function partsOfDay(day: Day): { year: number; month: number; date: numbe
 
 export const dayFrom = (year: number, month: number, date: number): Day => `${pad(year, 4)}-${pad(month)}-${pad(date)}`;
 
-const toNumber = (day: Day) => Date.parse(`${day}T00:00:00Z`) / dayLength;
+/** A number for each day, one more than for the day before. */
+export const placeOfDay = (day: Day): number => Date.parse(`${day}T00:00:00Z`) / dayLength;
 const fromNumber = (number: number): Day => new Date(number * dayLength).toISOString().slice(0, 10);
 
-export const addDays = (day: Day, count: number): Day => fromNumber(toNumber(day) + count);
+export const addDays = (day: Day, count: number): Day => fromNumber(placeOfDay(day) + count);
 /** How many days `to` comes after `from`. Before it, the number is negative. */
-export const daysBetween = (from: Day, to: Day): number => toNumber(to) - toNumber(from);
+export const daysBetween = (from: Day, to: Day): number => placeOfDay(to) - placeOfDay(from);
 
 /** 1 is Monday and 7 is Sunday. */
 export function weekdayOf(day: Day): number {
   // 1 January 1970 was a Thursday.
-  return ((((toNumber(day) + 3) % 7) + 7) % 7) + 1;
+  return ((((placeOfDay(day) + 3) % 7) + 7) % 7) + 1;
 }
 
 export const daysInMonth = (year: number, month: number): number => new Date(Date.UTC(year, month, 0)).getUTCDate();

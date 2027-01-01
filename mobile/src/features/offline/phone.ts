@@ -1,5 +1,6 @@
 import {
   PhonePlans,
+  rowKinds,
   SyncLoop,
   syncAnswerSchema,
   type InputOf,
@@ -50,6 +51,9 @@ class Phone {
   private ends: Ends = { onLoginOver: () => undefined, onDemoOver: () => undefined };
   private readonly listeners = new Set<() => void>();
 
+  /** In milliseconds, for the page "What works on this phone". */
+  readonly speed = { open: 0, change: null as number | null };
+
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -67,11 +71,13 @@ class Phone {
   start(session: string | null, ends: Ends): { profile: Profile | null; isDemoOver: boolean } {
     this.stop();
     this.ends = ends;
+    const begin = performance.now();
     const file = openFile();
     this.isStarted = true;
     const { profile } = file;
     if (session && profile && timeLeft(profile, file) > 0) {
       this.show(file, profile, session);
+      this.speed.open = performance.now() - begin;
       return { profile, isDemoOver: false };
     }
     if (session && !profile) {
@@ -80,6 +86,19 @@ class Phone {
       file.close();
     } else this.putAway(file, profile);
     return { profile: null, isDemoOver: session !== null && profile !== null };
+  }
+  /** What is kept here, and how fast it is. `null` when nobody is logged in. */
+  describe(): string | null {
+    const data = this.visit?.plans.getState().data;
+    if (!data) return null;
+    const count = rowKinds.reduce((sum, kind) => sum + data[kind].size, 0);
+    const { open, change } = this.speed;
+    const texts = [
+      `${count.toLocaleString("en")} things are kept here, for when there is no internet.`,
+      open > 0 && `The app has read them in ${Math.ceil(open)} ms.`,
+      change !== null && `Your last change was there after ${Math.ceil(change)} ms.`,
+    ];
+    return texts.filter(Boolean).join(" ");
   }
   /** When the app is closed. What is in the file stays. */
   stop(): void {
@@ -133,9 +152,12 @@ class Phone {
 
   /** Changes something at once, and sends it in a moment. Throws when a rule says no. */
   change<Kind extends ChangeKind>(kind: Kind, rowId: string, input: InputOf<Kind>): void {
+    const start = performance.now();
     const { plans, loop, profile } = this.visitOrThrow();
     plans.change({ kind, rowId, input } as NewChange, profile.timeZone);
     loop.soon();
+    // The page draws right after this, and then comes what has waited for it.
+    setTimeout(() => (this.speed.change = performance.now() - start), 0);
   }
   tryAgain(ones: NotSaved[]): void {
     const { plans, loop } = this.visitOrThrow();
