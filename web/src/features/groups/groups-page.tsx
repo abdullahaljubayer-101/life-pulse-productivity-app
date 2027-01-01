@@ -64,7 +64,7 @@ function GroupBlock({ group: { id, name, members, isSample }, chat }: { group: G
       </span>
       <span className="flex items-center justify-between gap-3">
         <span className={`line-clamp-1 min-w-0 wrap-anywhere ${unread > 0 ? "font-semibold" : ""}`}>{chat ? lastMessageText(chat, namesIn(members, myId)) : ""}</span>
-        <Unread count={unread} label={unreadLabel(unread)} className="ring-0" />
+        <Unread count={unread} label={unreadLabel(unread)} isOnBlock />
       </span>
     </Link>
   );

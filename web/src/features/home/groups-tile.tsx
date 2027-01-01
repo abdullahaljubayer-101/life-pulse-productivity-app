@@ -36,7 +36,7 @@ export function GroupsTile({ className }: { className?: string }) {
             ))}
         </span>
         <p className={`line-clamp-2 min-w-0 grow text-sm wrap-anywhere ${unread > 0 ? "font-semibold" : ""}`}>{chat ? lastMessageText(chat, namesIn(group.members, myId)) : ""}</p>
-        <Unread count={unread} label={unreadLabel(unread)} className="ring-0" />
+        <Unread count={unread} label={unreadLabel(unread)} isOnBlock />
       </div>
       {elsewhere > 0 && <TileText>{unreadLabel(elsewhere)} in other groups</TileText>}
     </HomeTile>

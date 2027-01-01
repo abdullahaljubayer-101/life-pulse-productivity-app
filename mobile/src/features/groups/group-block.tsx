@@ -32,7 +32,7 @@ export function GroupBlock({ group: { id, name, members, isSample }, chat }: { g
         <AppText numberOfLines={1} weight={unread > 0 ? "semibold" : "regular"} color="block" className="flex-1">
           {last}
         </AppText>
-        <Unread count={unread} />
+        <Unread count={unread} isOnBlock />
       </View>
     </Pressable>
   );

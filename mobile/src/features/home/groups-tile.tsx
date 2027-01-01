@@ -41,7 +41,7 @@ export function GroupsTile() {
         <AppText numberOfLines={2} weight={unread > 0 ? "semibold" : "regular"} color="block" className="flex-1 text-sm">
           {last}
         </AppText>
-        <Unread count={unread} />
+        <Unread count={unread} isOnBlock />
       </View>
       {elsewhere !== "" && <TileText>{elsewhere}</TileText>}
     </HomeTile>
