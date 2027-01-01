@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       stories:
-        description: Only these stories of mobile/tests for the installed app, like "accounts phone-parts". Empty for all of them.
+        description: Only these stories of mobile/tests, like "accounts phone-parts expo-go". Empty for all of them.
         default: ""
   # Also when this file itself changes, because then the build has to be tried.
   push:
@@ -113,8 +113,8 @@ jobs:
 
   expo-go:
     name: Use the app in Expo Go on a simulator
-    # There are few free machines with macOS, so single stories leave this one to others.
-    if: ${{ !inputs.stories }}
+    # There are few free machines with macOS, so single stories leave this one to others, except when "expo-go" is one of them.
+    if: ${{ !inputs.stories || contains(inputs.stories, 'expo-go') }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
