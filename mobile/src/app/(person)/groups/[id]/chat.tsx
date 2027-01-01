@@ -4,8 +4,9 @@ import {
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowDown, ChevronLeft, CloudOff, Users } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Pressable, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AboveKeyboard } from "../../../../components/above-keyboard.tsx";
 import { Answer } from "../../../../components/answer.tsx";
 import { AppText } from "../../../../components/app-text.tsx";
 import { Button } from "../../../../components/button.tsx";
@@ -118,7 +119,7 @@ function Chat({ group }: { group: Group }) {
   return (
     <View className="flex-1 bg-background">
       <ChatHeader group={group} online={state.online} />
-      <KeyboardAvoidingView behavior="padding" className="flex-1">
+      <AboveKeyboard>
         <View className="flex-1">
           {state.isLoaded || state.waiting.length > 0 ? (
             // It is upside down, so it starts with the newest one, and older ones that come above move nothing.
@@ -202,7 +203,7 @@ function Chat({ group }: { group: Group }) {
             onEnd={() => setWriting({ kind: "new" })}
           />
         </View>
-      </KeyboardAvoidingView>
+      </AboveKeyboard>
     </View>
   );
 }
