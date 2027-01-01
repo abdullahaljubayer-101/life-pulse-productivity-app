@@ -3,10 +3,12 @@ import { changeDue, changeSteps, nextTodoOf, noDate, withNextIds } from "../due.
 import { dayAfterTap, daysWithNewGoal, missingPastDays, requireDayToTick, requireRunning, type SavedDay } from "../habit-days.ts";
 import type { HabitTap } from "../habit-rules.ts";
 import { requireBudgetMonth, requireEntryDay } from "../money-rules.ts";
-import { refusedInput } from "../refused.ts";
+import { requireRoomForSharedProject, requireRoomForSharedTodos } from "../group.ts";
+import { refused, refusedInput } from "../refused.ts";
 import { requireRoomForCategory, requireRoomForEntry, requireRoomForHabit, requireRoomForProject, requireRoomForTodo } from "../room.ts";
 import type { Change, ChangeKind, ChangeOf } from "./changes.ts";
-import { putRow, type PlanData } from "./plan-data.ts";
+import { mayDeleteProject, mayDeleteTodo, putRow, type PlanData } from "./plan-data.ts";
+import type { GroupRow, TodoRow } from "./rows.ts";
 
 /** What a change is about, and when it was made. */
 interface Moment {
@@ -60,10 +62,14 @@ const players: Players = {
     for (const entry of data.entries.values()) if (entry.categoryId === id) putRow(data, "entries", { ...entry, categoryId: null });
   },
 
-  "project.add": ({ data, id, at }, { name, deadline }) => {
+  "project.add": ({ data, id, at }, { name, deadline, groupId }) => {
     if (data.projects.has(id)) return;
-    requireRoomForProject(data.projects.size);
-    putRow(data, "projects", { id, name, deadline, finishedAt: null, createdAt: at, isSample: false });
+    // Somebody who has left the group in the meantime keeps it as a private one.
+    const group = data.groups.get(groupId ?? "");
+    const count = countOf(data.projects, group);
+    if (group) requireRoomForSharedProject(count);
+    else requireRoomForProject(count);
+    putRow(data, "projects", { id, name, deadline, finishedAt: null, createdAt: at, isSample: false, groupId: group?.id ?? null, sharedBy: group?.myId ?? null });
   },
   "project.change": ({ data, id, at }, { isFinished, ...input }) => {
     const project = data.projects.get(id);
@@ -71,26 +77,34 @@ const players: Players = {
     putRow(data, "projects", { ...project, ...named(input), ...(isFinished !== undefined && { finishedAt: isFinished ? at : null }) });
   },
   "project.remove": ({ data, id, at }, { todos }) => {
-    if (!data.projects.delete(id)) return;
+    const project = data.projects.get(id);
+    if (!project) return;
+    if (!mayDeleteProject(data, project)) throw refused("not_allowed", "Only who has shared this project can delete it.");
+    if (project.groupId && todos !== "delete") throw refused("not_allowed", "A project of a group is deleted together with its to-dos.");
+    data.projects.delete(id);
     for (const todo of data.todos.values()) {
       if (todo.projectId !== id) continue;
-      if (todos === "delete" && todo.createdAt <= at) removeTodo(data, todo.id);
+      if (todos === "delete" && (project.groupId || todo.createdAt <= at)) removeTodo(data, todo.id);
       else putRow(data, "todos", { ...todo, projectId: null });
     }
   },
 
   "todo.add": ({ data, id, at }, input) => {
     if (data.todos.has(id)) return;
-    const all = [...data.todos.values()];
-    requireRoomForTodo({ all: all.length, open: all.filter(({ completedAt }) => completedAt === null).length });
-    const { title, notes, priority, categoryId, projectId } = input;
+    const { title, notes, priority, projectId } = input;
+    const group = groupOfProject(data, projectId);
+    if (group) requireRoomForSharedTodos(countOf(data.todos, group));
+    else {
+      const all = [...data.todos.values()].filter(({ groupId }) => !groupId);
+      requireRoomForTodo({ all: all.length, open: all.filter(({ completedAt }) => completedAt === null).length });
+    }
     putRow(data, "todos", {
       id,
       title,
       notes,
       priority,
-      categoryId,
-      projectId,
+      categoryId: group ? null : input.categoryId,
+      projectId: data.projects.has(projectId ?? "") ? projectId : null,
       ...changeDue(noDate, input),
       steps: changeSteps([], input.steps, idOfNewStep),
       completedAt: null,
@@ -98,16 +112,31 @@ const players: Players = {
       isSample: false,
       changedAt: null,
       followsId: null,
+      groupId: group?.id ?? null,
+      addedBy: group?.myId ?? null,
+      assigneeId: memberOf(group, input.assigneeId ?? null),
+      completedBy: null,
     });
   },
-  "todo.change": ({ data, id, at }, { title, notes, priority, categoryId, projectId, steps, ...due }) => {
+  "todo.change": ({ data, id, at }, { title, notes, priority, categoryId, projectId, assigneeId, steps, ...due }) => {
     const todo = data.todos.get(id);
     if (!todo) return;
+    const place = projectId === undefined ? { projectId: todo.projectId, groupId: todo.groupId } : placeFor(data, todo, projectId);
+    const isNewInGroup = place.groupId !== todo.groupId;
+    if (isNewInGroup) requireRoomForSharedTodos(countOf(data.todos, data.groups.get(place.groupId!)));
+    // If it repeats, it goes on in the group.
+    const before = isNewInGroup && data.todos.get(todo.followsId ?? "");
+    if (before) putRow(data, "todos", { ...before, repeat: null });
     putRow(data, "todos", {
       ...todo,
-      ...named({ title, notes, priority, categoryId, projectId }),
+      ...named({ title, notes, priority }),
+      ...place,
+      ...(categoryId !== undefined && { categoryId }),
+      ...(assigneeId !== undefined && { assigneeId: memberOf(data.groups.get(place.groupId ?? ""), assigneeId) }),
+      ...(place.groupId && { categoryId: null }),
       ...changeDue(todo, due),
       ...(steps && { steps: changeSteps(todo.steps, steps, idOfNewStep) }),
+      ...(isNewInGroup && { addedBy: data.groups.get(place.groupId!)!.myId, followsId: null, ...(todo.completedAt && { repeat: null }) }),
       changedAt: at,
     });
   },
@@ -120,10 +149,10 @@ const players: Players = {
     const todo = data.todos.get(id);
     if (!todo || (todo.completedAt !== null) === isDone) return;
     if (isDone) {
-      putRow(data, "todos", { ...todo, completedAt: at, changedAt: at });
+      putRow(data, "todos", { ...todo, completedAt: at, completedBy: data.groups.get(todo.groupId ?? "")?.myId ?? null, changedAt: at });
       const next = nextTodoOf(todo, today);
       if (!next) return;
-      let follower = { ...todo, ...next, completedAt: null, createdAt: at, changedAt: null };
+      let follower = { ...todo, ...next, completedAt: null, completedBy: null, createdAt: at, changedAt: null };
       while (data.todos.has(follower.id)) follower = { ...follower, ...withNextIds(follower) };
       putRow(data, "todos", follower);
       return;
@@ -133,9 +162,13 @@ const players: Players = {
     if (next && isUntouched) data.todos.delete(next.id);
     // The next one is in use already, and goes on repeating. If this one did too, everything would come twice.
     if (next && !isUntouched) putRow(data, "todos", { ...next, followsId: null });
-    putRow(data, "todos", { ...todo, completedAt: null, changedAt: at, ...(next && !isUntouched && { repeat: null }) });
+    putRow(data, "todos", { ...todo, completedAt: null, completedBy: null, changedAt: at, ...(next && !isUntouched && { repeat: null }) });
   },
-  "todo.remove": ({ data, id }) => removeTodo(data, id),
+  "todo.remove": ({ data, id }) => {
+    const todo = data.todos.get(id);
+    if (todo && !mayDeleteTodo(data, todo)) throw refused("not_allowed", "Only who has added this to-do and the owner of the group can delete it.");
+    removeTodo(data, id);
+  },
 
   "habit.add": ({ data, id, at }, input) => {
     if (data.habits.has(id)) return;
@@ -189,6 +222,20 @@ const players: Players = {
     putRow(data, "budgets", { month, amount, currency, isSample: false });
   },
 };
+
+// Projects and to-dos of a group. Without one, they belong to the person.
+
+const countOf = (rows: Map<string, { groupId: string | null }>, group: GroupRow | undefined): number =>
+  [...rows.values()].filter(({ groupId }) => (groupId ?? null) === (group?.id ?? null)).length;
+const groupOfProject = (data: PlanData, projectId: string | null): GroupRow | undefined => data.groups.get(data.projects.get(projectId ?? "")?.groupId ?? "");
+const memberOf = (group: GroupRow | undefined, id: string | null): string | null => (group?.members.some((one) => one.id === id) ? id : null);
+
+/** One of a group only goes to another project of the same group. The others would lose it. */
+function placeFor(data: PlanData, todo: TodoRow, projectId: string | null): Pick<TodoRow, "projectId" | "groupId"> {
+  const project = data.projects.get(projectId ?? "");
+  if (todo.groupId && project?.groupId !== todo.groupId) return { projectId: todo.projectId, groupId: todo.groupId };
+  return { projectId: project ? projectId : null, groupId: project?.groupId ?? null };
+}
 
 /** The one that came after it goes on alone. */
 function removeTodo(data: PlanData, id: string): void {

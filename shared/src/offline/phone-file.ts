@@ -1,8 +1,8 @@
 import type { Change } from "./changes.ts";
 import type { Profile } from "../account.ts";
 import { emptyPlanData, putRow, type PlanData } from "./plan-data.ts";
-import { keyOfRow, rowKinds, type RowKind, type Rows } from "./rows.ts";
-import type { SyncAnswer } from "./sync.ts";
+import { keyOfRow, rowKinds, sharedKinds, type GroupRow, type RowKind, type Rows } from "./rows.ts";
+import type { KnownGroups, SyncAnswer } from "./sync.ts";
 
 /** The database of the phone, as far as this app uses it. The tests give another one that works in the same way. */
 export interface Sql {
@@ -31,6 +31,18 @@ export interface NotSaved {
   message: string;
   changes: Change[];
 }
+
+/** A group, and how far the phone is with it. Without a `row`, the phone has only a first part of it. */
+interface SavedGroup {
+  row: GroupRow | null;
+  cursor: string | null;
+  version: string | null;
+}
+/** Rows that were written before there were groups do not say that they have none. */
+const inNoGroup: { [Kind in RowKind]?: Partial<Rows[Kind]> } = {
+  projects: { groupId: null, sharedBy: null },
+  todos: { groupId: null, addedBy: null, assigneeId: null, completedBy: null },
+};
 
 /** What one talk with the API has changed. All of it is written in one step. */
 export interface Talk {
@@ -73,6 +85,9 @@ const readNotSaved = (sql: Sql): NotSaved[] =>
   sql
     .all<Omit<NotSaved, "changes"> & { changes: string }>("select id, code, message, changes from not_saved order by place")
     .map(({ changes, ...one }) => ({ ...one, changes: JSON.parse(changes) as Change[] }));
+
+/** A row of the person has no group. And what goes from one list to another is gone here and new there, in any order. */
+const ofList = "json_extract(row, '$.groupId') is ?";
 
 const layout = 1;
 const tables = `
@@ -148,10 +163,22 @@ export class PhoneFile {
 
   saved(): PlanData {
     const data = emptyPlanData();
-    for (const { kind, row } of this.sql.all<{ kind: RowKind; row: string }>("select kind, row from saved")) {
-      putRow(data, kind, JSON.parse(row) as Rows[RowKind]);
+    for (const { kind, row } of this.sql.all<{ kind: RowKind | "groups"; row: string }>("select kind, row from saved")) {
+      if (kind === "groups") {
+        const group = (JSON.parse(row) as SavedGroup).row;
+        if (group) data.groups.set(group.id, group);
+      } else {
+        putRow(data, kind, { ...inNoGroup[kind], ...(JSON.parse(row) as Rows[RowKind]) });
+      }
     }
     return data;
+  }
+  knownGroups(): KnownGroups {
+    const rows = this.sql.all<{ key: string; row: string }>("select key, row from saved where kind = 'groups' order by key");
+    return rows.map(({ key, row }) => {
+      const { cursor, version } = JSON.parse(row) as SavedGroup;
+      return { id: key, cursor, version };
+    });
   }
   waiting(): Waiting[] {
     const rows = this.sql.all<{ place: number; change: string; failures: number }>("select place, change, failures from waiting order by place");
@@ -178,26 +205,45 @@ export class PhoneFile {
       this.sql.run("delete from waiting where place in (select value from json_each(?))", JSON.stringify(done));
       this.sql.run("update waiting set failures = failures + 1 where place in (select value from json_each(?))", JSON.stringify(failed));
       for (const one of notSaved) this.insertNotSaved(one);
-      if (answers[0]?.isWhole) this.sql.run("delete from saved");
-      for (const { rows, deleted, cursor } of answers) {
-        // One statement for all rows, because thousands of them would take a while.
-        for (const kind of rowKinds) {
-          if (rows[kind].length === 0) continue;
-          const all = rows[kind].map((row) => [(keyOfRow[kind] as (row: unknown) => string)(row), JSON.stringify(row)]);
-          this.sql.run(
-            "insert or replace into saved (kind, key, row) select ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(?)",
-            kind,
-            JSON.stringify(all),
-          );
-        }
+      if (answers[0]?.isWhole) this.sql.run(`delete from saved where kind <> 'groups' and ${ofList}`, null);
+      for (const { rows, deleted, cursor, groups } of answers) {
+        for (const kind of rowKinds) this.putRows(kind, rows[kind]);
         for (const { kind, key } of deleted) {
-          this.sql.run("delete from saved where kind = ? and key = ?", kind, key);
+          this.sql.run(`delete from saved where kind = ? and key = ? and ${ofList}`, kind, key, null);
           // The days go with their habit.
           if (kind === "habits") this.sql.run("delete from saved where kind = 'habitDays' and key like ?", `${key} %`);
         }
         this.setFact("cursor", cursor);
+        if (groups) this.saveGroups(groups);
       }
     });
+  }
+  private saveGroups(groups: NonNullable<SyncAnswer["groups"]>): void {
+    const ids = new Set(groups.map(({ id }) => id));
+    for (const { id } of this.knownGroups()) {
+      if (ids.has(id)) continue;
+      this.sql.run(`delete from saved where ${ofList}`, id);
+      this.sql.run("delete from saved where kind = 'groups' and key = ?", id);
+    }
+    for (const { id, row, version, isWhole, rows, deleted, cursor } of groups) {
+      if (isWhole) this.sql.run(`delete from saved where ${ofList}`, id);
+      for (const kind of sharedKinds) this.putRows(kind, rows[kind]);
+      for (const { kind, key } of deleted) this.sql.run(`delete from saved where kind = ? and key = ? and ${ofList}`, kind, key, id);
+      const [before] = this.sql.all<{ row: string }>("select row from saved where kind = 'groups' and key = ?", id);
+      const known = before ? (JSON.parse(before.row) as SavedGroup) : null;
+      const saved: SavedGroup = { row: row ?? known?.row ?? null, cursor, version };
+      this.sql.run("insert or replace into saved (kind, key, row) values ('groups', ?, ?)", id, JSON.stringify(saved));
+    }
+  }
+  /** One statement for all rows, because thousands of them would take a while. */
+  private putRows<Kind extends RowKind>(kind: Kind, rows: Rows[Kind][]): void {
+    if (rows.length === 0) return;
+    const all = rows.map((row) => [keyOfRow[kind](row), JSON.stringify(row)]);
+    this.sql.run(
+      "insert or replace into saved (kind, key, row) select ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(?)",
+      kind,
+      JSON.stringify(all),
+    );
   }
 
   /** The login has ended by itself. Only what the API does not have yet stays, and nobody sees it. */

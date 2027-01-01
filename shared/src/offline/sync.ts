@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { rowSchemas } from "./rows.ts";
+import { groupRowSchema, rowSchemas } from "./rows.ts";
 
 /** So that one request stays small, also on a slow connection. */
 export const mostChangesAtOnce = 100;
@@ -13,6 +13,8 @@ export const syncQuestionSchema = z.object({
   sentAt: z.iso.datetime(),
   /** How far the phone is: the `cursor` of the last answer. `null` for a phone that has nothing yet. */
   cursor: z.string().max(200).nullable(),
+  /** The same for each group that the phone has. An app from before groups sends nothing here, and gets nothing about them. */
+  groups: z.array(z.object({ id: z.uuid(), cursor: z.string().max(200).nullable(), version: z.string().max(100).nullable() })).max(50).optional(),
   changes: z.array(z.looseObject({ id: z.uuid() })).max(mostChangesAtOnce).default([]),
 });
 
@@ -26,6 +28,21 @@ export const changeResultSchema = z.object({
   result: z.enum(["saved", "refused", "failed"]),
   code: z.string().optional(),
   message: z.string().optional(),
+});
+
+const deleted = z.array(z.object({ kind: z.string(), key: z.string() }));
+
+/** What is new in one group. Each group is a list of its own, next to the one of the person. */
+export const groupNewsSchema = z.object({
+  id: z.uuid(),
+  /** `null` when nothing of it has changed since the `version` that the phone knows. */
+  row: groupRowSchema.nullable(),
+  version: z.string().nullable(),
+  /** From here on, everything comes from the beginning. What the phone has of this group is old. */
+  isWhole: z.boolean(),
+  rows: z.object({ projects: z.array(rowSchemas.projects), todos: z.array(rowSchemas.todos) }),
+  deleted,
+  cursor: z.string().nullable(),
 });
 
 export const syncAnswerSchema = z.object({
@@ -46,12 +63,17 @@ export const syncAnswerSchema = z.object({
     budgets: z.array(rowSchemas.budgets),
   }),
   /** What is gone. A later version can have kinds that an older app does not know. */
-  deleted: z.array(z.object({ kind: z.string(), key: z.string() })),
+  deleted,
   cursor: z.string(),
+  /** All groups of the person. What the phone has of another one has to go. Without this list, nothing is said about groups. */
+  groups: z.array(groupNewsSchema).optional(),
   /** There is more. The phone asks again with this cursor, and without changes. */
   hasMore: z.boolean(),
 });
 
 export type SyncQuestion = z.infer<typeof syncQuestionSchema>;
 export type SyncAnswer = z.infer<typeof syncAnswerSchema>;
+export type GroupNews = z.infer<typeof groupNewsSchema>;
+/** How far the phone is with each group. */
+export type KnownGroups = NonNullable<SyncQuestion["groups"]>;
 export type ChangeResult = z.infer<typeof changeResultSchema>;

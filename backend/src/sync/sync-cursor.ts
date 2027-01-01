@@ -1,7 +1,6 @@
 import { rowKinds, type RowKind } from "@life-pulse/shared";
 
-/** The last part of an answer has the marks of what is gone. */
-export const parts = [...rowKinds, "deleted"] as const;
+const parts = [...rowKinds, "deleted"] as const;
 export type Part = RowKind | "deleted";
 
 /** Where a phone is. For the phone, this is a text without a meaning, so it can change at any time. */

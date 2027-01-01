@@ -1,5 +1,5 @@
 import { ApiError } from "../api-error.ts";
-import type { PhonePlans } from "./phone-plans.ts";
+import { groupsAfter, type PhonePlans } from "./phone-plans.ts";
 import type { ChangeResult, SyncAnswer, SyncQuestion } from "./sync.ts";
 
 // This code runs on phones and in the tests, and both have these two.
@@ -99,15 +99,18 @@ export class SyncLoop {
       let answers: SyncAnswer[] = [];
       let changes = sent.map(({ change }) => change as object as SyncQuestion["changes"][number]);
       let cursor = plans.howFar;
+      let groups = plans.knownGroups;
       // All parts first, and then they are written in one step. If the internet stops here, it starts again from before.
       for (let hasMore = true; hasMore; ) {
-        const answer = await ask({ sentAt: new Date().toISOString(), cursor, changes });
+        const answer = await ask({ sentAt: new Date().toISOString(), cursor, groups, changes });
         if (this.isStopped) return;
         // The API can want to start from the beginning, also in the middle.
-        if (answer.isWhole && answers[0]?.isWhole === false) answers = [];
+        const startsAgain = answer.isWhole && answers[0]?.isWhole === false;
+        if (startsAgain) answers = [];
         answers.push(answer);
         results = [...results, ...answer.results];
         ({ cursor, hasMore } = answer);
+        groups = startsAgain ? plans.knownGroups : groupsAfter(groups, answer);
         changes = [];
       }
       plans.saveTalk(sent, results, answers);

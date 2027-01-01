@@ -2,10 +2,10 @@ import { ApiError } from "../api-error.ts";
 import { newId } from "../new-id.ts";
 import { completeChange, hasToWait, missingWithout, tooOld, type NewChange } from "./changes.ts";
 import type { NotSaved, PhoneFile, Waiting } from "./phone-file.ts";
-import { copyOfPlanData, emptyPlanData, putRow, removeRow, type PlanData } from "./plan-data.ts";
+import { copyOfPlanData, emptyPlanData, putRow, removeList, removeRow, type PlanData } from "./plan-data.ts";
 import { playAll, playChange } from "./play.ts";
-import { rowKinds } from "./rows.ts";
-import { mostChangesAtOnce, type ChangeResult, type SyncAnswer } from "./sync.ts";
+import { rowKinds, sharedKinds } from "./rows.ts";
+import { mostChangesAtOnce, type ChangeResult, type GroupNews, type KnownGroups, type SyncAnswer } from "./sync.ts";
 
 /** After this many problems of the API with one change, the person decides what happens with it. */
 const mostFailures = 10;
@@ -31,6 +31,7 @@ export class PhonePlans {
   private waiting: Waiting[];
   private notSaved: NotSaved[];
   private cursor: string | null;
+  private groups: KnownGroups;
   private state: PhoneState;
   private readonly listeners = new Set<() => void>();
 
@@ -42,6 +43,7 @@ export class PhonePlans {
     this.waiting = file.waiting();
     this.notSaved = file.notSaved();
     this.cursor = file.cursor;
+    this.groups = file.knownGroups();
     this.shown = emptyPlanData();
     this.playAgain();
     this.state = this.look();
@@ -54,6 +56,9 @@ export class PhonePlans {
   };
   get howFar(): string | null {
     return this.cursor;
+  }
+  get knownGroups(): KnownGroups {
+    return this.groups;
   }
   get unsentCount(): number {
     return this.waiting.length + this.notSaved.reduce((sum, { changes }) => sum + changes.length, 0);
@@ -112,7 +117,10 @@ export class PhonePlans {
       }
     }
     // Most of the time there is nothing new. Then no page has to look again.
-    const isNews = answers.some(({ isWhole, rows, deleted }) => isWhole || deleted.length > 0 || rowKinds.some((kind) => rows[kind].length > 0));
+    const isNews = answers.some(
+      ({ isWhole, rows, deleted, groups }) =>
+        isWhole || deleted.length > 0 || rowKinds.some((kind) => rows[kind].length > 0) || (groups && this.isNewInGroups(groups)),
+    );
     if (sent.length === 0 && !isNews && answers.at(-1)?.cursor === this.cursor) return;
     this.file.saveTalk({ answers, done, failed, notSaved });
     this.takeRows(answers);
@@ -120,6 +128,11 @@ export class PhonePlans {
     this.notSaved = this.file.notSaved();
     this.playAgain();
     this.tell();
+  }
+
+  private isNewInGroups(groups: GroupNews[]): boolean {
+    const known = new Map(this.groups.map((one) => [one.id, one]));
+    return groups.length !== known.size || groups.some(({ id, version, cursor }) => known.get(id)?.version !== version || known.get(id)?.cursor !== cursor);
   }
 
   private compareClocks({ now }: SyncAnswer): void {
@@ -138,12 +151,10 @@ export class PhonePlans {
   }
 
   private takeRows(answers: SyncAnswer[]): void {
-    if (answers[0]?.isWhole) this.saved = emptyPlanData();
-    for (const { rows, deleted, cursor } of answers) {
-      for (const kind of rowKinds) for (const row of rows[kind]) putRow(this.saved, kind, row);
-      for (const { kind, key } of deleted) removeRow(this.saved, kind, key);
-      this.cursor = cursor;
-    }
+    if (answers[0]?.isWhole) removeList(this.saved, null);
+    for (const answer of answers) takeAnswer(this.saved, answer);
+    this.cursor = answers.at(-1)!.cursor;
+    this.groups = this.file.knownGroups();
   }
 
   /**
@@ -180,6 +191,28 @@ export class PhonePlans {
     for (const listener of this.listeners) listener();
   }
 }
+
+/** Puts everything new in its place. The start of a whole answer is for the one who calls. */
+export function takeAnswer(saved: PlanData, { rows, deleted, groups }: Pick<SyncAnswer, "rows" | "deleted" | "groups">): void {
+  for (const kind of rowKinds) for (const row of rows[kind]) putRow(saved, kind, row);
+  for (const { kind, key } of deleted) removeRow(saved, kind, key);
+  if (!groups) return;
+  const ids = new Set(groups.map(({ id }) => id));
+  for (const id of saved.groups.keys()) {
+    if (ids.has(id)) continue;
+    removeList(saved, id);
+    saved.groups.delete(id);
+  }
+  for (const news of groups) {
+    if (news.isWhole) removeList(saved, news.id);
+    for (const kind of sharedKinds) for (const row of news.rows[kind]) putRow(saved, kind, row);
+    for (const { kind, key } of news.deleted) removeRow(saved, kind, key, news.id);
+    if (news.row) saved.groups.set(news.id, news.row);
+  }
+}
+/** How far the phone is after an answer, for the next question of the same talk. */
+export const groupsAfter = (known: KnownGroups, { groups }: SyncAnswer): KnownGroups =>
+  groups ? groups.map(({ id, cursor, version }) => ({ id, cursor, version })) : known;
 
 /** An iPhone and Android have no `TextEncoder` that is fast, and this is exact enough: never less than it is. */
 function bytesOf(text: string): number {

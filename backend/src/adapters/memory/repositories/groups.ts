@@ -39,6 +39,14 @@ export function createMemoryGroupRepository(run: RunStep): GroupRepository {
             return { ...member, name, kind };
           }),
       ),
+    listOthers: (groupIds) =>
+      run(({ projects, todos, groupMembers, users }) => {
+        const named = [
+          ...[...projects.values()].map(({ ownerId, sharedBy }) => ({ groupId: ownerId, id: sharedBy })),
+          ...[...todos.values()].map(({ ownerId, completedBy }) => ({ groupId: ownerId, id: completedBy })),
+        ].flatMap(({ groupId, id }) => (id && groupIds.includes(groupId) && !groupMembers.has(keyOf(groupId, id)) ? [{ groupId, id, name: users.get(id)!.name }] : []));
+        return [...new Map(named.map((one) => [keyOf(one.groupId, one.id), one])).values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+      }),
     addMember: (member) =>
       run(({ groupMembers }) => {
         const key = keyOf(member.groupId, member.userId);

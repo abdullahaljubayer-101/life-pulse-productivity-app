@@ -2,16 +2,17 @@ import {
   changeSchema,
   copyOfPlanData,
   emptyPlanData,
+  groupsAfter,
   newId,
   playAll,
   playChange,
-  putRow,
-  removeRow,
-  rowKinds,
+  removeList,
   syncAnswerSchema,
+  takeAnswer,
   type Change,
   type ChangeKind,
   type ChangeOf,
+  type KnownGroups,
   type PlanData,
   type SyncAnswer,
 } from "@life-pulse/shared";
@@ -22,6 +23,7 @@ import type { Device } from "./devices.ts";
 export class OfflinePhone {
   saved: PlanData = emptyPlanData();
   cursor: string | null = null;
+  groups: KnownGroups = [];
   waiting: Change[] = [];
   timeZone = "Asia/Dhaka";
   /** How wrong its clock is, in milliseconds. */
@@ -49,7 +51,7 @@ export class OfflinePhone {
   }
 
   ask(changes: object[] = [], cursor = this.cursor): Promise<Response> {
-    return this.device.send("post", "/sync", { sentAt: new Date(Date.now() + this.clockError).toISOString(), cursor, changes });
+    return this.device.send("post", "/sync", { sentAt: new Date(Date.now() + this.clockError).toISOString(), cursor, groups: this.groups, changes });
   }
 
   /** Sends everything and takes in everything. Gives the results. */
@@ -59,11 +61,11 @@ export class OfflinePhone {
     for (;;) {
       const answer = syncAnswerSchema.parse((await this.ask(this.waiting.splice(0, 100))).body);
       results.push(...answer.results);
-      if (answer.isWhole && !isWhole) this.saved = emptyPlanData();
+      if (answer.isWhole && !isWhole) removeList(this.saved, null);
       isWhole = answer.isWhole;
-      for (const kind of rowKinds) for (const row of answer.rows[kind]) putRow(this.saved, kind, row);
-      for (const { kind, key } of answer.deleted) removeRow(this.saved, kind, key);
+      takeAnswer(this.saved, answer);
       this.cursor = answer.cursor;
+      this.groups = groupsAfter(this.groups, answer);
       if (!answer.hasMore && this.waiting.length === 0) return results;
     }
   }

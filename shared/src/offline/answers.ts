@@ -8,8 +8,8 @@ import type { Calendar, Found, Home } from "../overview.ts";
 import type { Currency } from "../preferences.ts";
 import { projectOrder } from "../todo-lists.ts";
 import type { Categories, Project, Todo } from "../todo.ts";
-import type { PlanData } from "./plan-data.ts";
-import type { EntryRow, HabitDayRow, HabitRow, ProjectRow, TodoRow } from "./rows.ts";
+import { isMine, mayDeleteProject, mayDeleteTodo, mayStopSharingProject, type PlanData } from "./plan-data.ts";
+import type { EntryRow, GroupRow, HabitDayRow, HabitRow, ProjectRow, TodoRow } from "./rows.ts";
 
 // The answers to everything that a page asks, worked out on the phone. Each one is the same as the answer of the API to
 // the same question, and a test of the API compares them. Each one of a single thing is `null` when it is not here.
@@ -28,35 +28,44 @@ const named = <Row extends { id: string; name: string }>(rows: Map<string, Row>,
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const oldestFirst = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) => compare(a.createdAt, b.createdAt) || compare(a.id, b.id);
 
+/** Somebody in a group, also after leaving it. */
+function personIn(group: GroupRow | undefined, id: string | null): { id: string; name: string } | null {
+  const person = id === null ? undefined : (group?.members.find((one) => one.id === id) ?? group?.others.find((one) => one.id === id));
+  return person ? { id: person.id, name: person.name } : null;
+}
+
 /** A row never changes, so the same one gives the same to-do. Then a page knows that it has nothing to draw again. */
-const madeBefore = new WeakMap<TodoRow, Todo>();
-function toTodo({ projects, categories }: PlanData, row: TodoRow): Todo {
+const madeBefore = new WeakMap<TodoRow, { todo: Todo; group: GroupRow | undefined }>();
+function toTodo(data: PlanData, row: TodoRow): Todo {
   const before = madeBefore.get(row);
-  const isSame = before && before.category?.name === nameOf(categories, row.categoryId) && before.project?.name === nameOf(projects, row.projectId);
-  if (isSame) return before;
-  const todo = newTodo({ projects, categories }, row);
-  madeBefore.set(row, todo);
+  const group = data.groups.get(row.groupId ?? "");
+  const isSame =
+    before?.group === group && before?.todo.category?.name === nameOf(data.categories, row.categoryId) && before?.todo.project?.name === nameOf(data.projects, row.projectId);
+  if (before && isSame) return before.todo;
+  const todo = newTodo(data, row);
+  madeBefore.set(row, { todo, group });
   return todo;
 }
-const privateTodo = { group: null, assignee: null, completedBy: null, canDelete: true };
-const privateProject = { group: null, sharedBy: null, canDelete: true, canStopSharing: false };
 const nameOf = (rows: Map<string, { name: string }>, id: string | null) => (id === null ? undefined : rows.get(id)?.name);
-const newTodo = ({ projects, categories }: Pick<PlanData, "projects" | "categories">, todo: TodoRow): Todo => ({
+const newTodo = (data: PlanData, todo: TodoRow): Todo => ({
   id: todo.id,
   title: todo.title,
   notes: todo.notes,
   dueDay: todo.dueDay,
   dueTime: todo.dueTime,
   priority: todo.priority,
-  category: named(categories, todo.categoryId),
-  project: named(projects, todo.projectId),
+  category: named(data.categories, todo.categoryId),
+  project: named(data.projects, todo.projectId),
   repeat: todo.repeat,
   reminderMinutes: todo.reminderMinutes,
   steps: todo.steps,
   completedAt: todo.completedAt,
   createdAt: todo.createdAt,
   isSample: todo.isSample,
-  ...privateTodo,
+  group: named(data.groups, todo.groupId),
+  assignee: personIn(data.groups.get(todo.groupId ?? ""), todo.assigneeId),
+  completedBy: personIn(data.groups.get(todo.groupId ?? ""), todo.completedBy),
+  canDelete: mayDeleteTodo(data, todo),
 });
 const todosOf = (data: PlanData, isWanted: (todo: TodoRow) => boolean): Todo[] => [...data.todos.values()].filter(isWanted).map((todo) => toTodo(data, todo));
 const isCurrent = ({ timeZone, now }: Viewer) => {
@@ -64,16 +73,29 @@ const isCurrent = ({ timeZone, now }: Viewer) => {
   return ({ completedAt }: TodoRow) => completedAt === null || completedAt >= start;
 };
 
-/** All open ones, and those that were finished today. */
-export const todosAnswer = (data: PlanData, viewer: Viewer): { todos: Todo[] } => ({ todos: todosOf(data, isCurrent(viewer)) });
+/** All open ones that the person should do, and those that were finished today. */
+export const todosAnswer = (data: PlanData, viewer: Viewer): { todos: Todo[] } => {
+  const isOfToday = isCurrent(viewer);
+  return { todos: todosOf(data, (todo) => isMine(data, todo) && isOfToday(todo)) };
+};
 /** As a list with one to-do, because every answer with to-dos has the same form. */
 export function todoAnswer(data: PlanData, _viewer: Viewer, id: string): { todos: Todo[] } | null {
   const todo = data.todos.get(id);
   return todo ? { todos: [toTodo(data, todo)] } : null;
 }
 
-function projectsOf({ projects, todos }: PlanData, isWanted: (project: ProjectRow) => boolean = () => true): Project[] {
-  const answer = new Map([...projects.values()].filter(isWanted).map((project) => [project.id, { ...project, ...privateProject, todoCount: 0, doneCount: 0 }]));
+const toProject = (data: PlanData, { groupId, sharedBy, ...project }: ProjectRow): Project => ({
+  ...project,
+  todoCount: 0,
+  doneCount: 0,
+  group: named(data.groups, groupId),
+  sharedBy: personIn(data.groups.get(groupId ?? ""), sharedBy),
+  canDelete: mayDeleteProject(data, { groupId, sharedBy }),
+  canStopSharing: mayStopSharingProject(data, { groupId, sharedBy }),
+});
+function projectsOf(data: PlanData, isWanted: (project: ProjectRow) => boolean = () => true): Project[] {
+  const { projects, todos } = data;
+  const answer = new Map([...projects.values()].filter(isWanted).map((project) => [project.id, toProject(data, project)]));
   // Once through all to-dos for all projects together, because this runs after each tap.
   for (const { projectId, completedAt } of todos.values()) {
     const project = projectId !== null && answer.get(projectId);
@@ -199,7 +221,7 @@ export function homeAnswer(data: PlanData, viewer: Viewer): Home {
   const isOfToday = isCurrent(viewer);
   const [next] = projectsOf(data).sort(projectOrder);
   return {
-    todos: todosOf(data, (todo) => isOfToday(todo) && (todo.completedAt !== null || (todo.dueDay !== null && todo.dueDay <= today))),
+    todos: todosOf(data, (todo) => isMine(data, todo) && isOfToday(todo) && (todo.completedAt !== null || (todo.dueDay !== null && todo.dueDay <= today))),
     habits: habitsOf(data, viewer, ({ stoppedAt }) => stoppedAt === null),
     money: overviewOf(data, currency, month, entriesOf(data, (one) => one.currency === currency && monthOf(one.day) === month)),
     project: next && next.finishedAt === null ? next : null,
@@ -209,7 +231,10 @@ export function homeAnswer(data: PlanData, viewer: Viewer): Home {
 export function calendarAnswer(data: PlanData, _viewer: Viewer, from: Day, to: Day): Calendar {
   const isInside = (day: Day | null) => day !== null && day >= from && day <= to;
   return {
-    todos: todosOf(data, ({ dueDay, repeat, completedAt }) => dueDay !== null && dueDay <= to && (dueDay >= from || (repeat !== null && completedAt === null))),
+    todos: todosOf(data, (todo) => {
+      const { dueDay, repeat, completedAt } = todo;
+      return dueDay !== null && dueDay <= to && (dueDay >= from || (repeat !== null && completedAt === null)) && isMine(data, todo);
+    }),
     projects: projectsOf(data, ({ deadline }) => isInside(deadline)),
     habitDays: [...data.habits.values()].sort(oldestFirst).map(({ id, name, reminderTime, stoppedAt }) => ({
       id,

@@ -1,4 +1,4 @@
-import type { RowKind, Rows } from "@life-pulse/shared";
+import type { RowKind, Rows, sharedKinds } from "@life-pulse/shared";
 import type { Repositories } from "../ports/database.ts";
 import type { Changed } from "../ports/sync-repository.ts";
 
@@ -13,13 +13,15 @@ export const changedRows: { [Kind in RowKind]: (own: Repositories, ownerId: stri
     (await categories.listChanged(ownerId, changed)).map(({ id, kind, name }) => ({ id, kind, name })),
 
   projects: async ({ projects }, ownerId, changed) =>
-    (await projects.listChanged(ownerId, changed)).map(({ id, name, deadline, finishedAt, createdAt, isSample }) => ({
+    (await projects.listChanged(ownerId, changed)).map(({ id, name, deadline, finishedAt, createdAt, isSample, sharedBy }) => ({
       id,
       name,
       deadline,
       finishedAt: text(finishedAt),
       createdAt: createdAt.toISOString(),
       isSample,
+      groupId: null,
+      sharedBy,
     })),
 
   todos: async ({ todos }, ownerId, changed) =>
@@ -40,6 +42,10 @@ export const changedRows: { [Kind in RowKind]: (own: Repositories, ownerId: stri
       isSample: todo.isSample,
       changedAt: text(todo.changedAt),
       followsId: todo.followsId,
+      groupId: null,
+      addedBy: todo.addedBy,
+      assigneeId: todo.assigneeId,
+      completedBy: todo.completedBy,
     })),
 
   habits: async ({ habits }, ownerId, changed) =>
@@ -74,4 +80,10 @@ export const changedRows: { [Kind in RowKind]: (own: Repositories, ownerId: stri
 
   budgets: async ({ money }, ownerId, changed) =>
     (await money.listChangedBudgets(ownerId, changed)).map(({ currency, month, amount, isSample }) => ({ currency, month, amount, isSample })),
+};
+
+/** The same for the two kinds that a group has. */
+export const changedRowsOfGroup: { [Kind in (typeof sharedKinds)[number]]: (own: Repositories, groupId: string, changed: Changed) => Promise<Rows[Kind][]> } = {
+  projects: async (own, groupId, changed) => (await changedRows.projects(own, groupId, changed)).map((row) => ({ ...row, groupId })),
+  todos: async (own, groupId, changed) => (await changedRows.todos(own, groupId, changed)).map((row) => ({ ...row, groupId })),
 };

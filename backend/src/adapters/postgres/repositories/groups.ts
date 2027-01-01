@@ -55,6 +55,23 @@ export function createGroupRepository(db: Kysely<Tables>): GroupRepository {
         .execute();
       return rows.map(({ group_id, user_id, role, joined_at, name, kind }) => ({ groupId: group_id, userId: user_id, role, joinedAt: joined_at, name, kind }));
     },
+    async listOthers(groupIds) {
+      if (groupIds.length === 0) return [];
+      const named = db
+        .selectFrom("projects")
+        .select(["owner_id", "shared_by as person_id"])
+        .where("owner_id", "in", groupIds)
+        .union(db.selectFrom("todos").select(["owner_id", "completed_by as person_id"]).where("owner_id", "in", groupIds));
+      const rows = await db
+        .selectFrom(named.as("named"))
+        .innerJoin("users", "users.id", "named.person_id")
+        .leftJoin("group_members", (join) => join.onRef("group_members.group_id", "=", "named.owner_id").onRef("group_members.user_id", "=", "users.id"))
+        .select(["named.owner_id as group_id", "users.id", "users.name"])
+        .where("group_members.user_id", "is", null)
+        .orderBy("users.id")
+        .execute();
+      return rows.map(({ group_id, id, name }) => ({ groupId: group_id, id, name }));
+    },
     async addMember({ groupId, userId, role, joinedAt }) {
       await db
         .insertInto("group_members")

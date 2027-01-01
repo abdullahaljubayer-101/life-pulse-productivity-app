@@ -7,6 +7,8 @@ import type { fakePlans } from "../../../shared/tests/fake-plans.ts";
 type Plans = ReturnType<typeof fakePlans>;
 
 const timeZone = "Asia/Dhaka";
+/** The person of these tests. */
+const myId = "4c1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f";
 
 /** The plans of a test, in the form in which the API sends them to a phone. */
 function rowsOf({ todos, projects, habits, entries, budgets, currency, categories, moneyCategories }: Plans): PlanData {
@@ -14,9 +16,12 @@ function rowsOf({ todos, projects, habits, entries, budgets, currency, categorie
   const firstDay = firstDayToTick(dayIn(timeZone, new Date()));
   for (const { id, name } of categories) putRow(data, "categories", { id, name, kind: "todo" });
   for (const one of moneyCategories) putRow(data, "categories", one);
-  for (const { id, name, deadline, finishedAt, createdAt, isSample } of projects) putRow(data, "projects", { id, name, deadline, finishedAt, createdAt, isSample });
-  for (const { category, project, ...todo } of todos) {
-    putRow(data, "todos", { ...todo, categoryId: category?.id ?? null, projectId: project?.id ?? null, changedAt: null, followsId: null });
+  for (const { id, name, deadline, finishedAt, createdAt, isSample, group, sharedBy } of projects) {
+    putRow(data, "projects", { id, name, deadline, finishedAt, createdAt, isSample, groupId: group?.id ?? null, sharedBy: sharedBy?.id ?? null });
+  }
+  for (const { category, project, group, assignee, completedBy, canDelete, ...todo } of todos) {
+    const people = { groupId: group?.id ?? null, addedBy: group && canDelete ? myId : null, assigneeId: assignee?.id ?? null, completedBy: completedBy?.id ?? null };
+    putRow(data, "todos", { ...todo, categoryId: category?.id ?? null, projectId: project?.id ?? null, changedAt: null, followsId: null, ...people });
   }
   for (const { days, streakBefore, longestStreak, ...habit } of habits) {
     putRow(data, "habits", { ...habit, round: 1 });

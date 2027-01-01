@@ -48,6 +48,8 @@ export interface GroupRepository {
 
   /** Of all these groups. Whoever joined first is first. */
   listMembers(groupIds: string[]): Promise<Member[]>;
+  /** People who are not in these groups any more, but have shared a project there or ticked something off. */
+  listOthers(groupIds: string[]): Promise<{ groupId: string; id: string; name: string }[]>;
   /** Does nothing for somebody who is in the group already. */
   addMember(member: StoredMember): Promise<void>;
   /** The owner before becomes a member. */

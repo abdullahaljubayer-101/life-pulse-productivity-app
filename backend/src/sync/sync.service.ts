@@ -22,7 +22,7 @@ import type { User } from "../ports/user-repository.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { aboutOf, applyChange } from "./apply-change.ts";
 import { readCursor } from "./sync-cursor.ts";
-import { whatIsNew } from "./what-is-new.ts";
+import { whatIsNew, whatIsNewInGroups } from "./what-is-new.ts";
 
 const longestWait = longestWaitInDays * 24 * 60 * 60 * 1000;
 
@@ -47,16 +47,20 @@ export class SyncService {
     private readonly limiter: Limiter,
   ) {}
 
-  async run({ user }: CurrentSession, { sentAt, cursor: text, changes }: SyncQuestion): Promise<SyncAnswer> {
+  async run({ user }: CurrentSession, { sentAt, cursor: text, groups, changes }: SyncQuestion): Promise<SyncAnswer> {
     const now = new Date();
     const cursor = readCursor(text);
-    const isNextPart = cursor?.rest && changes.length === 0;
+    const isInTheMiddle = [cursor, ...(groups ?? []).map((one) => readCursor(one.cursor))].some((one) => one?.rest);
+    const isNextPart = isInTheMiddle && changes.length === 0;
     await this.limiter.take(isNextPart ? limits.syncParts : limits.syncs, user.id);
 
     // The clock of a phone can be wrong. At this moment, both clocks should say the same.
     const clockError = now.getTime() - new Date(sentAt).getTime();
     const results = await this.saveAll(user, changes, clockError);
-    return { now: now.toISOString(), results, ...(await whatIsNew(this.database.repositories, user.id, cursor)) };
+    const answer = { now: now.toISOString(), results, ...(await whatIsNew(this.database.repositories, user.id, cursor)) };
+    // First all of the person. An app from before groups does not ask for more.
+    if (!groups || answer.hasMore) return answer;
+    return { ...answer, ...(await whatIsNewInGroups(this.database.repositories, user.id, groups)) };
   }
 
   private async saveAll(user: User, changes: SyncQuestion["changes"], clockError: number): Promise<ChangeResult[]> {

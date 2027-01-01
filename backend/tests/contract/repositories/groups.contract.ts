@@ -178,6 +178,17 @@ export function describeGroups(current: () => Database) {
       expect((await sync.state(group.id)).version).toBe(0);
     });
 
+    it("still know the names of people who have left, where they stand at something", async () => {
+      const { groups, projects, todos } = own();
+      const project = aProject(group, { sharedBy: rafi!.id });
+      await projects.add([project, aProject(tisha!)]);
+      await todos.add([aTodo(group, { projectId: project.id, completedBy: rafi!.id, completedAt: noon }), aTodo(group, { projectId: project.id, completedBy: tisha!.id, completedAt: noon })]);
+      expect(await groups.listOthers([group.id])).toEqual([]);
+      await groups.removeMember(group.id, rafi!.id);
+      expect(await groups.listOthers([group.id])).toEqual([{ groupId: group.id, id: rafi!.id, name: "Rafi" }]);
+      expect(await groups.listOthers([])).toEqual([]);
+    });
+
     it("keep what somebody has shared and added, also when this person deletes the account", async () => {
       const { users, projects, todos, groups } = own();
       const project = aProject(group, { sharedBy: rafi!.id });
@@ -187,6 +198,7 @@ export function describeGroups(current: () => Database) {
       await users.remove(rafi!.id);
       expect(await projects.find(group.id, project.id)).toMatchObject({ sharedBy: null, sharer: null });
       expect(await todos.find(group.id, todo.id)).toMatchObject({ addedBy: null, assigneeId: null, completedBy: null, completedAt: noon });
+      expect(await groups.listOthers([group.id])).toEqual([]);
       expect(await rolesIn(group)).toEqual(["Tisha owner"]);
       expect(await groups.listOwn(rafi!.id)).toEqual([]);
     });

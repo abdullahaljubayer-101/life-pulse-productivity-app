@@ -5,25 +5,15 @@ import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import {
   addDays,
-  calendarAnswer,
-  categoriesAnswer,
   dayIn,
   daysToTick,
-  habitsAnswer,
-  homeAnswer,
-  moneyAnswer,
   monthAfter,
   monthOf,
   newId,
-  projectAnswer,
-  projectsAnswer,
-  searchAnswer,
-  todosAnswer,
   type ChangeKind,
   type InputOf,
   type Profile,
   type RepeatChoice,
-  type Viewer,
 } from "@life-pulse/shared";
 import type { Kysely } from "kysely";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -34,26 +24,14 @@ import { migrateToLatest } from "../../src/adapters/postgres/migrator.ts";
 import type { Tables } from "../../src/adapters/postgres/schema.ts";
 import type { Database } from "../../src/ports/database.ts";
 import { createPgliteKysely, emptyAllTables } from "../helpers/databases.ts";
-import { openPhone, type Device } from "../helpers/devices.ts";
+import { openPhone } from "../helpers/devices.ts";
+import { dice, expectSamePages, timeZone, type Dice } from "../helpers/random-life.ts";
 import { RealPhone } from "../helpers/real-phone.ts";
 import { signedIn } from "../helpers/signed-in.ts";
 import { startApp } from "../helpers/start-app.ts";
 
 // The phone works out every page itself. So this lets two devices do hundreds of things at random, and looks after each
 // sync if the phone shows the same as the API would answer. Each seed is another life, and always the same one.
-
-const timeZone = "Asia/Dhaka";
-/** A small generator with a seed, because `Math.random` has none. */
-function dice(seed: number) {
-  let state = seed;
-  const next = () => {
-    state = (state * 1_103_515_245 + 12_345) % 2 ** 31;
-    return state / 2 ** 31;
-  };
-  const upTo = (count: number) => Math.floor(next() * count);
-  return { upTo, chance: (share: number) => next() < share, one: <One>(from: readonly One[]): One => from[upTo(from.length)]! };
-}
-type Dice = ReturnType<typeof dice>;
 
 const words = ["Milk", "Rent", "Walk", "Shop", "Trip", "Read"];
 const repeats: (RepeatChoice | null)[] = [
@@ -111,38 +89,6 @@ function somethingToDo({ one, upTo, chance }: Dice, phone: RealPhone) {
     () => category && to("category.rename", category, { name: `${one(words)} ${upTo(99)}` }),
     () => category && chance(0.3) && to("category.remove", category, {}),
   ])();
-}
-
-const byId = <One extends { id: string }>(rows: One[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
-/** The apps sort these lists themselves, so their order says nothing. */
-const sorted = (answer: unknown): unknown =>
-  Object.fromEntries(
-    Object.entries(answer as Record<string, unknown>).map(([name, value]) => [
-      name,
-      Array.isArray(value) && ["todos", "projects", "entries", "habits"].includes(name) ? byId(value as { id: string }[]) : value,
-    ]),
-  );
-
-/** Every page of the phone next to the answer of the API. */
-async function expectSamePages(phone: RealPhone, web: Device) {
-  const ask = async (path: string) => sorted((await web.send("get", path)).body);
-  const now = new Date();
-  const today = dayIn(timeZone, now);
-  const viewer: Viewer = { timeZone, currency: "BDT", now };
-  const data = phone.shown;
-  expect(sorted(homeAnswer(data, viewer))).toEqual(await ask("/home"));
-  expect(sorted(todosAnswer(data, viewer))).toEqual(await ask("/todos"));
-  expect(sorted(projectsAnswer(data))).toEqual(await ask("/projects"));
-  expect(sorted(habitsAnswer(data, viewer))).toEqual(await ask("/habits"));
-  expect(categoriesAnswer(data)).toEqual((await web.send("get", "/categories")).body);
-  for (const month of [monthOf(today), monthAfter(monthOf(today), -1)]) {
-    expect(sorted(moneyAnswer(data, viewer, month))).toEqual(await ask(`/money/months/${month}`));
-  }
-  const [from, to] = [addDays(today, -20), addDays(today, 20)];
-  expect(sorted(calendarAnswer(data, viewer, from, to))).toEqual(await ask(`/calendar?from=${from}&to=${to}`));
-  expect(sorted(searchAnswer(data, viewer, "r"))).toEqual(await ask("/search?text=r"));
-  const [project] = data.projects.keys();
-  if (project) expect(sorted(projectAnswer(data, viewer, project))).toEqual(await ask(`/projects/${project}`));
 }
 
 describe.each(["memory", "Postgres"])("two devices with the database in %s", (kind) => {
