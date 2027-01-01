@@ -4,11 +4,29 @@ For the person who deploys. This file and `PROGRESS.md` are removed before the m
 
 The site is online at [life-pulse-web.vercel.app](https://life-pulse-web.vercel.app). In Vercel, the production branch is `main` and stays so until the final merge. `main` still has the old app. So the branch `rebuild` is put live **by hand, at the end of each phase**.
 
-## Now: the phone app without internet
+## Now: groups and chat
 
-Nothing new is needed: no setting, no key, no account and no bucket. There is one migration, `0005-sync`. **Do it before the new version goes live.**
+New are one SQL file for the shared Supabase project, two settings in Vercel, and two migrations. No new account and no new bucket. Please keep this order, and put the new version live **last**.
 
-### 1. The new tables
+### 1. The two rules for live messages
+
+1. Open the shared project in Supabase, and there the **SQL Editor**.
+2. Copy the whole file [backend/database/realtime.sql](../backend/database/realtime.sql) into it and run it. It says "Success. No rows returned".
+
+Both rules are only about channels whose name starts with `life-pulse:`. A second run does no harm. The tests run this file twice on a real Realtime server, and a normal channel with `postgres_changes`, like the one of the other app, still gets its rows after that. The last lines of the file say how to take it back.
+
+### 2. Two settings in Vercel
+
+For **Production**. Both come from the shared project in Supabase.
+
+| Name | Where to find it | Secret |
+|---|---|---|
+| `SUPABASE_JWT_SECRET` | Settings, JWT Keys, "Legacy JWT secret" | **yes** |
+| `SUPABASE_PUBLISHABLE_KEY` | Settings, API Keys, the publishable key | no |
+
+Nothing has to be added, rotated or revoked in Supabase. Please add both or none: with only one of them, the API does not start and the log names the missing one. Without both, it starts and the chat works, but new messages come every 15 seconds and not at once.
+
+### 3. The new tables
 
 From a fresh copy of the branch `rebuild`, with the same `backend/.env` as last time:
 
@@ -17,55 +35,69 @@ npm ci
 npm run migrate --workspace backend
 ```
 
-It says `Done: 0005-sync`. A second run says that everything was already up to date. It makes three small tables for the phone (`sync_counters`, `sync_changes`, `sync_deletions`), adds a few columns to the tables of the plans, and gives each row a number. All of it is in the schema `life_pulse`. Nothing that a person has written is changed.
+It says `Done: 0006-groups, 0007-chat`. A second run says that everything was already up to date. It makes the tables for groups, members, invite links, messages, reactions and blocked people, and adds columns for shared projects. All of it is in the schema `life_pulse`, and nothing that a person has written is changed.
 
-### 2. Put it live after that
+The version that is live now keeps working with these tables. This was tried with a real Postgres: reading, writing, the phone, the demo, a new account, the nightly cleanup and deleting an account.
+
+### 4. Put it live after that
 
 1. In Vercel, open **Deployments** and find the newest one of the branch `rebuild`. Its commit is the one in the report.
 2. Open its menu (…) and choose **Promote to Production**.
 
-Between the two steps, the old version works as before. An installed APK from before also keeps working with the new version.
+An installed APK from before keeps working with the new version. It shows no groups.
 
-### 3. Check it on the web
+### 5. Check it on the web
 
-On `https://life-pulse-web.vercel.app`.
+On `https://life-pulse-web.vercel.app`, with your own account in one browser, and a second account in another browser or a private window. A sign-up with an email address that was never used is a good second account.
 
 | Step | Expected |
 |---|---|
 | Open `/api/health` | `"status":"ok"` and `"database":"postgres"` |
-| Log in with your own account from before | to-dos, projects, habits and money are as they were |
-| Leave an old demo, and open a new one with **Try the demo** | Home, To-dos, Habits and Money are filled. The money of this month depends on the day: ৳420 on the 1st, and up to ৳14,350 late in the month |
-| Add, change, tick off and delete a to-do, and reload | everything stays |
+| Log in with your own account from before | everything is as it was. **Groups** is empty. In the settings, "Sample data" can add two sample groups |
+| **Groups**, **Make a group**, then **Make a link** | a link and a code. It says until when it works |
+| Open the link with the second account | the name of the group and how many people are in it, and nothing else. Then **Join** |
+| Open the chat on both, and write | the message is on the other page at once, and "is typing" before it. After a quiet night, the first minute can take 15 seconds for each message, and then it gets fast by itself |
+| Send a photo, answer a message, react to one, change one and delete one | the other page shows each of them at once |
+| On the page of the group: **New project**, add a to-do and give it to the other person | it is on To-dos, Home and the calendar of this person, and not on yours |
+| As the owner, **Remove** the other person while their chat is open | their page says that the chat is over for them. The link does not let them in again, until you tap **Allow again** |
+| **Report** a message of somebody else | one email comes to the address in `GMAIL_USER`. The same message a second time sends none |
+| **Block** somebody, and take it back in Settings, **Blocked people** | their messages are gone, and come back |
+| **Try the demo** in a private window, **Groups** | two groups with sample people. Write "Thank you", and after some seconds one of them answers. The page says that the answers are ready-made |
+| In the demo: make a group, make a link, and open it in a new tab of the same browser | "Join as a guest" with only a name. The two tabs stay two people and can chat |
 
-### 4. Check it on a phone
+### 6. Check it on a phone
 
-In Expo Go or with the newest APK ([PHONES.md](PHONES.md)), with your own account, and with the website open next to it.
+In Expo Go or with the newest APK ([PHONES.md](PHONES.md)), with your own account. The second account stays open on the website.
 
 | Step | Expected |
 |---|---|
-| Log in, and wait until Home is there. Turn on the flight mode | above the bar at the bottom it says "No internet." |
-| Add a to-do, tick off a habit, add 250 as spending, and change the name of a to-do | all of it shows at once, and the bar says "No internet. 4 changes wait." |
-| Close the app completely, switch the phone off and on, and open the app, still in flight mode | everything is there, and the 4 changes still wait |
-| On the website, give the same to-do a high priority | - |
-| Turn off the flight mode | the bar goes away after some seconds. On the phone and on the website, the to-do has the new name **and** the high priority. The spending is there once |
-| Flight mode on, add a to-do, then Settings, **Log out** | "1 change is not sent yet. If you log out now, it is lost." Tap **Stay** |
-| On the website: Settings, **Log out on all devices**. Then turn off the flight mode of the phone | the log-in page says "1 change is waiting on this phone. Log in again to send it." Log in, and the to-do is there, also on the website |
-| Open the demo, turn on the flight mode, tap **Leave the demo** | the first page. Nothing of the demo is left |
+| **Groups**, open the group, and chat with the website | both see everything at once |
+| Turn on the flight mode, write a message | "Waits for the internet" below it |
+| Close the app completely and open it again, still in flight mode | the newest 50 messages and the waiting one are there |
+| Write something on the website, then turn off the flight mode | the phone gets it, and the waiting message is on the website once |
+| In flight mode, add a to-do to a shared project, and turn off the flight mode | it is on the website |
+| Open the link of a demo group: **Groups**, **Join with a code** | "Please open its link in a browser." Guests join on the web only |
 
-The page "Not saved" only comes when the server refuses something. To see it: in flight mode, add a habit on the phone. Meanwhile, add habits on the website until it says that there is room for 20. Then turn off the flight mode. The phone says "1 change could not be saved.", and a tap shows why.
+### Good to know
+
+- **A removed person** hears nothing more of the chat at once. An address of a photo that they have opened before works for 5 more minutes at most.
+- **Limits:** 20 groups for each person, 10 people in a group, 500 messages a day for each person and 5,000 for everybody, 30 photos a day, 5 reports a day for each person and 10 for everybody, and 200 blocked people. A chat keeps its newest 2,000 messages and 200 photos. All numbers are in [limits.ts](../backend/src/limits/limits.ts).
+- **Storage:** all photos together may use 300 MB, and the tables 150 MB. Before one of them is full, the chat says so. Then only new photos or new messages stop, and everything else works.
+- **Live messages:** at most 40,000 deliveries a day. After that, the chat gets slower and does not stop.
 
 ### If something does not work
 
 | What happens | Why |
 |---|---|
 | Every `/api` address fails, the web app opens | A setting is wrong, or only one of a pair is there. The log names it, never with a value |
-| `/api/health` answers 503 with `unavailable`, or the demo says that the server has a problem | Step 1 is missing, or the database does not answer. The log has the code of the error |
+| `/api/health` answers 503 with `unavailable`, or the demo says that the server has a problem | Step 3 is missing, or the database does not answer. The log has the code of the error |
 | "This part of Life Pulse is not set up yet" | One of the pairs is missing, or it was added after the last deployment |
 | No email comes | The log says `Background task failed` with `send ...` and the answer of Gmail. Code 535 means that the app password is wrong |
-| The phone says "The server has a problem." for longer than a minute, and the web works | The migration `0005-sync` is missing. The log has the code of the error. Nothing on the phone is lost |
+| The chat says "Live messages are off right now." | The two settings of step 2 are missing, or they were added after the last deployment. Or the free limit for today is used up, and then it is back tomorrow |
+| New messages come only after 15 seconds, and the chat says nothing | Step 1 is missing, or the secret belongs to another project. The log of Supabase Realtime then says `Unauthorized` or `JwtSignatureError` |
 | A photo cannot be saved | The bucket is missing, or the secret key belongs to another project |
 
-If the new version has to go away again, use **Instant Rollback** in Vercel. The new tables do not disturb the older version.
+If the new version has to go away again, use **Instant Rollback** in Vercel. The new tables do not disturb the older version. It shows no groups, and a shared project is hidden until the new version is back. If the owner of a group deletes their account in that time, the group has no owner afterwards.
 
 ## A reported message
 
@@ -105,7 +137,7 @@ gh workflow run ios.yml --ref rebuild -f stories="plans phone-parts"
 An APK from before has to work with the new API too. This takes the app of an older run, with the number from its address, and uses it with the API of the branch:
 
 ```bash
-gh workflow run android.yml --ref rebuild -f stories="plans habits-money" -f older_app=53048928452
+gh workflow run android.yml --ref rebuild -f stories="plans habits-money" -f older_app=53138434768
 ```
 
 Free Macs are rare at GitHub on some days. When a run ends after 15 minutes with "The job was not acquired by Runner", nothing is wrong with the app. Start it again.
@@ -120,14 +152,16 @@ Free Macs are rare at GitHub on some days. When a run ends after 15 minutes with
 | `DATABASE_MAX_CONNECTIONS` | nowhere, 3 without it | how many connections one copy of the API may open | no |
 | `SUPABASE_URL` | Vercel | the address of the shared project, `https://<project-ref>.supabase.co` | no |
 | `SUPABASE_SECRET_KEY` | Vercel | opens the login list and the photos | **yes** |
-| `GMAIL_USER` | Vercel | the address that sends the codes | no |
+| `SUPABASE_JWT_SECRET` | Vercel | signs the passes for live messages. A pass is for one person, lasts 10 minutes and only lets them listen | **yes** |
+| `SUPABASE_PUBLISHABLE_KEY` | Vercel | opens the connection for live messages. The apps get it from the API | no |
+| `GMAIL_USER` | Vercel | the address that sends the codes, and gets the reports | no |
 | `GMAIL_APP_PASSWORD` | Vercel | lets the API send with this address | **yes** |
 | `CRON_SECRET` | Vercel | comes with the nightly cleanup, so nobody else can start that | **yes** |
 | `MIGRATION_DATABASE_URL` | `backend/.env` on the computer | the database for `npm run migrate`, port 5432 | **yes** |
 | `PORT` | `backend/.env` on the computer | port of the API, 3001 without it | no |
 | `EXPO_PUBLIC_API_URL` | terminal | another API for a test of the phone app | no |
 
-Only one of a pair (`SUPABASE_...`, `GMAIL_...`): the API does not start, and the log names the missing one. Both of a pair, or `CRON_SECRET`: the API starts, and only this part answers "not set up yet". A setting counts after the next deployment.
+Only one of a pair (`SUPABASE_URL` and `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET` and `SUPABASE_PUBLISHABLE_KEY`, or the two of `GMAIL_...`): the API does not start, and the log names the missing one. Both of a pair, or `CRON_SECRET`: the API starts, and only this part answers "not set up yet". For live messages, the chat then asks every 15 seconds. A setting counts after the next deployment.
 
 The bucket for photos was made once with [backend/database/bucket.sql](../backend/database/bucket.sql).
 

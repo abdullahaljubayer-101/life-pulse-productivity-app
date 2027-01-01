@@ -199,4 +199,7 @@ Approved on 31 December 2026.
 | A report goes out at once and not in the background | Then the app can say if it did not work, and the person can try again |
 | A command on the computer deletes reported messages and locks accounts, and no page | It is needed rarely. A page for it would be one more door |
 | The ready-made answers fit to a few words, like "Hello" or a question, and are chosen by fixed rules | No outside service is needed, and the same message always gets the same answer. The page says that they are ready-made |
+| How far somebody has read is told at most every two seconds | In a busy chat, each message would be one more request and one more live message for everybody |
+| Only the person who has added a shared to-do and the owner of the group can delete it. Everybody can change it and tick it off | A tick or a change can be taken back. A deleted to-do cannot |
+| A guest can write and tick, but not invite, block, or change a project | A link of a demo can go to anybody. So a guest can only do what the demo itself shows |
 | A guest of the demo has a second cookie | The guest and Nadia can be signed in in two tabs of one browser, and no token is ever in the reach of JavaScript |

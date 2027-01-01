@@ -87,6 +87,8 @@ This list grows with each phase. The browser and phone tests walk through it.
 | Groups: make, join, invite, roles, remove, leave | Groups | 7 |
 | Shared and assigned to-dos | Groups | 7 |
 | Chat: text, photo, reply, reaction, edit, delete, typing, online, read marks, to-do cards | Groups, Chat | 7 |
+| A guest who joins with a link and a name | Groups, Invite people | 7 |
+| Report a message, block somebody | Groups, Chat, Settings | 7 |
 | Audio and video call, mute, camera, screen share | Groups, Call | 8 |
 | Reminders and messages as notifications | phone, web | 9 |
 | Pro: test payment, history, receipt, PDF report, themes, bigger groups | Pro | 10 |

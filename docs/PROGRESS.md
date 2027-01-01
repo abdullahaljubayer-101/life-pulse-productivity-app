@@ -50,17 +50,29 @@
 - The web app and an app from before work with the new API, and the old API works with the new tables.
 - Tests: hundreds of random days with two phones and the web, with restarts, lost answers and wrong clocks; log-out, another person, a login that ends by itself, a file from a backup, and a broken file.
 
+**Groups and chat, on phone and web**
+
+- Groups with up to 10 people, or 30 with Pro. Somebody joins with a link or a code that works for 7 days. Before that, they see only the name of the group and how many people are in it.
+- The owner can remove people, allow them to come back, end the link and pass the group on. When the owner deletes the account, the person who joined first takes over. A guest or a sample person never owns a group.
+- Projects that belong to a whole group, with to-dos for its members. A to-do is on To-dos, Home and the calendar only for the person who has to do it, and only this person is reminded. A project goes back to the person who has shared it when the group ends or the sharing stops.
+- A live chat with photos, answers, reactions, changing and deleting, "is typing", who is online and who has seen it, and to-dos that can be ticked off in the chat. Without live messages, it asks every 15 seconds.
+- On the phone, groups, shared projects and the newest 50 messages of each chat are there without internet. A message waits and is sent later, once.
+- Reporting a message, and blocking a person in all groups. A command on the computer deletes a message or locks an account.
+- The demo and the samples have two filled groups whose people answer with ready-made sentences. A guest can join a group of the demo with only a name.
+- A chat keeps its newest 2,000 messages and 200 photos. When the free storage is nearly full, the chat says so, and everything else still works.
+- Tests: two people who chat, in Chrome, in Safari and on Android with a real Realtime server, and on the iPhone with a small stand-in for it; outsiders, removed people and guests who try every address; late, lost and repeated messages; leaving, deleting and blocking in every order; and the other app's kind of channel next to the new rules.
+
 **The Blocks design on phone and web**
 
 - Colours, sizes, names and the font with the Taka sign are in `shared/`, so both apps look the same.
 - The basic components: blocks, buttons, inputs, check, progress, tags, loading, empty and error states. The page "Building blocks" shows all of them.
-- The navigation: a bottom bar on phones, a side menu on tablets and computers. Every part has its page. Groups say that they are not built yet.
+- The navigation: a bottom bar on phones, a side menu on tablets and computers. Every part has its page.
 - Both apps show their page at once and say that the server is waking up.
 
 **The phone app on both systems**
 
 - It opens in Expo Go. Calls and push messages are switched off there, and the app says so. Reminders work there too.
-- Android and iPhone run the same tests, light and dark, with a picture of every screen: one walks through the demo, one makes an account with the code from the email, one plans with to-dos, projects and the calendar, one uses habits and money, and two wait for the reminder of a to-do and of a habit with a closed app. Others use very big letters, the photos of the phone, and Expo Go.
+- Android and iPhone run the same tests, light and dark, with a picture of every screen: one walks through the demo, one makes an account with the code from the email, one plans with to-dos, projects and the calendar, one uses habits and money, three use groups and chat with somebody who is on the website, and two wait for the reminder of a to-do and of a habit with a closed app. Others use very big letters, the photos of the phone, and Expo Go.
 - A finished app is used again when nothing in it has changed. The Android run then takes 8 minutes and not 21.
 
 **The web app**
@@ -78,7 +90,10 @@ The code of the first version is removed.
 - Nothing is sent while the app is closed. Somebody who ticks something off without internet and then does not open the app sees it on the web only later.
 - The website needs the internet for everything.
 - An iPhone simulator has no flight mode. So on the iPhone, the tests take the server away and not the internet of the phone.
-- A project belongs to one person. Sharing it and giving its to-dos to others come with the groups.
+- New messages only show as a number on Groups and Home. Messages on a closed app come with the notifications in phase 9.
+- Photos, reactions, invites, joining and leaving need the internet. Only the text of a message waits.
+- A guest of a demo joins in the browser, not in the phone app.
+- The Macs of GitHub cannot run a real Realtime server. So on the iPhone, a small stand-in sends the live messages in the tests. Android, Chrome and Safari use the real one.
 - On real phones, this version was not opened yet. Expo Go and the APK on a real Android phone are still open.
 - The steps for a Mac with Xcode were not tried.
 - No real call and no real push message. Only the native part of LiveKit starts.
@@ -90,4 +105,4 @@ The code of the first version is removed.
 
 ## Next
 
-Phase 7: groups and chat.
+Phase 8: audio and video calls.

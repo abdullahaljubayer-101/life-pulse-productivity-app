@@ -15,7 +15,7 @@ The page **What works on this phone** in the app shows the same for the phone in
 
 Without internet, all three open with everything that was there, and keep what you change until the internet is back. Expo Go needs the computer to open the app, so there the flight mode only works after the app is open. To test a restart without internet, use the APK.
 
-Accounts, the demo, photos and the export work in all three. The key of the session is in the safe place of the phone. Expo Go keeps it apart from the installed app, so each of them asks for its own log-in.
+Groups and the chat work in all three, also live. Accounts, the demo, photos and the export do, too. The key of the session is in the safe place of the phone. Expo Go keeps it apart from the installed app, so each of them asks for its own log-in.
 
 An iPhone can offer **Use Strong Password?** in place of its keyboard when you choose a new password, and **Save Password?** afterwards. Both come from iOS. To type your own password, close the first one with the X.
 
