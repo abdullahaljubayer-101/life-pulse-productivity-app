@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type { ChangeProject, NewProject, Project, Todo } from "@life-pulse/shared";
-import { AppError } from "../common/errors/app-error.ts";
+import { requireRoomForProject, type ChangeProject, type NewProject, type Project, type Todo } from "@life-pulse/shared";
 import { notHere } from "../common/request/id.pipe.ts";
 import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf, room } from "../limits/limits.ts";
+import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
@@ -37,9 +36,7 @@ export class ProjectsService {
     // The answer to the first try got lost, so the app sends it again.
     if (await projects.find(user.id, id)) return this.change(current, id, { name, deadline });
     await this.limiter.take(newThingsOf(user), user.id);
-    if ((await projects.list(user.id)).length >= room.projects) {
-      throw new AppError("not_allowed", `There is room for ${room.projects} projects. Please delete some old ones first.`);
-    }
+    requireRoomForProject((await projects.list(user.id)).length);
     const project = {
       id,
       ownerId: user.id,

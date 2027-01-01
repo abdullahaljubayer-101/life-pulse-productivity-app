@@ -1,0 +1,203 @@
+import { addDays, dayIn, momentOf, type Day } from "../days.ts";
+import { daysToShow, firstDayToTick } from "../habit-days.ts";
+import { isReached } from "../habit-rules.ts";
+import type { Habit } from "../habit.ts";
+import { monthAfter, monthOf } from "../money-rules.ts";
+import type { Entry, MoneyMonth, MoneyOverview, Month } from "../money.ts";
+import type { Calendar, Found, Home } from "../overview.ts";
+import type { Currency } from "../preferences.ts";
+import { projectOrder } from "../todo-lists.ts";
+import type { Categories, Project, Todo } from "../todo.ts";
+import type { PlanData } from "./plan-data.ts";
+import type { EntryRow, HabitDayRow, HabitRow, ProjectRow, TodoRow } from "./rows.ts";
+
+// The answers to everything that a page asks, worked out on the phone. Each one is the same as the answer of the API to
+// the same question, and a test of the API compares them.
+
+/** Whose things these are, and when it is. */
+export interface Viewer {
+  timeZone: string;
+  currency: Currency;
+  now: Date;
+}
+
+const named = <Row extends { id: string; name: string }>(rows: Map<string, Row>, id: string | null) => {
+  const row = id === null ? undefined : rows.get(id);
+  return row ? { id: row.id, name: row.name } : null;
+};
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const oldestFirst = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) => compare(a.createdAt, b.createdAt) || compare(a.id, b.id);
+
+const toTodo = ({ projects, categories }: PlanData, todo: TodoRow): Todo => ({
+  id: todo.id,
+  title: todo.title,
+  notes: todo.notes,
+  dueDay: todo.dueDay,
+  dueTime: todo.dueTime,
+  priority: todo.priority,
+  category: named(categories, todo.categoryId),
+  project: named(projects, todo.projectId),
+  repeat: todo.repeat,
+  reminderMinutes: todo.reminderMinutes,
+  steps: todo.steps,
+  completedAt: todo.completedAt,
+  createdAt: todo.createdAt,
+  isSample: todo.isSample,
+});
+const todosOf = (data: PlanData, isWanted: (todo: TodoRow) => boolean): Todo[] => [...data.todos.values()].filter(isWanted).map((todo) => toTodo(data, todo));
+const isCurrent = ({ timeZone, now }: Viewer) => {
+  const start = momentOf(dayIn(timeZone, now), "00:00", timeZone).toISOString();
+  return ({ completedAt }: TodoRow) => completedAt === null || completedAt >= start;
+};
+
+/** All open ones, and those that were finished today. */
+export const todosAnswer = (data: PlanData, viewer: Viewer): { todos: Todo[] } => ({ todos: todosOf(data, isCurrent(viewer)) });
+export const todoAnswer = (data: PlanData, id: string): { todos: Todo[] } => ({ todos: todosOf(data, (todo) => todo.id === id) });
+
+function toProject({ todos }: PlanData, project: ProjectRow): Project {
+  const own = [...todos.values()].filter(({ projectId }) => projectId === project.id);
+  return { ...project, todoCount: own.length, doneCount: own.filter(({ completedAt }) => completedAt !== null).length };
+}
+const projectsOf = (data: PlanData, isWanted: (project: ProjectRow) => boolean = () => true): Project[] =>
+  [...data.projects.values()].filter(isWanted).map((project) => toProject(data, project));
+export const projectsAnswer = (data: PlanData): { projects: Project[] } => ({ projects: projectsOf(data) });
+export function projectAnswer(data: PlanData, id: string): { project: Project; todos: Todo[] } | null {
+  const [project] = projectsOf(data, (one) => one.id === id);
+  return project ? { project, todos: todosOf(data, ({ projectId }) => projectId === id) } : null;
+}
+
+export function categoriesAnswer({ categories }: PlanData): Categories {
+  const answer: Categories = { categories: [], money: [] };
+  for (const { id, name, kind } of [...categories.values()].sort((a, b) => byName.compare(a.name, b.name))) {
+    if (kind === "todo") answer.categories.push({ id, name });
+    else answer.money.push({ id, name, kind });
+  }
+  return answer;
+}
+/** The order of the lists of categories. */
+export const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+const daysOf = ({ habitDays }: PlanData, id: string): HabitDayRow[] => [...(habitDays.get(id)?.values() ?? [])].sort((a, b) => compare(a.day, b.day));
+
+/** The longest row of done days in each round, and the one of this round that ends right before `since`. */
+function streaksOf(days: HabitDayRow[], round: number, since: Day): { longestStreak: number; streakBefore: number } {
+  let longestStreak = 0;
+  const lengths = new Map<string, number>();
+  for (const one of days) {
+    if (!isReached(one)) continue;
+    const length = (lengths.get(`${one.round} ${addDays(one.day, -1)}`) ?? 0) + 1;
+    lengths.set(`${one.round} ${one.day}`, length);
+    longestStreak = Math.max(longestStreak, length);
+  }
+  return { longestStreak, streakBefore: lengths.get(`${round} ${addDays(since, -1)}`) ?? 0 };
+}
+
+function toHabit(data: PlanData, { round, ...habit }: HabitRow, today: Day): Habit {
+  const days = daysOf(data, habit.id);
+  return { ...habit, days: daysToShow({ goal: habit.goal, round }, days, today), ...streaksOf(days, round, firstDayToTick(today)) };
+}
+const habitsOf = (data: PlanData, { timeZone, now }: Viewer, isWanted: (habit: HabitRow) => boolean = () => true): Habit[] => {
+  const today = dayIn(timeZone, now);
+  return [...data.habits.values()].filter(isWanted).sort(oldestFirst).map((habit) => toHabit(data, habit, today));
+};
+export const habitsAnswer = (data: PlanData, viewer: Viewer): { habits: Habit[] } => ({ habits: habitsOf(data, viewer) });
+export const habitAnswer = (data: PlanData, viewer: Viewer, id: string): { habits: Habit[] } => ({ habits: habitsOf(data, viewer, (one) => one.id === id) });
+
+const toEntry = ({ categories }: PlanData, { categoryId, ...entry }: EntryRow): Entry => ({ ...entry, category: named(categories, categoryId) });
+const entriesOf = (data: PlanData, isWanted: (entry: EntryRow) => boolean): Entry[] => [...data.entries.values()].filter(isWanted).map((entry) => toEntry(data, entry));
+export const entryAnswer = (data: PlanData, id: string): Entry | null => entriesOf(data, (entry) => entry.id === id)[0] ?? null;
+
+const sumOf = (entries: Entry[], kind: Entry["kind"]): number => entries.reduce((sum, one) => (one.kind === kind ? sum + one.amount : sum), 0);
+
+/** The budget that counts in this month: its own, or the last one before it. */
+const budgetOf = ({ budgets }: PlanData, currency: Currency, month: Month) =>
+  [...budgets.values()].filter((one) => one.currency === currency && one.month <= month).sort((a, b) => compare(b.month, a.month))[0];
+
+function spentByCategory(entries: Entry[]): MoneyOverview["byCategory"] {
+  const sums = new Map<string, MoneyOverview["byCategory"][number]>();
+  for (const { kind, category, amount } of entries) {
+    if (kind !== "spending") continue;
+    const key = category?.id ?? "";
+    sums.set(key, { category, spent: (sums.get(key)?.spent ?? 0) + amount });
+  }
+  return [...sums.values()].sort((a, b) => b.spent - a.spent || compare(a.category?.name ?? "", b.category?.name ?? ""));
+}
+
+function overviewOf(data: PlanData, currency: Currency, month: Month, entries: Entry[]): MoneyOverview {
+  return {
+    month,
+    currency,
+    spent: sumOf(entries, "spending"),
+    income: sumOf(entries, "income"),
+    budget: budgetOf(data, currency, month)?.amount ?? null,
+    byCategory: spentByCategory(entries),
+  };
+}
+
+/** With this one, the chart shows half a year. */
+export const monthsBefore = 5;
+
+export function moneyAnswer(data: PlanData, { currency }: Viewer, month: Month): MoneyMonth {
+  const first = monthAfter(month, -monthsBefore);
+  const inChart = entriesOf(data, (one) => one.currency === currency && monthOf(one.day) >= first && monthOf(one.day) <= month);
+  const entries = inChart.filter((one) => monthOf(one.day) === month);
+  const currencies = new Set([...data.entries.values()].map((one) => one.currency));
+  return {
+    ...overviewOf(data, currency, month, entries),
+    entries,
+    months: Array.from({ length: monthsBefore + 1 }, (_, place) => {
+      const one = monthAfter(first, place);
+      const ofMonth = inChart.filter(({ day }) => monthOf(day) === one);
+      return { month: one, spent: sumOf(ofMonth, "spending"), income: sumOf(ofMonth, "income") };
+    }),
+    otherCurrencies: [...currencies].filter((one) => one !== currency).sort(compare),
+    hasSamples: entries.some(({ isSample }) => isSample) || (budgetOf(data, currency, month)?.isSample ?? false),
+  };
+}
+
+export function homeAnswer(data: PlanData, viewer: Viewer): Home {
+  const { currency, timeZone, now } = viewer;
+  const today = dayIn(timeZone, now);
+  const month = monthOf(today);
+  const isOfToday = isCurrent(viewer);
+  const [next] = projectsOf(data).sort(projectOrder);
+  return {
+    todos: todosOf(data, (todo) => isOfToday(todo) && (todo.completedAt !== null || (todo.dueDay !== null && todo.dueDay <= today))),
+    habits: habitsOf(data, viewer, ({ stoppedAt }) => stoppedAt === null),
+    money: overviewOf(data, currency, month, entriesOf(data, (one) => one.currency === currency && monthOf(one.day) === month)),
+    project: next && next.finishedAt === null ? next : null,
+  };
+}
+
+export function calendarAnswer(data: PlanData, from: Day, to: Day): Calendar {
+  const isInside = (day: Day | null) => day !== null && day >= from && day <= to;
+  return {
+    todos: todosOf(data, ({ dueDay, repeat, completedAt }) => dueDay !== null && dueDay <= to && (dueDay >= from || (repeat !== null && completedAt === null))),
+    projects: projectsOf(data, ({ deadline }) => isInside(deadline)),
+    habitDays: [...data.habits.values()].sort(oldestFirst).map(({ id, name, reminderTime, stoppedAt }) => ({
+      id,
+      name,
+      reminderTime,
+      isStopped: stoppedAt !== null,
+      days: daysOf(data, id).filter(({ day, count }) => isInside(day) && count > 0).map(({ day, count, goal }) => ({ day, count, goal })),
+    })),
+    entries: entriesOf(data, ({ day }) => isInside(day)),
+  };
+}
+
+/** Of each kind. Somebody who gets more writes another letter. */
+export const mostFound = 20;
+
+export function searchAnswer(data: PlanData, viewer: Viewer, text: string): Found {
+  const has = (...texts: (string | undefined)[]) => texts.some((one) => one?.toLowerCase().includes(text.toLowerCase()));
+  const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => compare(b.createdAt, a.createdAt);
+  const todos = todosOf(data, ({ title, notes, steps }) => has(title, notes, ...steps.map((step) => step.title)));
+  const entries = entriesOf(data, ({ note, categoryId }) => has(note, named(data.categories, categoryId)?.name));
+  return {
+    todos: todos.sort((a, b) => Number(a.completedAt !== null) - Number(b.completedAt !== null) || newestFirst(a, b)).slice(0, mostFound),
+    projects: projectsOf(data, ({ name }) => has(name)).sort(newestFirst).slice(0, mostFound),
+    habits: habitsOf(data, viewer, ({ name }) => has(name)).sort((a, b) => Number(a.stoppedAt !== null) - Number(b.stoppedAt !== null) || newestFirst(a, b)).slice(0, mostFound),
+    entries: entries.sort((a, b) => compare(b.day, a.day) || newestFirst(a, b)).slice(0, mostFound),
+  };
+}
+

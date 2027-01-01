@@ -1,5 +1,5 @@
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
-import type { ErrorAnswer } from "@life-pulse/shared";
+import { ApiError, type ErrorAnswer, type ErrorCode } from "@life-pulse/shared";
 import type { Response } from "express";
 import { requestIdOf } from "../request/request-id.middleware.ts";
 import { AppError } from "./app-error.ts";
@@ -27,6 +27,8 @@ export class ErrorFilter implements ExceptionFilter {
 
 function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
+  // From a rule that the phone app knows too.
+  if (error instanceof ApiError) return new AppError(error.code as ErrorCode, error.message, { fields: error.fields });
   switch (statusOf(error)) {
     case 400:
       return new AppError("invalid_input", "The request cannot be read.");

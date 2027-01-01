@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { addDays, dayIn, momentOf, weekdayOf, type Priority, type RepeatChoice } from "@life-pulse/shared";
+import { addDays, changeDue, dayIn, momentOf, noDate, weekdayOf, type Priority, type RepeatChoice } from "@life-pulse/shared";
 import type { StoredCategory } from "../ports/category-repository.ts";
 import type { StoredProject } from "../ports/project-repository.ts";
 import type { StoredTodo } from "../ports/todo-repository.ts";
 import type { User } from "../ports/user-repository.ts";
-import { changeDue, noDate } from "../todos/due.ts";
 
 interface Sample {
   title: string;

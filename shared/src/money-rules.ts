@@ -1,6 +1,7 @@
 import { addMonths, dayText, monthNames, partsOfDay, timeText, type Day } from "./days.ts";
-import type { Entry, EntryKind, MoneyOverview, Month } from "./money.ts";
+import { firstMoneyDay, type Entry, type EntryKind, type MoneyOverview, type Month } from "./money.ts";
 import { currencies, type Currency } from "./preferences.ts";
+import { refusedInput } from "./refused.ts";
 
 // An amount is a whole number of the smallest unit. Nothing in here ever divides it into a number with a point, because
 // computers round those.
@@ -119,4 +120,13 @@ export function firstEntries(days: EntryDay[], most: number): EntryDay[] {
     room -= entries.length;
     return [{ ...one, entries }];
   });
+}
+
+/** Nobody has paid for something on a day that is still to come. */
+export function requireEntryDay(day: Day, today: Day): void {
+  if (day > today) throw refusedInput("day", "Please choose today or an earlier day.");
+  if (day < firstMoneyDay) throw refusedInput("day", "This is too long ago.");
+}
+export function requireBudgetMonth(month: Month, today: Day): void {
+  if (month > monthOf(today) || month < monthOf(firstMoneyDay)) throw refusedInput("month", "Please choose this month or an earlier one.");
 }

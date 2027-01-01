@@ -4,9 +4,12 @@ import {
   addDays,
   dayIn,
   firstDayOf,
-  firstMoneyDay,
   monthAfter,
   monthOf,
+  monthsBefore,
+  requireBudgetMonth,
+  requireEntryDay,
+  requireRoomForEntry,
   type Budget,
   type ChangeEntry,
   type Day,
@@ -18,18 +21,15 @@ import {
   type NewEntry,
   type SetBudget,
 } from "@life-pulse/shared";
-import { AppError, fieldError } from "../common/errors/app-error.ts";
+import { fieldError } from "../common/errors/app-error.ts";
 import { notHere } from "../common/request/id.pipe.ts";
 import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf, room } from "../limits/limits.ts";
+import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { toEntry } from "./entry-answers.ts";
-
-/** With this one, the chart shows half a year. */
-const monthsBefore = 5;
 
 /**
  * Every method takes the session, so nobody can ask for the money of somebody else. All sums are in the currency that the
@@ -95,10 +95,8 @@ export class MoneyService {
     // The answer to the first try got lost, so the app sends it again.
     if (await money.find(user.id, id)) return this.change(current, id, input);
     await this.limiter.take(newThingsOf(user), user.id);
-    if ((await money.count(user.id)) >= room.entries) {
-      throw new AppError("not_allowed", `There is room for ${room.entries} money entries. Please delete some old ones first.`);
-    }
-    requireDay(input.day, user);
+    requireRoomForEntry(await money.count(user.id));
+    requireEntryDay(input.day, todayOf(user));
     await this.requireCategory(user, input.categoryId, input.kind);
     const entry = { id, ownerId: user.id, ...input, createdAt: new Date(), isSample: false, changedAt: null };
     // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
@@ -110,7 +108,7 @@ export class MoneyService {
     const { money } = this.database.repositories;
     const before = (await money.find(user.id, id)) ?? noEntry();
     // An entry keeps its day when only something else changes, also when the time zone is another one now.
-    if (input.day !== undefined && input.day !== before.day) requireDay(input.day, user);
+    if (input.day !== undefined && input.day !== before.day) requireEntryDay(input.day, todayOf(user));
     const kind = input.kind ?? before.kind;
     if (input.categoryId) await this.requireCategory(user, input.categoryId, kind);
     // Spending and income have categories of their own.
@@ -127,9 +125,7 @@ export class MoneyService {
   /** Counts from this month on, until the next month that has one of its own. */
   async setBudget({ user }: CurrentSession, month: Month, { amount, currency }: SetBudget): Promise<Budget> {
     await this.limiter.take(limits.changes, user.id);
-    if (month > monthOf(todayOf(user)) || month < monthOf(firstMoneyDay)) {
-      throw fieldError("month", "Please choose this month or an earlier one.");
-    }
+    requireBudgetMonth(month, todayOf(user));
     await this.database.repositories.money.setBudget({ ownerId: user.id, currency, month, amount, isSample: false });
     return { month, amount, currency };
   }
@@ -143,11 +139,6 @@ export class MoneyService {
 
 const nothing = { spent: 0, income: 0 };
 const todayOf = ({ timeZone }: User): Day => dayIn(timeZone, new Date());
-
-function requireDay(day: Day, user: User): void {
-  if (day > todayOf(user)) throw fieldError("day", "Please choose today or an earlier day.");
-  if (day < firstMoneyDay) throw fieldError("day", "This is too long ago.");
-}
 
 const noEntry = (): never => {
   throw notHere("entry");

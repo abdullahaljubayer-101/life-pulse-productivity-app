@@ -1,16 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type { Categories, Category, NewCategory } from "@life-pulse/shared";
-import { AppError, fieldError } from "../common/errors/app-error.ts";
+import { byName, nameIsTaken, requireRoomForCategory, type Categories, type Category, type NewCategory } from "@life-pulse/shared";
 import { notHere } from "../common/request/id.pipe.ts";
 import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf, room } from "../limits/limits.ts";
+import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
-
-const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
-const nameIsTaken = () => fieldError("name", "You have a category with this name already.");
 
 /** Every method takes the session, so nobody can ask for the categories of somebody else. */
 @Injectable()
@@ -38,10 +34,7 @@ export class CategoriesService {
     await this.limiter.take(newThingsOf(user), user.id);
     const isForTodos = kind === "todo";
     const sameList = (await categories.list(user.id)).filter((one) => (one.kind === "todo") === isForTodos);
-    if (sameList.length >= room.categories) {
-      const what = isForTodos ? "categories" : "money categories";
-      throw new AppError("not_allowed", `There is room for ${room.categories} ${what}. Please delete some first.`);
-    }
+    requireRoomForCategory(sameList.length, isForTodos);
     const category = { id, ownerId: user.id, kind, name, createdAt: new Date() };
     await categories.add([category]);
     // The database leaves out a name that is there already, also when two requests come at the same moment.

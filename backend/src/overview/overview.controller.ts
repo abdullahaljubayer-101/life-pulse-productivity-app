@@ -5,9 +5,11 @@ import {
   calendarSchema,
   dayIn,
   daysBetween,
+  firstDayToTick,
   homeSchema,
   longestCalendar,
   momentOf,
+  mostFound,
   projectOrder,
   searchQuestionSchema,
   searchSchema,
@@ -17,7 +19,7 @@ import {
 } from "@life-pulse/shared";
 import type { z } from "zod";
 import { fieldError } from "../common/errors/app-error.ts";
-import { firstDayToTick, toHabit } from "../habits/habit-answers.ts";
+import { toHabit } from "../habits/habit-answers.ts";
 import { toEntry } from "../money/entry-answers.ts";
 import { MoneyService } from "../money/money.service.ts";
 import type { Database } from "../ports/database.ts";
@@ -26,9 +28,6 @@ import { toProject } from "../projects/project-answers.ts";
 import { Current } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { toTodo } from "../todos/todo-answers.ts";
-
-/** Of each kind. Somebody who gets more writes another letter. */
-const mostFound = 20;
 
 /** Looks into every part of the app at once. */
 @ApiTags("Home, calendar and search")

@@ -122,7 +122,7 @@ describe("the nightly cleanup", () => {
     // Each of the five has the samples, an own to-do and the one that comes after it.
     expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 12]);
     // The samples are in taka, and everybody has changed the currency.
-    expect([before.habits!.length, before.money_entries!.length, before.budgets!.length]).toEqual([5 * 4, 5 * 47, 5 * 2]);
+    expect([before.habits!.length, before.money_entries!.length, before.budgets!.length]).toEqual([5 * 4, 5 * 40, 5 * 2]);
     expect(before.habit_days!.length).toBe(5 * (33 + 12 + 13 + 1));
     // Limits that are over may go too.
     const now = new Date();

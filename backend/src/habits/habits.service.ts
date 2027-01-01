@@ -1,17 +1,34 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { addDays, dayIn, daysToCorrect, type ChangeHabit, type Day, type Habit, type HabitTap, type NewHabit } from "@life-pulse/shared";
-import { AppError, fieldError } from "../common/errors/app-error.ts";
+import {
+  addDays,
+  dayAfterTap,
+  dayIn,
+  daysWithNewGoal,
+  firstDayToTick,
+  missingPastDays,
+  requireDayToTick,
+  requireRoomForHabit,
+  requireRunning,
+  type ChangeHabit,
+  type Day,
+  type Habit,
+  type HabitTap,
+  type NewHabit,
+  type SavedDay,
+} from "@life-pulse/shared";
 import { notHere } from "../common/request/id.pipe.ts";
 import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf, room } from "../limits/limits.ts";
+import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
 import type { HabitWithDays } from "../ports/habit-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
-import { firstDayToTick, toHabit } from "./habit-answers.ts";
-import { dayAfterTap, daysWithNewGoal, pastDays } from "./habit-days.ts";
+import { toHabit } from "./habit-answers.ts";
+
+/** Enough for a request that arrives twice. */
+const rememberedTaps = 50;
 
 /** Every method takes the session, so nobody can ask for the habits of somebody else. */
 @Injectable()
@@ -39,9 +56,7 @@ export class HabitsService {
     // The answer to the first try got lost, so the app sends it again.
     if (await habits.find(user.id, id, todayOf(user))) return this.change(current, id, input);
     await this.limiter.take(newThingsOf(user), user.id);
-    if ((await habits.count(user.id)) >= room.habits) {
-      throw new AppError("not_allowed", `There is room for ${room.habits} habits, with the stopped ones. Please delete some first.`);
-    }
+    requireRoomForHabit(await habits.count(user.id));
     const isNew = { round: 1, stoppedAt: null, createdAt: new Date(), isSample: false, changedAt: null, days: [] };
     const isAdded = await habits.add([{ id, ownerId: user.id, ...input, ...isNew }]);
     // Both tries can come at the same moment. For an id of somebody else, the change finds nothing.
@@ -54,8 +69,8 @@ export class HabitsService {
     await this.changeOne(user, id, async (habit, { habits }) => {
       const hasNewGoal = input.goal !== undefined && input.goal !== habit.goal;
       const startsAgain = isStopped === false && habit.stoppedAt !== null;
-      if (hasNewGoal || startsAgain) await habits.saveDays(user.id, id, pastDays(habit, today));
-      if (hasNewGoal) await habits.saveDays(user.id, id, daysWithNewGoal(habit, today, input.goal!));
+      if (hasNewGoal || startsAgain) await habits.saveDays(user.id, id, missingPastDays(habit, habit.days, today).map(untapped));
+      if (hasNewGoal) await habits.saveDays(user.id, id, daysWithNewGoal(habit.days, today, input.goal!));
       await habits.change(user.id, id, {
         ...input,
         // A new round is a new streak. The old days stay, and the longest streak too.
@@ -69,16 +84,16 @@ export class HabitsService {
 
   async tap({ user }: CurrentSession, id: string, tap: HabitTap): Promise<Habit> {
     await this.limiter.take(limits.changes, user.id);
-    const today = todayOf(user);
-    if (tap.day > today || tap.day < firstDayToTick(today)) {
-      throw fieldError("day", `You can change today and the ${daysToCorrect} days before.`);
-    }
+    const [now, today] = [new Date(), todayOf(user)];
+    requireDayToTick(tap.day, today);
     await this.changeOne(user, id, async (habit, { habits }) => {
-      if (habit.stoppedAt) throw new AppError("not_allowed", "This habit is stopped. Please start it again first.");
-      const day = dayAfterTap(habit, tap, today);
-      if (!day) return;
-      await habits.saveDays(user.id, id, [day]);
-      await habits.change(user.id, id, { changedAt: new Date() });
+      requireRunning(habit.stoppedAt?.toISOString() ?? null, now.toISOString());
+      const before = habit.days.find(({ day }) => day === tap.day);
+      const tapIds = before?.tapIds ?? [];
+      if ("add" in tap && tapIds.includes(tap.tapId)) return;
+      const after = dayAfterTap(habit, before, tap, today);
+      await habits.saveDays(user.id, id, [{ ...after, tapIds: "add" in tap ? [...tapIds, tap.tapId].slice(-rememberedTaps) : tapIds }]);
+      await habits.change(user.id, id, { changedAt: now });
     });
     return this.show({ user }, id);
   }
@@ -96,6 +111,7 @@ export class HabitsService {
 }
 
 const todayOf = ({ timeZone }: User): Day => dayIn(timeZone, new Date());
+const untapped = (day: SavedDay) => ({ ...day, tapIds: [] });
 const noHabit = (): never => {
   throw notHere("habit");
 };

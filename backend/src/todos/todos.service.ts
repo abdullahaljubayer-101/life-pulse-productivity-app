@@ -1,16 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { dayIn, momentOf, nextAfterFinishing, type ChangeTodo, type NewTodo, type Step, type Todo } from "@life-pulse/shared";
-import { AppError, fieldError } from "../common/errors/app-error.ts";
+import {
+  changeDue,
+  changeSteps,
+  dayIn,
+  momentOf,
+  nextIdOf,
+  nextTodoOf,
+  noDate,
+  requireRoomForTodo,
+  type ChangeTodo,
+  type NewTodo,
+  type Todo,
+} from "@life-pulse/shared";
+import { fieldError } from "../common/errors/app-error.ts";
 import { notHere } from "../common/request/id.pipe.ts";
 import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf, room } from "../limits/limits.ts";
+import { limits, newThingsOf } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
 import type { StoredTodo, TodoWithNames } from "../ports/todo-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
-import { changeDue, noDate } from "./due.ts";
 import { toTodo } from "./todo-answers.ts";
 
 /** Every method takes the session, so nobody can ask for the to-dos of somebody else. */
@@ -38,13 +49,7 @@ export class TodosService {
     // The answer to the first try got lost, so the app sends it again.
     if (await todos.find(user.id, id)) return this.change(current, id, input);
     await this.limiter.take(newThingsOf(user), user.id);
-    const { all, open } = await todos.count(user.id);
-    if (open >= room.openTodos) {
-      throw new AppError("not_allowed", `There is room for ${room.openTodos} open to-dos. Please finish or delete some first.`);
-    }
-    if (all >= room.todos) {
-      throw new AppError("not_allowed", `There is room for ${room.todos} to-dos. Please delete some old ones first.`);
-    }
+    requireRoomForTodo(await todos.count(user.id));
     await this.requireOwn(user, input);
 
     const { title, notes, priority, categoryId, projectId } = input;
@@ -57,7 +62,7 @@ export class TodosService {
       categoryId,
       projectId,
       ...changeDue(noDate, input),
-      steps: input.steps.map((step) => ({ id: randomUUID(), title: step.title, isDone: false })),
+      steps: changeSteps([], input.steps, randomId),
       completedAt: null,
       createdAt: new Date(),
       isSample: false,
@@ -80,7 +85,7 @@ export class TodosService {
         ...(categoryId !== undefined && { categoryId }),
         ...(projectId !== undefined && { projectId }),
         ...changeDue(todo, input),
-        ...(steps && { steps: changeSteps(todo.steps, steps) }),
+        ...(steps && { steps: changeSteps(todo.steps, steps, randomId) }),
         changedAt: new Date(),
       });
     });
@@ -108,8 +113,10 @@ export class TodosService {
       if (todo.completedAt) return;
       const now = new Date();
       await todos.change(user.id, id, { completedAt: now, changedAt: now });
-      const next = nextOf(todo, now, dayIn(user.timeZone, now));
-      if (next) await todos.add([next]);
+      const next = nextTodoOf(todo, dayIn(user.timeZone, now));
+      if (!next) return;
+      const follower = { ...todo, ...next, completedAt: null, createdAt: now, changedAt: null };
+      while (!(await todos.add([follower]))) follower.id = nextIdOf(follower.id);
     });
     return this.show({ user }, id);
   }
@@ -154,27 +161,5 @@ function noTodo(): never {
   throw noTodoError();
 }
 
-/** The list that was sent, in its order. A step that is known keeps its tick, and any other id counts as a new step. */
-function changeSteps(before: Step[], after: { id?: string | undefined; title: string }[]): Step[] {
-  const left = new Map(before.map((step) => [step.id, step]));
-  return after.map(({ id = "", title }) => {
-    const known = left.get(id);
-    left.delete(id);
-    return known ? { ...known, title } : { id: randomUUID(), title, isDone: false };
-  });
-}
-
-function nextOf(todo: StoredTodo, now: Date, today: string): StoredTodo | null {
-  const dueDay = todo.repeat && todo.dueDay && nextAfterFinishing(todo.repeat, todo.dueDay, today);
-  if (!dueDay) return null;
-  return {
-    ...todo,
-    id: randomUUID(),
-    dueDay,
-    steps: todo.steps.map(({ title }) => ({ id: randomUUID(), title, isDone: false })),
-    completedAt: null,
-    createdAt: now,
-    changedAt: null,
-    followsId: todo.id,
-  };
-}
+/** An id that the app has sent but the to-do does not know is not taken over. */
+const randomId = () => randomUUID();
