@@ -52,7 +52,7 @@ class Phone {
   private readonly listeners = new Set<() => void>();
 
   /** In milliseconds, for the page "What works on this phone". */
-  readonly speed = { open: 0, change: null as number | null };
+  readonly speed = { open: 0, written: 0, shown: 0 };
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -92,11 +92,11 @@ class Phone {
     const data = this.visit?.plans.getState().data;
     if (!data) return null;
     const count = rowKinds.reduce((sum, kind) => sum + data[kind].size, 0);
-    const { open, change } = this.speed;
+    const { open, written, shown } = this.speed;
     const texts = [
       `${count.toLocaleString("en")} things are kept here, for when there is no internet.`,
       open > 0 && `The app has read them in ${Math.ceil(open)} ms.`,
-      change !== null && `Your last change was there after ${Math.ceil(change)} ms.`,
+      shown > 0 && `Your last change was written after ${Math.ceil(written)} ms, and the page showed it after ${Math.ceil(shown)} ms.`,
     ];
     return texts.filter(Boolean).join(" ");
   }
@@ -155,9 +155,10 @@ class Phone {
     const start = performance.now();
     const { plans, loop, profile } = this.visitOrThrow();
     plans.change({ kind, rowId, input } as NewChange, profile.timeZone);
+    this.speed.written = performance.now() - start;
     loop.soon();
     // The page draws right after this, and then comes what has waited for it.
-    setTimeout(() => (this.speed.change = performance.now() - start), 0);
+    setTimeout(() => (this.speed.shown = performance.now() - start), 0);
   }
   tryAgain(ones: NotSaved[]): void {
     const { plans, loop } = this.visitOrThrow();

@@ -3,19 +3,37 @@ import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { useAllPlans } from "../plans/use-plans.ts";
+import { useOpenPlans } from "../plans/use-plans.ts";
 import { planReminders } from "./plan-reminders.ts";
+
+const afterLastTap = 500;
 
 /** Keeps the reminders of the phone the same as the to-dos and habits, for as long as somebody is logged in. */
 export function useReminders(profile: Profile): void {
-  const todos = useAllPlans(todosAnswer)?.todos;
-  const habits = useAllPlans(habitsAnswer)?.habits;
+  const { plans, viewer } = useOpenPlans();
   const opened = useTimesOpened();
   useEffect(() => {
-    // Again each time the app is opened, because only the next ones are planned. Each tick plans again too.
-    if (!todos || !habits) return;
-    planReminders({ todos, habits }, profile).catch((error: unknown) => console.warn("The reminders could not be planned", error));
-  }, [todos, habits, profile, opened]);
+    const plan = () => {
+      clearTimeout(timer);
+      const { data } = plans.getState();
+      if (!data) return;
+      const wanted = { ...todosAnswer(data, viewer), ...habitsAnswer(data, viewer) };
+      planReminders(wanted, profile).catch((error: unknown) => console.warn("The reminders could not be planned", error));
+    };
+    // Again each time the app is opened, because only the next ones are planned.
+    let timer = setTimeout(plan, 0);
+    // Fast taps go together, and the page is drawn before. Somebody who closes the app right after a tap must not wait.
+    const stopListening = plans.subscribe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(plan, afterLastTap);
+    });
+    const subscription = AppState.addEventListener("change", (state) => state !== "active" && plan());
+    return () => {
+      clearTimeout(timer);
+      stopListening();
+      subscription.remove();
+    };
+  }, [plans, viewer, profile, opened]);
 }
 
 /** Changes each time somebody comes back to the app. */

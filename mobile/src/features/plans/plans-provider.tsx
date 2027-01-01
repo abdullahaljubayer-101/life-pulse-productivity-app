@@ -15,7 +15,7 @@ interface PlansProviderProps {
 /** Gives the pages the plans of this person. At midnight all of them look again, because "today" is another day then. */
 export function PlansProvider({ profile: { timeZone, currency }, open, children }: PlansProviderProps) {
   const now = useNewDay(timeZone);
-  const value = useMemo(() => ({ ...open, viewer: { timeZone, currency, now } }), [open, timeZone, currency, now]);
+  const value = useMemo(() => ({ ...open, viewer: { timeZone, currency, now }, today: dayIn(timeZone, now) }), [open, timeZone, currency, now]);
   return <PlansContext value={value}>{children}</PlansContext>;
 }
 

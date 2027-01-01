@@ -1,21 +1,29 @@
-import { dayIn, dayOfHabit, habitDetail, isCounted, isReached, weekOfHabit, type Day, type Habit } from "@life-pulse/shared";
+import { dayOfHabit, habitDetail, isCounted, isReached, weekOfHabit, type Day, type Habit } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Check, Plus } from "lucide-react-native";
+import { memo } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/app-text.tsx";
 import { blockColors, textOn } from "../../components/block-colors.ts";
 import { Button } from "../../components/button.tsx";
 import { Tag } from "../../components/tag.tsx";
 import { WeekCircles } from "../../components/week-circles.tsx";
-import { useTapHabit } from "../plans/use-plans.ts";
+import { useTapHabit, useToday } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 
-/** One habit with its week. The one with the best streak is yellow. */
-export function HabitCard({ habit, isBest }: { habit: Habit; isBest: boolean }) {
+interface HabitCardProps {
+  habit: Habit;
+  isBest: boolean;
+}
+
+/** One habit with its week. The one with the best streak is yellow. A tap draws only the card that has changed. */
+export const HabitCard = memo(HabitWithWeek, (before, now) => before.isBest === now.isBest && JSON.stringify(before.habit) === JSON.stringify(now.habit));
+
+function HabitWithWeek({ habit, isBest }: HabitCardProps) {
   const router = useRouter();
-  const { timeZone, demo } = useProfile();
+  const { demo } = useProfile();
+  const today = useToday();
   const { id, name, isSample } = habit;
-  const today = dayIn(timeZone, new Date());
   const detail = habitDetail(habit, today);
   const color = isBest ? "habits" : "quietSurface";
   return (

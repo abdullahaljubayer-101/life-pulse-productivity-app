@@ -28,7 +28,18 @@ const named = <Row extends { id: string; name: string }>(rows: Map<string, Row>,
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const oldestFirst = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) => compare(a.createdAt, b.createdAt) || compare(a.id, b.id);
 
-const toTodo = ({ projects, categories }: PlanData, todo: TodoRow): Todo => ({
+/** A row never changes, so the same one gives the same to-do. Then a page knows that it has nothing to draw again. */
+const madeBefore = new WeakMap<TodoRow, Todo>();
+function toTodo({ projects, categories }: PlanData, row: TodoRow): Todo {
+  const before = madeBefore.get(row);
+  const isSame = before && before.category?.name === nameOf(categories, row.categoryId) && before.project?.name === nameOf(projects, row.projectId);
+  if (isSame) return before;
+  const todo = newTodo({ projects, categories }, row);
+  madeBefore.set(row, todo);
+  return todo;
+}
+const nameOf = (rows: Map<string, { name: string }>, id: string | null) => (id === null ? undefined : rows.get(id)?.name);
+const newTodo = ({ projects, categories }: Pick<PlanData, "projects" | "categories">, todo: TodoRow): Todo => ({
   id: todo.id,
   title: todo.title,
   notes: todo.notes,

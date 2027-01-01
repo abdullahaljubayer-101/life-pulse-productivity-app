@@ -248,6 +248,23 @@ describe("the pages without internet", () => {
   });
 });
 
+describe("a page with hundreds of to-dos", () => {
+  it("gets the same object for each to-do that has not changed, so it draws only the other ones", () => {
+    const category = play("category.add", { kind: "todo", name: "Home" });
+    const [first, second] = [play("todo.add", { title: "First", categoryId: category }), play("todo.add", { title: "Second" })];
+    const shown = () => new Map(todosAnswer(data, viewer("2027-01-31")).todos.map((one) => [one.id, one]));
+    const before = shown();
+    play("todo.change", { title: "New title" }, "2027-01-31", second);
+    const after = shown();
+    expect(after.get(first)).toBe(before.get(first));
+    expect(after.get(second)).toMatchObject({ title: "New title" });
+    play("category.rename", { name: "Flat" }, "2027-01-31", category);
+    expect(shown().get(first)!.category).toEqual({ id: category, name: "Flat" });
+    play("category.remove", {}, "2027-01-31", category);
+    expect(shown().get(first)!.category).toBeNull();
+  });
+});
+
 describe("the words for what is not on the server", () => {
   const today = "2027-01-31";
   const bar = (fields: Partial<Parameters<typeof offlineBarText>[0]>) =>

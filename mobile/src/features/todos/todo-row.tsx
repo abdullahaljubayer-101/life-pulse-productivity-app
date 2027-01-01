@@ -1,11 +1,12 @@
-import { dayIn, isLate, todoDetail, type Day, type Todo } from "@life-pulse/shared";
+import { isLate, todoDetail, type Day, type Todo } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Check } from "lucide-react-native";
+import { memo } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/app-text.tsx";
 import { Icon } from "../../components/icon.tsx";
 import { Tag } from "../../components/tag.tsx";
-import { useTick } from "../plans/use-plans.ts";
+import { useTick, useToday } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 
 interface TodoRowProps {
@@ -15,14 +16,14 @@ interface TodoRowProps {
   isInProject?: boolean;
 }
 
-/** One line of a list: the circle ticks it off, and the title opens it. */
-export function TodoRow({ todo, day, isInProject }: TodoRowProps) {
+/** One line of a list: the circle ticks it off, and the title opens it. In a list with hundreds, a tap draws only its own line. */
+export const TodoRow = memo(function TodoRow({ todo, day, isInProject }: TodoRowProps) {
   const router = useRouter();
-  const { timeZone, demo } = useProfile();
+  const { demo } = useProfile();
+  const today = useToday();
   const tick = useTick(todo.id);
   const { id, title, completedAt, steps, priority, isSample } = todo;
   const isDone = completedAt !== null;
-  const today = dayIn(timeZone, new Date());
   const detail = todoDetail(todo, { today, day, isInProject });
 
   return (
@@ -83,4 +84,4 @@ export function TodoRow({ todo, day, isInProject }: TodoRowProps) {
       )}
     </View>
   );
-}
+});
