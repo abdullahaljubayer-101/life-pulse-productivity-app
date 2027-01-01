@@ -7,8 +7,8 @@ import { touchedParts, type Moment } from "../changes/moment.ts";
 export async function addProject({ own, user, at, countNewThing }: Moment, id: string, { name, deadline }: Omit<NewProject, "id">): Promise<boolean> {
   if (await own.projects.find(user.id, id)) return false;
   await countNewThing();
-  requireRoomForProject((await own.projects.list(user.id)).length);
-  const isNew = { finishedAt: null, createdAt: at, isSample: false, changedAt: null, fieldTimes: {} };
+  requireRoomForProject((await own.projects.list([user.id])).length);
+  const isNew = { finishedAt: null, createdAt: at, isSample: false, changedAt: null, fieldTimes: {}, sharedBy: null };
   return own.projects.add([{ id, ownerId: user.id, name, deadline, ...isNew }]);
 }
 

@@ -1,9 +1,14 @@
 import type { StoredTodo, TodoRepository, TodoWithNames } from "../../../ports/todo-repository.ts";
 import { addNew, changedRows, type RunStep, type Store } from "../store.ts";
+import { named } from "./projects.ts";
 
 export function createMemoryTodoRepository(run: RunStep): TodoRepository {
+  const choose = (store: Store, isWanted: (todo: StoredTodo) => boolean) => [...store.todos.values()].filter(isWanted).map((todo) => withNames(store, todo));
   const list = (store: Store, ownerId: string, isWanted: (todo: StoredTodo) => boolean = () => true) =>
-    [...store.todos.values()].filter((todo) => todo.ownerId === ownerId && isWanted(todo)).map((todo) => withNames(store, todo));
+    choose(store, (todo) => todo.ownerId === ownerId && isWanted(todo));
+  /** Also the ones of a group that this person should do. */
+  const listFor = (store: Store, personId: string, isWanted: (todo: StoredTodo) => boolean) =>
+    choose(store, (todo) => (todo.ownerId === personId || todo.assigneeId === personId) && isWanted(todo));
   const find = (ownerId: string, id: string) => run((store) => list(store, ownerId, (todo) => todo.id === id)[0] ?? null);
 
   return {
@@ -15,20 +20,20 @@ export function createMemoryTodoRepository(run: RunStep): TodoRepository {
 
     listAll: (ownerId) => run((store) => list(store, ownerId)),
     listChanged: (ownerId, changed) => run((store) => changedRows(store, "todos", ownerId, changed)),
-    listCurrent: (ownerId, finishedSince) =>
-      run((store) => list(store, ownerId, ({ completedAt }) => completedAt === null || completedAt >= finishedSince)),
+    listCurrent: (personId, finishedSince) =>
+      run((store) => listFor(store, personId, ({ completedAt }) => completedAt === null || completedAt >= finishedSince)),
     listOfProject: (ownerId, projectId) => run((store) => list(store, ownerId, (todo) => todo.projectId === projectId)),
-    listOfDays: (ownerId, from, to) =>
+    listOfDays: (personId, from, to) =>
       run((store) =>
-        list(store, ownerId, ({ dueDay, repeat, completedAt }) => {
+        listFor(store, personId, ({ dueDay, repeat, completedAt }) => {
           if (dueDay === null || dueDay > to) return false;
           return dueDay >= from || (repeat !== null && completedAt === null);
         }),
       ),
-    search: (ownerId, text, limit) =>
+    search: (ownerIds, text, limit) =>
       run((store) =>
-        list(store, ownerId, ({ title, notes, steps }) =>
-          [title, notes, ...steps.map((step) => step.title)].some((one) => one.toLowerCase().includes(text.toLowerCase())),
+        choose(store, ({ ownerId, title, notes, steps }) =>
+          ownerIds.includes(ownerId) && [title, notes, ...steps.map((step) => step.title)].some((one) => one.toLowerCase().includes(text.toLowerCase())),
         )
           .sort((a, b) => Number(a.completedAt !== null) - Number(b.completedAt !== null) || b.createdAt.getTime() - a.createdAt.getTime())
           .slice(0, limit),
@@ -66,12 +71,13 @@ export function createMemoryTodoRepository(run: RunStep): TodoRepository {
 }
 
 function withNames(store: Store, todo: StoredTodo): TodoWithNames {
-  const project = store.projects.get(todo.projectId ?? "");
-  const category = store.categories.get(todo.categoryId ?? "");
   return structuredClone({
     ...todo,
-    project: project ? { id: project.id, name: project.name } : null,
-    category: category ? { id: category.id, name: category.name } : null,
+    project: named(store.projects.get(todo.projectId ?? "")),
+    category: named(store.categories.get(todo.categoryId ?? "")),
+    group: named(store.groups.get(todo.ownerId)),
+    assignee: named(store.users.get(todo.assigneeId ?? "")),
+    completer: named(store.users.get(todo.completedBy ?? "")),
   });
 }
 

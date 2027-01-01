@@ -40,6 +40,9 @@ export async function addTodo(moment: Moment, id: string, input: Omit<NewTodo, "
       changedAt: null,
       fieldTimes: {},
       followsId: null,
+      addedBy: null,
+      assigneeId: null,
+      completedBy: null,
     },
   ]);
 }

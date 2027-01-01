@@ -2,6 +2,7 @@ import type { Database, Repositories } from "../../ports/database.ts";
 import { createMemoryCategoryRepository } from "./repositories/categories.ts";
 import { createMemoryEmailCodeRepository } from "./repositories/email-codes.ts";
 import { createMemoryFileRepository } from "./repositories/files.ts";
+import { createMemoryGroupRepository } from "./repositories/groups.ts";
 import { createMemoryHabitRepository } from "./repositories/habits.ts";
 import { createMemoryMoneyRepository } from "./repositories/money.ts";
 import { createMemoryProjectRepository } from "./repositories/projects.ts";
@@ -51,6 +52,7 @@ function createRepositories(run: RunStep): Repositories {
     sessions: createMemorySessionRepository(run),
     emailCodes: createMemoryEmailCodeRepository(run),
     visits: createMemoryVisitRepository(run),
+    groups: createMemoryGroupRepository(run),
     files: createMemoryFileRepository(run),
     rateLimits: createMemoryRateLimitRepository(run),
     taskRuns: createMemoryTaskRunRepository(run),

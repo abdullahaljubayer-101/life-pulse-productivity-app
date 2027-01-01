@@ -5,11 +5,14 @@ import { anywhere, dayAsText } from "./days.ts";
 import { idOf, isChanged, plainText } from "./sync.ts";
 
 export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
-  const select = (ownerId: string) =>
+  const selectOf = (ownerIds: string[]) =>
     db
       .selectFrom("projects")
-      .select(["id", "owner_id", "name", "finished_at", "created_at", "is_sample", "changed_at", "field_times"])
-      .select(dayAsText("deadline").as("deadline"))
+      .leftJoin("groups", "groups.id", "projects.owner_id")
+      .leftJoin("users as sharer", "sharer.id", "projects.shared_by")
+      .selectAll("projects")
+      .select(["groups.name as group_name", "sharer.name as sharer_name"])
+      .select(dayAsText("projects.deadline").as("deadline"))
       .select((project) => [
         project
           .selectFrom("todos")
@@ -23,7 +26,8 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
           .where("todos.completed_at", "is not", null)
           .as("done_count"),
       ])
-      .where("owner_id", "=", ownerId);
+      .where("projects.owner_id", "in", ownerIds);
+  const select = (ownerId: string) => selectOf([ownerId]);
   type Row = Awaited<ReturnType<ReturnType<typeof select>["executeTakeFirstOrThrow"]>>;
 
   const toProject = (row: Row): ProjectWithCounts => ({
@@ -36,6 +40,9 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
     isSample: row.is_sample,
     changedAt: row.changed_at,
     fieldTimes: row.field_times,
+    sharedBy: row.shared_by,
+    sharer: named(row.shared_by, row.sharer_name),
+    group: named(row.owner_id, row.group_name),
     todoCount: Number(row.todo_count),
     doneCount: Number(row.done_count),
   });
@@ -53,18 +60,22 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
         is_sample: project.isSample,
         changed_at: project.changedAt,
         field_times: JSON.stringify(project.fieldTimes),
+        shared_by: project.sharedBy,
       }));
       const added = await db.insertInto("projects").values(rows).onConflict((conflict) => conflict.column("id").doNothing()).returning("id").execute();
       return added.length === projects.length;
     },
 
     async find(ownerId, id) {
-      const row = await select(ownerId).where("id", "=", id).executeTakeFirst();
+      const row = await select(ownerId).where("projects.id", "=", id).executeTakeFirst();
       return row ? toProject(row) : null;
     },
 
-    async list(ownerId) {
-      return (await select(ownerId).execute()).map(toProject);
+    async list(ownerIds) {
+      return (await selectOf(ownerIds).execute()).map(toProject);
+    },
+    async listSharedBy(userId, groupId) {
+      return (await select(groupId).where("projects.shared_by", "=", userId).execute()).map(toProject);
     },
 
     async listChanged(ownerId, changed) {
@@ -73,14 +84,14 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
       return rows.map(toProject);
     },
 
-    async listOfDays(ownerId, from, to) {
-      return (await select(ownerId).where("deadline", ">=", from).where("deadline", "<=", to).execute()).map(toProject);
+    async listOfDays(ownerIds, from, to) {
+      return (await selectOf(ownerIds).where("projects.deadline", ">=", from).where("projects.deadline", "<=", to).execute()).map(toProject);
     },
 
-    async search(ownerId, text, limit) {
-      const rows = await select(ownerId)
-        .where("name", "ilike", anywhere(text))
-        .orderBy("created_at", "desc")
+    async search(ownerIds, text, limit) {
+      const rows = await selectOf(ownerIds)
+        .where("projects.name", "ilike", anywhere(text))
+        .orderBy("projects.created_at", "desc")
         .limit(limit)
         .execute();
       return rows.map(toProject);
@@ -94,6 +105,18 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
         .where("owner_id", "=", ownerId)
         .executeTakeFirst();
       return numUpdatedRows > 0n;
+    },
+
+    async move(ownerId, id, newOwnerId) {
+      const { numUpdatedRows } = await db
+        .updateTable("projects")
+        .set({ owner_id: newOwnerId })
+        .where("id", "=", id)
+        .where("owner_id", "=", ownerId)
+        .executeTakeFirst();
+      if (numUpdatedRows === 0n) return false;
+      await db.updateTable("todos").set({ owner_id: newOwnerId }).where("project_id", "=", id).execute();
+      return true;
     },
 
     async remove(ownerId, id) {
@@ -121,10 +144,13 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
   };
 }
 
-const toColumns = ({ name, deadline, finishedAt, changedAt, fieldTimes }: ProjectChange) => ({
+const named = (id: string | null, name: string | null) => (id !== null && name !== null ? { id, name } : null);
+
+const toColumns = ({ name, deadline, finishedAt, changedAt, fieldTimes, sharedBy }: ProjectChange) => ({
   changed_at: changedAt,
   ...(name !== undefined && { name }),
   ...(deadline !== undefined && { deadline }),
   ...(finishedAt !== undefined && { finished_at: finishedAt }),
   ...(fieldTimes !== undefined && { field_times: JSON.stringify(fieldTimes) }),
+  ...(sharedBy !== undefined && { shared_by: sharedBy }),
 });

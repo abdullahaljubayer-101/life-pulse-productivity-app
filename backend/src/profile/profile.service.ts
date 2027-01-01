@@ -109,7 +109,7 @@ export class ProfileService {
       },
       photo: photo && { type: photo.type, base64: Buffer.from(photo.bytes).toString("base64") },
       todos: (await todos.listAll(user.id)).map(toTodo),
-      projects: (await projects.list(user.id)).map(toProject),
+      projects: (await projects.list([user.id])).map(toProject),
       categories: allCategories.flatMap(({ kind, name }) => (kind === "todo" ? [name] : [])),
       habits: (await habits.listOfDays(user.id, ...everyDay)).map(({ id, name, goal, unit, reminderTime, stoppedAt, createdAt, isSample, days }) => ({
         ...{ id, name, goal, unit, reminderTime, isSample, days },

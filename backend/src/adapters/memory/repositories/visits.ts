@@ -1,5 +1,5 @@
 import type { VisitRepository } from "../../../ports/visit-repository.ts";
-import { removeUser, type RunStep, type Store } from "../store.ts";
+import { removeGroup, removeUser, type RunStep, type Store } from "../store.ts";
 
 export function createMemoryVisitRepository(run: RunStep): VisitRepository {
   return {
@@ -32,5 +32,6 @@ export function createMemoryVisitRepository(run: RunStep): VisitRepository {
 
 function removeVisit(store: Store, id: string): void {
   store.visits.delete(id);
+  for (const group of [...store.groups.values()]) if (group.visitId === id) removeGroup(store, group.id);
   for (const user of [...store.users.values()]) if (user.visitId === id) removeUser(store, user.id);
 }

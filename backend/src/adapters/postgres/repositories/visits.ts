@@ -1,18 +1,12 @@
 import type { Kysely, Selectable } from "kysely";
 import type { Visit, VisitRepository } from "../../../ports/visit-repository.ts";
 import type { Tables } from "../schema.ts";
-import { putFilesOnRemovalList } from "./files.ts";
 
 export function createVisitRepository(db: Kysely<Tables>): VisitRepository {
-  /** The people of a visit, their sessions and their things go with it, because of "on delete cascade". */
+  /** The people and groups of a visit and their things go with it, because of "on delete cascade". */
   async function removeVisits(ids: string[]): Promise<number> {
     if (ids.length === 0) return 0;
-    const rows = await db
-      .with("removals", (part) => putFilesOnRemovalList(part, (query) => query.where("users.visit_id", "in", ids)))
-      .deleteFrom("visits")
-      .where("id", "in", ids)
-      .returning("id")
-      .execute();
+    const rows = await db.deleteFrom("visits").where("id", "in", ids).returning("id").execute();
     return rows.length;
   }
 

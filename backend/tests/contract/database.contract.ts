@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../../src/ports/database.ts";
 import { describeEmailCodes } from "./repositories/email-codes.contract.ts";
 import { describeFiles } from "./repositories/files.contract.ts";
+import { describeGroups } from "./repositories/groups.contract.ts";
 import { describeHabits } from "./repositories/habits.contract.ts";
 import { describeMoney } from "./repositories/money.contract.ts";
 import { describePeople } from "./repositories/people.contract.ts";
@@ -85,6 +86,7 @@ export function describeDatabase(name: string, open: () => Promise<Database>) {
     describeTodos(current);
     describeHabits(current);
     describeMoney(current);
+    describeGroups(current);
     describeSync(current);
     describeSentAgain(current);
   });

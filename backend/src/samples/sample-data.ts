@@ -100,8 +100,12 @@ export function sampleData(owner: User, categories: StoredCategory[], now: Date)
     completedAt: sample.doneDaysAgo === undefined ? null : doneAt(sample.doneDaysAgo),
     createdAt: now,
     isSample: true,
-    changedAt: null, fieldTimes: {},
+    changedAt: null,
+    fieldTimes: {},
     followsId: null,
+    addedBy: null,
+    assigneeId: null,
+    completedBy: null,
   });
   /** What is done today was done a moment ago, because the time in the plan may still come. */
   const doneAt = (daysAgo: number) => (daysAgo === 0 ? now : momentOf(addDays(today, -daysAgo), "12:00", owner.timeZone));
@@ -115,7 +119,9 @@ export function sampleData(owner: User, categories: StoredCategory[], now: Date)
       finishedAt: null,
       createdAt: now,
       isSample: true,
-      changedAt: null, fieldTimes: {},
+      changedAt: null,
+      fieldTimes: {},
+      sharedBy: null,
     };
     return { project, todos: todos.map((sample) => toTodo(sample, project.id)) };
   });

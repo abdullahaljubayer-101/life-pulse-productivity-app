@@ -48,7 +48,7 @@ export class OverviewController {
     const [current, allHabits, allProjects, money] = await Promise.all([
       todos.listCurrent(user.id, momentOf(today, "00:00", user.timeZone)),
       habits.list(user.id, firstDayToTick(today)),
-      projects.list(user.id),
+      projects.list([user.id]),
       this.money.overviewOfNow(user),
     ]);
     const [next] = allProjects.map(toProject).sort(projectOrder);
@@ -73,7 +73,7 @@ export class OverviewController {
     const { todos, projects, habits, money } = this.database.repositories;
     const [foundTodos, foundProjects, foundHabits, entries] = await Promise.all([
       todos.listOfDays(user.id, from, to),
-      projects.listOfDays(user.id, from, to),
+      projects.listOfDays([user.id], from, to),
       habits.listOfDays(user.id, from, to),
       money.listOfDays(user.id, from, to),
     ]);
@@ -96,8 +96,8 @@ export class OverviewController {
     const today = dayIn(user.timeZone, new Date());
     const { todos, projects, habits, money } = this.database.repositories;
     const [foundTodos, foundProjects, foundHabits, entries] = await Promise.all([
-      todos.search(user.id, text, mostFound),
-      projects.search(user.id, text, mostFound),
+      todos.search([user.id], text, mostFound),
+      projects.search([user.id], text, mostFound),
       habits.search(user.id, text, firstDayToTick(today), mostFound),
       money.search(user.id, text, mostFound),
     ]);

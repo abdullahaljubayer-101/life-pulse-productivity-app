@@ -130,8 +130,9 @@ describe("migrations", () => {
     await insert("budgets", { owner_id: tisha.id, currency: "BDT", month: "2027-01-01", amount: 5, is_sample: false });
     const before = await allRows();
 
-    expect(await migrateToLatest(db)).toEqual(["0005-sync"]);
+    expect(await migrateToLatest(db, "0005-sync")).toEqual(["0005-sync"]);
     await expectSame(before);
+    await migrateToLatest(db);
     expect(await sync.state(tisha.id)).toEqual({ version: 0, prunedVersion: 0 });
     expect(await todos.find(tisha.id, plans.todo)).toMatchObject({ title: "Buy milk", fieldTimes: {} });
 
@@ -143,11 +144,47 @@ describe("migrations", () => {
     await sql`delete from life_pulse.projects where id = ${plans.project}`.execute(db);
     expect((await todos.listChanged(tisha.id, await all(now.version))).map(({ id, projectId }) => [id, projectId])).toEqual([[plans.todo, null]]);
     expect(await sync.listDeletions(tisha.id, await all(now.version))).toEqual([{ kind: "projects", key: plans.project }]);
-    expect(await projects.list(tisha.id)).toEqual([]);
+    expect(await projects.list([tisha.id])).toEqual([]);
 
     // Nothing in the new tables holds up the end of an account.
     await users.remove(tisha.id);
     for (const rows of Object.values(await allRows())) expect(rows).toEqual([]);
+  });
+
+  it("make room for groups, leave every row as it is, and the version of the API that is still live goes on", async () => {
+    await migrateToLatest(db, "0005-sync");
+    const person = (id: string, change: Row = {}): Row => ({
+      ...{ id, kind: "real", auth_subject: id, email: "a@example.com", name: "Tisha", time_zone: "Asia/Dhaka" },
+      ...{ currency: "BDT", theme: "system", created_at: noon, ...change },
+    });
+    const [tisha, visit, nadia] = [randomUUID(), randomUUID(), randomUUID()];
+    await insert("users", person(tisha));
+    await insert("visits", { id: visit, created_at: noon, ends_at: noon });
+    await insert("users", person(nadia, { kind: "demo", auth_subject: null, visit_id: visit }));
+    for (const id of [tisha, nadia]) await addPlans({ id } as User, null);
+    const before = await allRows();
+
+    expect(await migrateToLatest(db, "0006-groups")).toEqual(["0006-groups"]);
+    await expectSame(before);
+    const { owners } = await allRows();
+    expect(owners!.map(({ id }) => id).sort()).toEqual([tisha, nadia].sort());
+
+    // What the older version does: a new account, new plans, a deleted photo, a visit that ends, and a deleted account.
+    const rafi = randomUUID();
+    await insert("users", person(rafi));
+    const plans = await addPlans({ id: rafi } as User, null);
+    await sql`update life_pulse.todos set title = 'Buy tea', owner_id = ${rafi} where id = ${plans.todo}`.execute(db);
+    await sql`delete from life_pulse.projects where id = ${plans.project}`.execute(db);
+    expect((await allRows()).sync_deletions).toMatchObject([{ owner_id: rafi, kind: "projects", row_key: plans.project }]);
+    await insert("files", { id: randomUUID(), owner_id: rafi, storage_key: "photos/one", type: "image/webp", size: 1, width: 1, height: 1, created_at: noon });
+    await sql`
+      with released as (delete from life_pulse.files where owner_id = ${rafi} returning storage_key)
+      insert into life_pulse.file_removals (storage_key, remove_after) select storage_key, now() from released`.execute(db);
+    expect((await allRows()).file_removals).toMatchObject([{ storage_key: "photos/one" }]);
+    await sql`delete from life_pulse.visits where id = ${visit}`.execute(db);
+    for (const id of [tisha, rafi]) await sql`delete from life_pulse.users where id = ${id}`.execute(db);
+    const { file_removals: _listed, ...rest } = await allRows();
+    for (const rows of Object.values(rest)) expect(rows).toEqual([]);
   });
 
   it("are missed by the health check until they have run", async () => {

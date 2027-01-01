@@ -2,6 +2,7 @@ import { keyOfRow, type RowKind } from "@life-pulse/shared";
 import type { StoredCategory } from "../../ports/category-repository.ts";
 import type { EmailCode } from "../../ports/email-code-repository.ts";
 import type { StoredFile } from "../../ports/file-repository.ts";
+import type { Invite, StoredGroup, StoredMember } from "../../ports/group-repository.ts";
 import type { StoredHabit, StoredHabitDay } from "../../ports/habit-repository.ts";
 import type { StoredBudget, StoredEntry } from "../../ports/money-repository.ts";
 import type { StoredProject } from "../../ports/project-repository.ts";
@@ -17,6 +18,12 @@ export interface Store {
   sessions: Map<string, Session>;
   emailCodes: Map<string, EmailCode>;
   visits: Map<string, Visit>;
+  groups: Map<string, StoredGroup>;
+  /** By the id of the group and of the person. */
+  groupMembers: Map<string, StoredMember>;
+  groupRemovals: Map<string, { groupId: string; userId: string; removedAt: Date }>;
+  /** By the id of the group. */
+  groupInvites: Map<string, Invite>;
   files: Map<string, StoredFile>;
   /** Keys of files that have to go, with the earliest time for it. */
   filesToRemove: Map<string, Date>;
@@ -46,6 +53,10 @@ export const emptyStore = (): Store => ({
   sessions: new Map(),
   emailCodes: new Map(),
   visits: new Map(),
+  groups: new Map(),
+  groupMembers: new Map(),
+  groupRemovals: new Map(),
+  groupInvites: new Map(),
   files: new Map(),
   filesToRemove: new Map(),
   rateLimits: new Map(),
@@ -83,11 +94,30 @@ export function removeUser(store: Store, id: string): void {
     store.filesToRemove.set(file.storageKey, new Date());
   }
   for (const [key, { habitId }] of store.habitDays) if (store.habits.get(habitId)?.ownerId === id) store.habitDays.delete(key);
-  for (const table of [store.categories, store.projects, store.todos, store.habits, store.entries, store.budgets, store.versions, store.deletions]) {
-    removeOwned(table, id);
-  }
-  store.counters.delete(id);
+  removeEverythingOf(store, id);
   for (const key of store.changes.keys()) if (key.startsWith(id)) store.changes.delete(key);
+
+  for (const table of [store.groupMembers, store.groupRemovals]) for (const [key, { userId }] of table) if (userId === id) table.delete(key);
+  for (const project of store.projects.values()) if (project.sharedBy === id) project.sharedBy = null;
+  for (const todo of store.todos.values()) {
+    if (todo.addedBy === id) todo.addedBy = null;
+    if (todo.assigneeId === id) todo.assigneeId = null;
+    if (todo.completedBy === id) todo.completedBy = null;
+  }
+}
+
+export function removeGroup(store: Store, id: string): void {
+  store.groups.delete(id);
+  store.groupInvites.delete(id);
+  for (const table of [store.groupMembers, store.groupRemovals]) for (const [key, { groupId }] of table) if (groupId === id) table.delete(key);
+  removeEverythingOf(store, id);
+}
+
+function removeEverythingOf(store: Store, ownerId: string): void {
+  for (const table of [store.categories, store.projects, store.todos, store.habits, store.entries, store.budgets, store.versions, store.deletions]) {
+    removeOwned(table, ownerId);
+  }
+  store.counters.delete(ownerId);
 }
 
 function removeOwned(table: Map<string, { ownerId: string }>, ownerId: string): void {

@@ -32,6 +32,10 @@ export function createSyncRepository(db: Kysely<Tables>): SyncRepository {
       return rows.map(({ kind, row_key }) => ({ kind: kind as RowKind, key: row_key }));
     },
 
+    async takeTurn(ownerId) {
+      await sql`select ${sql.id(schemaName, "next_version")}(${ownerId})`.execute(db);
+    },
+
     async remember(userId, changeId, now) {
       const added = await db
         .insertInto("sync_changes")

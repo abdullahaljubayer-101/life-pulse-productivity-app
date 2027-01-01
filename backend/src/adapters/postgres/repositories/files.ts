@@ -1,8 +1,6 @@
-import { sql, type Kysely, type QueryCreator, type SelectQueryBuilder, type Selectable } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 import type { FileRepository, StoredFile } from "../../../ports/file-repository.ts";
 import type { FileTable, Tables } from "../schema.ts";
-
-type FilesOfPeople = SelectQueryBuilder<Tables, "files" | "users", object>;
 
 export function createFileRepository(db: Kysely<Tables>): FileRepository {
   return {
@@ -72,20 +70,6 @@ export function createFileRepository(db: Kysely<Tables>): FileRepository {
       await db.deleteFrom("file_removals").where("storage_key", "in", storageKeys).execute();
     },
   };
-}
-
-/** Used in the same statement that removes the owners, because the rows of their files go with them. */
-export function putFilesOnRemovalList(db: QueryCreator<Tables>, choose: (query: FilesOfPeople) => FilesOfPeople) {
-  return db
-    .insertInto("file_removals")
-    .columns(["storage_key", "remove_after"])
-    .expression((query) =>
-      choose(query.selectFrom("files").innerJoin("users", "users.id", "files.owner_id")).select([
-        "files.storage_key",
-        sql<Date>`now()`.as("remove_after"),
-      ]),
-    )
-    .onConflict((conflict) => conflict.column("storage_key").doNothing());
 }
 
 function toFile(row: Selectable<FileTable>): StoredFile {

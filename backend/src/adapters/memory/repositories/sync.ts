@@ -19,6 +19,9 @@ export function createMemorySyncRepository(run: RunStep): SyncRepository {
           .map(({ row }) => row),
       ),
 
+    // All steps come one after the other anyway.
+    takeTurn: () => Promise.resolve(),
+
     remember: (userId, changeId, now) =>
       run(({ changes }) => {
         const key = `${userId} ${changeId}`;

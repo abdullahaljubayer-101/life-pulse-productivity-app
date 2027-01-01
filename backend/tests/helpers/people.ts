@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { firstPreferences } from "@life-pulse/shared";
+import type { StoredGroup } from "../../src/ports/group-repository.ts";
 import type { Session } from "../../src/ports/session-repository.ts";
 import type { User } from "../../src/ports/user-repository.ts";
 import type { Visit } from "../../src/ports/visit-repository.ts";
@@ -32,5 +33,18 @@ export const aSession = (user: User, change: Partial<Session> = {}): Session => 
   createdAt: noon,
   lastUsedAt: noon,
   expiresAt: minutesLater(60),
+  ...change,
+});
+
+export const aGuest = (visit: Visit, name = "Sam"): User => aVisitor(visit, { kind: "guest", email: "guest@example.com", name });
+export const aSamplePerson = (name = "Imran"): User => aPerson({ kind: "sample", authSubject: null, email: `${name.toLowerCase()}@example.com`, name });
+
+export const aGroup = (change: Partial<StoredGroup> = {}): StoredGroup => ({
+  id: randomUUID(),
+  name: "Weekend Team",
+  visitId: null,
+  isSample: false,
+  channelKey: "first",
+  createdAt: noon,
   ...change,
 });

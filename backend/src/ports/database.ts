@@ -1,6 +1,7 @@
 import type { CategoryRepository } from "./category-repository.ts";
 import type { EmailCodeRepository } from "./email-code-repository.ts";
 import type { FileRepository } from "./file-repository.ts";
+import type { GroupRepository } from "./group-repository.ts";
 import type { HabitRepository } from "./habit-repository.ts";
 import type { MoneyRepository } from "./money-repository.ts";
 import type { ProjectRepository } from "./project-repository.ts";
@@ -18,6 +19,7 @@ export interface Repositories {
   sessions: SessionRepository;
   emailCodes: EmailCodeRepository;
   visits: VisitRepository;
+  groups: GroupRepository;
   files: FileRepository;
   rateLimits: RateLimitRepository;
   taskRuns: TaskRunRepository;
@@ -43,8 +45,8 @@ export interface Database {
   transaction<T>(work: (repositories: Repositories) => Promise<T>): Promise<T>;
 
   /**
-   * The same for everything that changes the things of one person: to-dos, projects, habits, money and categories. Such
-   * changes come one after the other, so the phones of this person never miss one.
+   * The same for everything that changes the things of one person or one group: to-dos, projects, habits, money and
+   * categories. Such changes come one after the other, so the phones never miss one.
    */
   change<T>(ownerId: string, work: (repositories: Repositories) => Promise<T>): Promise<T>;
 

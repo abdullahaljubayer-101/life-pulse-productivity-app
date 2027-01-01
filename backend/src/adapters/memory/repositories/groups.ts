@@ -1,0 +1,83 @@
+import type { GroupRepository, Member, StoredMember } from "../../../ports/group-repository.ts";
+import { removeGroup, type RunStep, type Store } from "../store.ts";
+
+const keyOf = (groupId: string, userId: string) => `${groupId} ${userId}`;
+const firstJoined = (a: StoredMember, b: StoredMember) => a.joinedAt.getTime() - b.joinedAt.getTime() || (a.userId < b.userId ? -1 : 1);
+
+export function createMemoryGroupRepository(run: RunStep): GroupRepository {
+  const listOwn = (store: Store, userId: string) =>
+    [...store.groupMembers.values()]
+      .filter((one) => one.userId === userId)
+      .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || (a.groupId < b.groupId ? -1 : 1))
+      .map(({ groupId, role, joinedAt }) => structuredClone({ ...store.groups.get(groupId)!, role, joinedAt }));
+
+  return {
+    add: (group, members) =>
+      run(({ groups, groupMembers }) => {
+        groups.set(group.id, { ...group });
+        for (const member of members) groupMembers.set(keyOf(group.id, member.userId), { ...member, groupId: group.id });
+      }),
+
+    findOwn: (userId, groupId) => run((store) => listOwn(store, userId).find(({ id }) => id === groupId) ?? null),
+    listOwn: (userId) => run((store) => listOwn(store, userId)),
+    find: (groupId) => run(({ groups }) => structuredClone(groups.get(groupId) ?? null)),
+    listOfVisit: (visitId) => run(({ groups }) => structuredClone([...groups.values()].filter((group) => group.visitId === visitId))),
+    change: (groupId, change) =>
+      run(({ groups }) => {
+        const group = groups.get(groupId);
+        if (group) groups.set(groupId, { ...group, ...change });
+      }),
+    remove: (groupId) => run((store) => removeGroup(store, groupId)),
+
+    listMembers: (groupIds) =>
+      run(({ groupMembers, users }) =>
+        [...groupMembers.values()]
+          .filter(({ groupId }) => groupIds.includes(groupId))
+          .sort(firstJoined)
+          .map((member): Member => {
+            const { name, kind } = users.get(member.userId)!;
+            return { ...member, name, kind };
+          }),
+      ),
+    addMember: (member) =>
+      run(({ groupMembers }) => {
+        const key = keyOf(member.groupId, member.userId);
+        if (!groupMembers.has(key)) groupMembers.set(key, { ...member });
+      }),
+    setOwner: (groupId, userId) =>
+      run(({ groupMembers }) => {
+        for (const member of groupMembers.values()) if (member.groupId === groupId) member.role = member.userId === userId ? "owner" : "member";
+      }),
+    removeMember: (groupId, userId) =>
+      run(({ groupMembers, todos }) => {
+        for (const todo of todos.values()) if (todo.ownerId === groupId && todo.assigneeId === userId) todo.assigneeId = null;
+        return groupMembers.delete(keyOf(groupId, userId));
+      }),
+
+    addRemoval: (groupId, userId, now) =>
+      run(({ groupRemovals }) => {
+        const key = keyOf(groupId, userId);
+        if (!groupRemovals.has(key)) groupRemovals.set(key, { groupId, userId, removedAt: now });
+      }),
+    listRemovals: (groupId) =>
+      run(({ groupRemovals, users }) =>
+        [...groupRemovals.values()]
+          .filter((one) => one.groupId === groupId)
+          .sort((a, b) => a.removedAt.getTime() - b.removedAt.getTime() || (a.userId < b.userId ? -1 : 1))
+          .map(({ userId }) => ({ userId, name: users.get(userId)!.name })),
+      ),
+    isRemoved: (groupId, userId) => run(({ groupRemovals }) => groupRemovals.has(keyOf(groupId, userId))),
+    takeBackRemoval: (groupId, userId) => run(({ groupRemovals }) => groupRemovals.delete(keyOf(groupId, userId))),
+
+    setInvite: (invite) =>
+      run(({ groupInvites }) => {
+        groupInvites.set(invite.groupId, { ...invite });
+      }),
+    findInvite: (groupId) => run(({ groupInvites }) => structuredClone(groupInvites.get(groupId) ?? null)),
+    findByCode: (code) => run(({ groupInvites }) => structuredClone([...groupInvites.values()].find((one) => one.code === code) ?? null)),
+    removeInvite: (groupId) =>
+      run(({ groupInvites }) => {
+        groupInvites.delete(groupId);
+      }),
+  };
+}

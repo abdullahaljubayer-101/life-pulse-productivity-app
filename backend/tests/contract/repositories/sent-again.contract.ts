@@ -41,7 +41,7 @@ export function describeSentAgain(database: () => Database) {
       expect(await projects.find(tisha.id, project.id)).toMatchObject(project);
       expect(await money.find(tisha.id, entry.id)).toMatchObject(entry);
       expect(await categories.find(tisha.id, category.id)).toEqual(category);
-      expect([await projects.list(rafi.id), await money.listAll(rafi.id), await categories.list(rafi.id)]).toEqual([[], [], []]);
+      expect([await projects.list([rafi.id]), await money.listAll(rafi.id), await categories.list(rafi.id)]).toEqual([[], [], []]);
     });
 
     it("keeps the habit with its days", async () => {

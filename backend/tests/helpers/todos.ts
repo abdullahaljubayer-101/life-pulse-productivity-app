@@ -15,7 +15,7 @@ export const aCategory = (owner: User, name: string, kind: CategoryKind = "todo"
   fieldTimes: {},
 });
 
-export const aProject = (owner: User, change: Partial<StoredProject> = {}): StoredProject => ({
+export const aProject = (owner: { id: string }, change: Partial<StoredProject> = {}): StoredProject => ({
   id: randomUUID(),
   ownerId: owner.id,
   name: "Trip",
@@ -23,11 +23,13 @@ export const aProject = (owner: User, change: Partial<StoredProject> = {}): Stor
   finishedAt: null,
   createdAt: noon,
   isSample: false,
-  changedAt: null, fieldTimes: {},
+  changedAt: null,
+  fieldTimes: {},
+  sharedBy: null,
   ...change,
 });
 
-export const aTodo = (owner: User, change: Partial<StoredTodo> = {}): StoredTodo => ({
+export const aTodo = (owner: { id: string }, change: Partial<StoredTodo> = {}): StoredTodo => ({
   id: randomUUID(),
   ownerId: owner.id,
   projectId: null,
@@ -42,8 +44,12 @@ export const aTodo = (owner: User, change: Partial<StoredTodo> = {}): StoredTodo
   completedAt: null,
   createdAt: noon,
   isSample: false,
-  changedAt: null, fieldTimes: {},
+  changedAt: null,
+  fieldTimes: {},
   followsId: null,
+  addedBy: null,
+  assigneeId: null,
+  completedBy: null,
   steps: [],
   ...change,
 });

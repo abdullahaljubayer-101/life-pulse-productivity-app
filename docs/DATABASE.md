@@ -1,6 +1,6 @@
 # Database
 
-All tables are in the Postgres schema `life_pulse` and belong to the role `life_pulse_app`. Nothing touches another schema. The one exception, from phase 7, is a policy on `realtime.messages`, in its own SQL file.
+All tables are in the Postgres schema `life_pulse` and belong to the role `life_pulse_app`. Nothing touches another schema. The one exception is two rules on `realtime.messages`, in [their own SQL file](../backend/database/realtime.sql).
 
 The role and the schema are made once by hand with [setup.sql](../backend/database/setup.sql), because the role of the app may not make a schema itself. It can also not look into the tables of my other apps, and a test with a real Postgres server proves that.
 
@@ -9,33 +9,35 @@ The role and the schema are made once by hand with [setup.sql](../backend/databa
 - Ids are UUIDs made by the app or the API, so the phone can make a row without internet.
 - Times are `timestamptz` in UTC. A day, like the day of a habit, is a `date` in the time zone of the person. The default is Asia/Dhaka.
 - Money is a `bigint` in the smallest unit (poisha), next to its currency. Never a float.
-- Each row belongs to a person or a group. Every query takes the signed-in person, and a contract test tries each method with a stranger.
+- Each row belongs to an owner, and an owner is a person or a group. Every query takes the owner, and a contract test tries each method with a stranger.
 - Everything that the phone keeps without internet has a `version`. Most of these rows also have `field_times`: when each part was changed last. See [below](#for-the-phone-without-internet).
 
 ## Tables
 
-This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. These exist today: `users`, `sessions`, `email_codes`, `visits`, `files`, `file_removals`, `rate_limits`, `task_runs`, `categories`, `projects`, `todos`, `todo_steps`, `habits`, `habit_days`, `money_entries`, `budgets`, `sync_counters`, `sync_deletions` and `sync_changes`. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
+This is the plan. Each table is made by a migration in the phase that needs it, so no empty table waits for its feature. These exist today: `owners`, `users`, `groups`, `group_members`, `group_invites`, `group_removals`, `sessions`, `email_codes`, `visits`, `files`, `file_removals`, `rate_limits`, `task_runs`, `categories`, `projects`, `todos`, `todo_steps`, `habits`, `habit_days`, `money_entries`, `budgets`, `sync_counters`, `sync_deletions` and `sync_changes`. Migrations are in [backend/src/adapters/postgres/migrations](../backend/src/adapters/postgres/migrations).
 
 | Table | Main columns |
 |---|---|
 | **People** | |
-| `users` | id, kind (`real`, `demo`, and from phase 7 `guest`, `sample`), auth_subject, visit_id, email, name, photo_file_id, time_zone, currency, theme, created_at |
+| `owners` | id. The ids of all people and groups, so that one column `owner_id` can point to both |
+| `users` | id, kind (`real`, `demo`, `guest`, `sample`), auth_subject, visit_id, email, name, photo_file_id, time_zone, currency, theme, created_at |
 | `sessions` | token_hash, user_id, client (`web`, `phone`), created_at, last_used_at, expires_at |
 | `email_codes` | id, purpose (`sign-up`, `reset`), email, name, code_hash, tries, expires_at, used_at |
 | `visits` | id, created_at, ends_at |
 | **Daily life** | |
 | `categories` | id, owner_id, kind (`todo`, `spending`, `income`), name, created_at, field_times, version |
-| `projects` | id, owner_id, group_id (from phase 7), name, deadline, finished_at, created_at, is_sample, changed_at, field_times, version |
-| `todos` | id, owner_id, project_id, category_id, title, notes, due_day, due_time, priority, repeat_rule, reminder_minutes, completed_at, created_at, is_sample, changed_at, follows_id, field_times, version, and from phase 7 group_id, assignee_id, completed_by |
+| `projects` | id, owner_id, shared_by, name, deadline, finished_at, created_at, is_sample, changed_at, field_times, version |
+| `todos` | id, owner_id, project_id, category_id, title, notes, due_day, due_time, priority, repeat_rule, reminder_minutes, completed_at, created_at, is_sample, changed_at, follows_id, added_by, assignee_id, completed_by, field_times, version |
 | `todo_steps` | id, todo_id, position, title, is_done |
 | `habits` | id, owner_id, name, goal, unit, reminder_time, round, stopped_at, created_at, is_sample, changed_at, field_times, version |
 | `habit_days` | habit_id, day, count, goal, round, tap_ids, ticked_at, version |
 | `money_entries` | id, owner_id, kind (`spending`, `income`), amount, currency, category_id, note, day, time, created_at, is_sample, changed_at, field_times, version |
 | `budgets` | owner_id, currency, month, amount, is_sample, changed_at, version |
 | **Groups** | |
-| `groups` | id, name, owner_id, visit_id, channel_key, last_message_number |
-| `group_members` | group_id, user_id, role (`owner`, `member`), joined_at, last_read_number, last_seen_at, is_muted |
-| `group_invites` | id, group_id, code, created_by, expires_at, uses_left |
+| `groups` | id, name, visit_id, is_sample, channel_key, created_at |
+| `group_members` | group_id, user_id, role (`owner`, `member`), joined_at |
+| `group_removals` | group_id, user_id, removed_at |
+| `group_invites` | group_id, code, expires_at |
 | `messages` | id, group_id, number, author_id, kind (`text`, `photo`, `todo`, `notice`), text, file_id, todo_id, reply_to_id, created_at, edited_at, deleted_at |
 | `reactions` | message_id, user_id, emoji |
 | `calls` | id, group_id, started_by, room, started_at, ends_at, ended_at |
@@ -65,7 +67,9 @@ This is the plan. Each table is made by a migration in the phase that needs it, 
 - `budgets` has a row only for a month in which the budget changed. It counts until the next row. A row without an amount means: no budget from here on.
 - `is_sample` and `changed_at` answer how many samples there are and how many of them were changed.
 - Unique keys do the work where two requests can arrive together: `(habit_id, day)`, `(owner_id, currency, month)`, `(group_id, number)`, `(gateway, gateway_reference)`, `payment_id` in `passes`, and `(user_id, change_id)`.
-- A project is private, or it belongs to a group. Then the members of the group are the members of the project.
+- A project is private, or it belongs to a group. Then its `owner_id` is the group, and so is the one of its to-dos. The members of the group are the members of the project. Sharing a project only changes this column, and so does giving it back to the person in `shared_by`. So everything that counts and sorts the things of a person does the same for a group.
+- The database adds and removes the rows of `owners` by itself. So an older version of the API, which does not know them, goes on as before.
+- A group has exactly one owner, and a unique index makes sure of it.
 
 ## For the phone without internet
 
@@ -79,7 +83,7 @@ The phone asks for everything that is new since its last time.
 
 ## Deleting
 
-A deleted account takes everything with it. In groups with other people, its messages stay as "Deleted message" without a name, and the oldest member becomes the owner. The keys of its photos go on the list `file_removals` in the same statement, and are then removed from the storage. What fails is tried again by the nightly job. A new photo is on this list too until its row is saved, so an upload that stops in the middle leaves nothing behind.
+A deleted account takes everything with it. In groups with other people, its messages stay as "Deleted message" without a name, and the oldest member becomes the owner. When the row of a file goes, for whatever reason, the database puts its key on the list `file_removals`, and the file is then removed from the storage. What fails is tried again by the nightly job. A new photo is on this list too until its row is saved, so an upload that stops in the middle leaves nothing behind.
 
 ## How much fits
 

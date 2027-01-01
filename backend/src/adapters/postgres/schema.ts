@@ -6,9 +6,14 @@ export const schemaName = "life_pulse";
 
 export interface Tables {
   visits: VisitTable;
+  owners: OwnerTable;
   users: UserTable;
   sessions: SessionTable;
   email_codes: EmailCodeTable;
+  groups: GroupTable;
+  group_members: GroupMemberTable;
+  group_removals: GroupRemovalTable;
+  group_invites: GroupInviteTable;
   files: FileTable;
   file_removals: FileRemovalTable;
   rate_limits: RateLimitTable;
@@ -32,9 +37,42 @@ interface VisitTable {
   ends_at: Date;
 }
 
+/** People and groups, so both can own something. The database writes and removes the rows by itself. */
+interface OwnerTable {
+  id: string;
+}
+
+export interface GroupTable {
+  id: string;
+  name: string;
+  visit_id: string | null;
+  is_sample: boolean;
+  channel_key: string;
+  created_at: Date;
+}
+
+export interface GroupMemberTable {
+  group_id: string;
+  user_id: string;
+  role: "owner" | "member";
+  joined_at: Date;
+}
+
+interface GroupRemovalTable {
+  group_id: string;
+  user_id: string;
+  removed_at: Date;
+}
+
+export interface GroupInviteTable {
+  group_id: string;
+  code: string;
+  expires_at: Date;
+}
+
 export interface UserTable {
   id: string;
-  kind: "real" | "demo";
+  kind: "real" | "demo" | "guest" | "sample";
   auth_subject: string | null;
   visit_id: string | null;
   email: string;
@@ -131,6 +169,7 @@ export interface ProjectTable {
   changed_at: Date | null;
   field_times: FieldTimesColumn;
   version: VersionColumn;
+  shared_by: string | null;
 }
 
 export interface TodoTable {
@@ -153,6 +192,9 @@ export interface TodoTable {
   follows_id: string | null;
   field_times: FieldTimesColumn;
   version: VersionColumn;
+  added_by: string | null;
+  assignee_id: string | null;
+  completed_by: string | null;
 }
 
 export interface TodoStepTable {

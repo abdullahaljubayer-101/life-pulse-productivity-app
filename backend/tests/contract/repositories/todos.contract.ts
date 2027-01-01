@@ -6,6 +6,8 @@ import { aCategory, aProject, aStep, aTodo } from "../../helpers/todos.ts";
 
 const today = "2027-01-10";
 
+const withoutGroup = { group: null, assignee: null, completer: null };
+
 export function describeTodos(database: () => Database) {
   const repositories = () => database().repositories;
   const addPerson = async (): Promise<User> => {
@@ -72,9 +74,9 @@ export function describeTodos(database: () => Database) {
       const { projects, todos } = repositories();
       const trip = aProject(tisha, { deadline: "2027-01-12" });
       await projects.add([trip]);
-      expect(await projects.find(tisha.id, trip.id)).toEqual({ ...trip, todoCount: 0, doneCount: 0 });
+      expect(await projects.find(tisha.id, trip.id)).toEqual({ ...trip, todoCount: 0, doneCount: 0, group: null, sharer: null });
       await todos.add([aTodo(tisha, { projectId: trip.id }), aTodo(tisha, { projectId: trip.id, completedAt: noon }), aTodo(tisha)]);
-      expect(await projects.list(tisha.id)).toEqual([{ ...trip, todoCount: 2, doneCount: 1 }]);
+      expect(await projects.list([tisha.id])).toEqual([{ ...trip, todoCount: 2, doneCount: 1, group: null, sharer: null }]);
     });
 
     it("are changed and removed only by their owner", async () => {
@@ -115,10 +117,10 @@ export function describeTodos(database: () => Database) {
       const [trip, garden] = [aProject(tisha, { name: "Trip", deadline: today }), aProject(tisha, { name: "Garden", createdAt: minutesLater(1) })];
       await projects.add([trip, garden, aProject(rafi, { name: "Trip of Rafi", deadline: today })]);
       const names = (found: { name: string }[]) => found.map(({ name }) => name);
-      expect(names(await projects.listOfDays(tisha.id, today, today))).toEqual(["Trip"]);
-      expect(names(await projects.listOfDays(tisha.id, "2027-01-11", "2027-02-01"))).toEqual([]);
-      expect(names(await projects.search(tisha.id, "TRI", 20))).toEqual(["Trip"]);
-      expect(names(await projects.search(tisha.id, "r", 1))).toEqual(["Garden"]);
+      expect(names(await projects.listOfDays([tisha.id], today, today))).toEqual(["Trip"]);
+      expect(names(await projects.listOfDays([tisha.id], "2027-01-11", "2027-02-01"))).toEqual([]);
+      expect(names(await projects.search([tisha.id], "TRI", 20))).toEqual(["Trip"]);
+      expect(names(await projects.search([tisha.id], "r", 1))).toEqual(["Garden"]);
     });
   });
 
@@ -135,9 +137,9 @@ export function describeTodos(database: () => Database) {
         changedAt: minutesLater(1), followsId: first.id, steps: [aStep("one", true), aStep("two"), aStep("three")],
       });
       await todos.add([first, full]);
-      expect(await todos.find(tisha.id, first.id)).toEqual({ ...first, project: null, category: null });
+      expect(await todos.find(tisha.id, first.id)).toEqual({ ...first, project: null, category: null, ...withoutGroup });
       expect(await todos.find(tisha.id, full.id)).toEqual({
-        ...full, project: { id: trip.id, name: trip.name }, category: { id: home.id, name: "Home" },
+        ...full, project: { id: trip.id, name: trip.name }, category: { id: home.id, name: "Home" }, ...withoutGroup,
       });
       expect((await todos.findFollower(tisha.id, first.id))?.id).toBe(full.id);
       expect(await todos.findFollower(tisha.id, full.id)).toBeNull();
@@ -171,7 +173,7 @@ export function describeTodos(database: () => Database) {
       expect(await todos.remove(rafi.id, todo.id)).toBe(false);
       expect([
         await todos.listAll(rafi.id), await todos.listCurrent(rafi.id, noon), await todos.listOfDays(rafi.id, today, today),
-        await todos.search(rafi.id, "secret", 20),
+        await todos.search([rafi.id], "secret", 20),
       ]).toEqual([[], [], [], []]);
       expect(await todos.find(tisha.id, todo.id)).toMatchObject(todo);
     });
@@ -206,7 +208,7 @@ export function describeTodos(database: () => Database) {
         aTodo(tisha, { title: "Save 100% of it", completedAt: noon, createdAt: minutesLater(3) }), aTodo(tisha, { title: "Nothing", notes: "is SAVED here" }),
         aTodo(tisha, { title: "Steps", steps: [aStep("save_it"), aStep("save it")], createdAt: minutesLater(1) }), aTodo(tisha, { title: "Other" }),
       ]);
-      const search = async (text: string, limit = 20) => (await todos.search(tisha.id, text, limit)).map(({ title }) => title);
+      const search = async (text: string, limit = 20) => (await todos.search([tisha.id], text, limit)).map(({ title }) => title);
       expect(await search("save")).toEqual(["Steps", "Nothing", "Save 100% of it"]);
       expect(await search("save", 1)).toEqual(["Steps"]);
       expect(await search("%")).toEqual(["Save 100% of it"]);
@@ -255,7 +257,7 @@ export function describeTodos(database: () => Database) {
       await todos.removeSamples(tisha.id);
       await projects.removeSamples(tisha.id);
       expect(await todos.listAll(tisha.id)).toMatchObject([{ title: "own", projectId: null }]);
-      expect(await projects.list(tisha.id)).toMatchObject([{ name: "own" }]);
+      expect(await projects.list([tisha.id])).toMatchObject([{ name: "own" }]);
       expect(await todos.countSamples(rafi.id)).toEqual({ all: 1, changed: 0 });
     });
   });
@@ -270,7 +272,7 @@ export function describeTodos(database: () => Database) {
       await todos.add([aTodo(person, { categoryId: home.id, projectId: trip.id, steps: [aStep("one")] })]);
     }
     await users.remove(tisha.id);
-    const left = async ({ id }: User) => [await categories.list(id), await projects.list(id), await todos.listAll(id)].map(({ length }) => length);
+    const left = async ({ id }: User) => [await categories.list(id), await projects.list([id]), await todos.listAll(id)].map(({ length }) => length);
     expect([await left(tisha), await left(rafi)]).toEqual([[0, 0, 0], [1, 1, 1]]);
   });
 }

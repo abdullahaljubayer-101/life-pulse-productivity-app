@@ -13,6 +13,11 @@ export function createMemoryUserRepository(run: RunStep): UserRepository {
         return true;
       }),
 
+    addSamplePeople: (people) =>
+      run(({ users }) => {
+        for (const person of people) if (!users.has(person.id)) users.set(person.id, { ...person });
+      }),
+
     find,
     findToChange: find,
 

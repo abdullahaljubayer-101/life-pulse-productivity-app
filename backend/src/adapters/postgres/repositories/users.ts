@@ -1,7 +1,6 @@
 import type { Insertable, Kysely, Selectable } from "kysely";
 import type { User, UserChange, UserRepository } from "../../../ports/user-repository.ts";
 import type { Tables, UserTable } from "../schema.ts";
-import { putFilesOnRemovalList } from "./files.ts";
 
 export function createUserRepository(db: Kysely<Tables>): UserRepository {
   const find = async (id: string): Promise<User | null> => {
@@ -27,6 +26,10 @@ export function createUserRepository(db: Kysely<Tables>): UserRepository {
       return row !== undefined;
     },
 
+    async addSamplePeople(people) {
+      await db.insertInto("users").values(people.map(toRow)).onConflict((conflict) => conflict.column("id").doNothing()).execute();
+    },
+
     async findBySubject(authSubject) {
       const row = await db.selectFrom("users").selectAll().where("auth_subject", "=", authSubject).executeTakeFirst();
       return row ? toUser(row) : null;
@@ -40,12 +43,8 @@ export function createUserRepository(db: Kysely<Tables>): UserRepository {
     },
 
     async remove(id) {
-      // One statement, so no file is forgotten when something fails in between.
-      await db
-        .with("removals", (part) => putFilesOnRemovalList(part, (query) => query.where("files.owner_id", "=", id)))
-        .deleteFrom("users")
-        .where("id", "=", id)
-        .execute();
+      // The database puts the files on the list, see the migration "0006-groups".
+      await db.deleteFrom("users").where("id", "=", id).execute();
     },
   };
 }

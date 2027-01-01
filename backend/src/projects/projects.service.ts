@@ -19,7 +19,7 @@ export class ProjectsService {
   ) {}
 
   async list({ user }: CurrentSession): Promise<Project[]> {
-    return (await this.database.repositories.projects.list(user.id)).map(toProject);
+    return (await this.database.repositories.projects.list([user.id])).map(toProject);
   }
 
   /** The project with all its to-dos. */

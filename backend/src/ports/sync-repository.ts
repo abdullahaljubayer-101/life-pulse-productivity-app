@@ -16,7 +16,7 @@ export interface Deletion {
 }
 
 /**
- * For phones that ask what is new. Whatever happens to a thing of a person gives it a new version, in every part of the API.
+ * For phones that ask what is new. An owner is a person or a group. Whatever happens to a thing of an owner gives it a new version, in every part of the API.
  * The repositories of the things list the changed ones with `listChanged`. Ask for the state first, and then for those.
  */
 export interface SyncRepository {
@@ -24,6 +24,12 @@ export interface SyncRepository {
   state(ownerId: string): Promise<{ version: number; prunedVersion: number }>;
   /** Sorted by kind and key. `after` is both with a space in between. */
   listDeletions(ownerId: string, changed: Changed): Promise<Deletion[]>;
+
+  /**
+   * Only in a transaction. Other changes of this owner wait until its end. When it is about a group and a person, the group
+   * comes first. In another order, two could wait for each other for ever.
+   */
+  takeTurn(ownerId: string): Promise<void>;
 
   /** Remembers a change of a phone. `false` when it was remembered already, so it must not count again. */
   remember(userId: string, changeId: string, now: Date): Promise<boolean>;

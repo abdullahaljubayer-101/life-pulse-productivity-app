@@ -3,6 +3,7 @@ import type { Changed } from "./sync-repository.ts";
 
 export interface StoredTodo {
   id: string;
+  /** A person, or the group of its project. */
   ownerId: string;
   projectId: string | null;
   categoryId: string | null;
@@ -26,14 +27,25 @@ export interface StoredTodo {
   steps: Step[];
   /** When each part was changed last, for a change that comes late from a phone. */
   fieldTimes: FieldTimes;
+  // Only in a group. Each of them is `null` when this person has deleted the account.
+  addedBy: string | null;
+  /** The member who should do it. */
+  assigneeId: string | null;
+  completedBy: string | null;
 }
 
-interface Named {
+export interface Named {
   id: string;
   name: string;
 }
-export type TodoWithNames = StoredTodo & { project: Named | null; category: Named | null };
-export type TodoChange = Partial<Omit<StoredTodo, "id" | "ownerId" | "createdAt" | "isSample">>;
+export type TodoWithNames = StoredTodo & {
+  project: Named | null;
+  category: Named | null;
+  group: Named | null;
+  assignee: Named | null;
+  completer: Named | null;
+};
+export type TodoChange = Partial<Omit<StoredTodo, "id" | "createdAt" | "isSample">>;
 
 /** `changed` are the ones that the person has changed. They are a part of `all`. */
 export interface SampleCount {
@@ -53,13 +65,13 @@ export interface TodoRepository {
 
   listAll(ownerId: string): Promise<TodoWithNames[]>;
   listChanged(ownerId: string, changed: Changed): Promise<StoredTodo[]>;
-  /** All open ones, and those that were finished since this moment. */
-  listCurrent(ownerId: string, finishedSince: Date): Promise<TodoWithNames[]>;
+  /** The own ones and those of a group that this person should do. All open ones, and those that were finished since this moment. */
+  listCurrent(personId: string, finishedSince: Date): Promise<TodoWithNames[]>;
   listOfProject(ownerId: string, projectId: string): Promise<TodoWithNames[]>;
-  /** The ones of these days, and open ones that repeat and can come again until then. */
-  listOfDays(ownerId: string, from: string, to: string): Promise<TodoWithNames[]>;
+  /** The own ones and those of a group that this person should do. The ones of these days, and open ones that repeat and can come again until then. */
+  listOfDays(personId: string, from: string, to: string): Promise<TodoWithNames[]>;
   /** The ones with this text in the title, the notes or a step. Open ones are first, then the newest. */
-  search(ownerId: string, text: string, limit: number): Promise<TodoWithNames[]>;
+  search(ownerIds: string[], text: string, limit: number): Promise<TodoWithNames[]>;
   count(ownerId: string): Promise<{ all: number; open: number }>;
 
   /** `steps` replaces all of them. */
