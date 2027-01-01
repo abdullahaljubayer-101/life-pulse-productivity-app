@@ -10,6 +10,9 @@ on:
       stories:
         description: Only these stories of mobile/tests for the installed app, like "accounts phone-parts". Empty for all of them.
         default: ""
+      older_app:
+        description: The number of an older run. Its app is then used with the API of this commit. Needs stories without "main".
+        default: ""
   # Also when this file itself changes, because then the build has to be tried.
   push:
     paths: [.github/workflows/android.yml]
@@ -20,6 +23,8 @@ concurrency:
 
 permissions:
   contents: read
+  # Only to take the app of an older run.
+  actions: read
 
 jobs:
   build:
@@ -142,6 +147,14 @@ jobs:
         with:
           path: apks
           merge-multiple: true
+      - name: Take the older app
+        if: ${{ inputs.older_app }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: life-pulse-test-emulator.apk
+          run-id: ${{ inputs.older_app }}
+          github-token: ${{ github.token }}
+          path: apks
       - run: npm ci
       - name: Start the API
         run: bash mobile/tests/start-api.sh

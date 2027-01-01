@@ -128,13 +128,18 @@ appId: ${APP_ID}
     visible: ".*৳[0-9,]+ over budget.*"
     timeout: 60000
 - takeScreenshot: ${THEME}-80-over-budget
-- scrollUntilVisible:
-    element: "Spent in six months"
-    centerElement: true
-    timeout: 60000
+# Early in a month, there are few entries, and the usual long swipe jumps over the title. On an iPhone it also rolls on, and
+# the new entry then lies behind the top of the page. So in small, slow steps, and one step further than the entry itself.
+- repeat:
+    times: 20
+    while: { notVisible: "Spent in six months" }
+    commands:
+      - swipe:
+          start: 50%, 65%
+          end: 50%, 45%
+          duration: 1000
+- assertVisible: "Spent in six months"
 - takeScreenshot: ${THEME}-81-money-chart
-# On an iPhone, a long swipe rolls on, and the new entry then lies behind the top of the page. So in small, slow steps, and
-# one step further than the entry itself.
 - repeat:
     times: 20
     while: { notVisible: "Food, .*250" }
