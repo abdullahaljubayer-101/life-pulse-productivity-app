@@ -383,7 +383,7 @@ export class ChatRoom {
     const parsed = liveEvents[event as LiveEvent]?.safeParse(data);
     // A newer API can say things that this app does not know yet.
     if (!parsed?.success) return;
-    const { messages, change } = this.state;
+    const { change } = this.state;
     const known = parsed.data as { message?: Message; last?: number; personId?: string; number?: number };
     if (event === "message") {
       const message = known.message!;
@@ -391,7 +391,8 @@ export class ChatRoom {
       if (message.change <= change) return;
       // Only the very next one. Otherwise something is missing, and the API knows what.
       if (message.change === change + 1 && known.last === message.change && this.state.isLoaded) {
-        this.take({ messages: [message], change: message.change, hasMore: false, firstNumber: messages[0]?.number ?? message.number }, true);
+        // It says nothing about how far the chat goes back.
+        this.take({ messages: [message], change: message.change, hasMore: false, firstNumber: 0 }, true);
       } else this.quietly(this.catchUp());
     }
     if (event === "news") this.quietly(this.catchUp());

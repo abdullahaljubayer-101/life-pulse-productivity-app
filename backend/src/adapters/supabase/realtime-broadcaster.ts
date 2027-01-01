@@ -17,8 +17,11 @@ interface Options {
  */
 export class SupabaseRealtimeBroadcaster implements RealtimeBroadcaster {
   readonly address;
+  private readonly options: Options;
 
-  constructor(private readonly options: Options) {
+  // Written out, because the test servers run this file without a build.
+  constructor(options: Options) {
+    this.options = options;
     this.address = { url: options.url, key: options.publishableKey };
   }
 

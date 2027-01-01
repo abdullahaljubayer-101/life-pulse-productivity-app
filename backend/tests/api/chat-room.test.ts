@@ -255,6 +255,30 @@ describe("the chat of two people", () => {
     expect([two.shown()[0], two.shown().length, two.room.getState().hasOlder]).toEqual(["first", 70, false]);
   });
 
+  it("still loads the past after live messages, also when the app was closed in between", async () => {
+    for (let number = 1; number <= 120; number++) await say(tisha!, group, `m${number}`);
+    let kept: SavedChat | null = null;
+    const two = await openApp(rafi!, { more: { onSave: (chat) => (kept = chat) } });
+    two.room.open();
+    await isLive(two);
+    // What it asks at the start is over after a moment.
+    await wait(100);
+    two.net.asked.length = 0;
+    await say(tisha!, group, "live one");
+    await say(tisha!, group, "live two");
+    await vi.waitFor(() => expect(two.shown().at(-1)).toBe("live two"));
+    expect(two.net.asked.filter((route) => route.startsWith("GET"))).toEqual([]);
+    expect([two.shown()[0], two.room.getState().hasOlder]).toEqual(["m71", true]);
+    two.room.stop();
+
+    const again = await openApp(rafi!, { chat: structuredClone(kept) });
+    expect(again.room.getState().hasOlder).toBe(true);
+    for (let part = 0; part < 3; part++) await again.room.loadOlder();
+    expect(again.shown()).toEqual([...Array.from({ length: 120 }, (_, index) => `m${index + 1}`), "live one", "live two"]);
+    expect(again.room.getState().hasOlder).toBe(false);
+    again.room.stop();
+  });
+
   it("starts with what was kept, and asks only for the rest", async () => {
     await say(tisha!, group, "one");
     let kept: SavedChat | null = null;
