@@ -1,5 +1,5 @@
 import {
-  chatTexts, mayAnswerMessage, partsWithLinks, shortMessage, type Blocked, type ChatLine, type ChatRoom, type Group, type Message, type NameOf, type WaitingMessage,
+  chatTexts, isGonePhoto, mayAnswerMessage, partsWithLinks, shortMessage, type Blocked, type ChatLine, type ChatRoom, type Group, type Message, type NameOf, type WaitingMessage,
 } from "@life-pulse/shared";
 import { useRouter } from "expo-router";
 import { Ellipsis } from "lucide-react-native";
@@ -59,6 +59,7 @@ export function MessageRow({ line, group, room, nameOf, isOpen, onOpen, onAnswer
           <Pressable onLongPress={open} className={`${bubble} gap-2 ${photo ? "p-1.5" : ""} ${isMine ? "bg-text" : "bg-quiet-surface"}`}>
             {replyTo && <Quote replyTo={replyTo} nameOf={nameOf} color={color} />}
             {photo && <ChatPhoto groupId={message.groupId} photo={photo} name={name} />}
+            {isGonePhoto(message) && <AppText color={color}>{chatTexts.gonePhoto}</AppText>}
             {text !== "" && (
               <AppText color={color} accessibilityLabel={`${name}: ${text}`} className={`text-base ${photo ? "px-2.5 pb-1" : ""}`}>
                 <TextWithLinks text={text} color={color} />

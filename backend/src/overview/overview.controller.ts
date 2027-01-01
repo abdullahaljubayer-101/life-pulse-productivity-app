@@ -20,6 +20,7 @@ import {
 import type { z } from "zod";
 import { visibleOwners } from "../changes/moment.ts";
 import { fieldError } from "../common/errors/app-error.ts";
+import { toGroup } from "../groups/group-answers.ts";
 import { toHabit } from "../habits/habit-answers.ts";
 import { toEntry } from "../money/entry-answers.ts";
 import { MoneyService } from "../money/money.service.ts";
@@ -90,7 +91,7 @@ export class OverviewController {
 
   @Get("search")
   @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: `Finds a text in to-dos, their notes and steps, in projects, habits and money. At most ${mostFound} of each` })
+  @ApiOperation({ summary: `Finds a text in to-dos, their notes and steps, in projects, habits, money and the names of groups. At most ${mostFound} of each` })
   @ApiOkResponse({ standardSchema: searchSchema })
   async search(
     @Current() { user }: CurrentSession,
@@ -105,11 +106,14 @@ export class OverviewController {
       habits.search(user.id, text, firstDayToTick(today), mostFound),
       money.search(user.id, text, mostFound),
     ]);
+    const foundGroups = viewer.groups.filter(({ name }) => name.toLowerCase().includes(text.toLowerCase())).slice(0, mostFound);
+    const members = await groups.listMembers(foundGroups.map(({ id }) => id));
     return {
       todos: foundTodos.map(toTodo(viewer)),
       projects: foundProjects.map(toProject(viewer)),
       habits: foundHabits.map((habit) => toHabit(habit, today)),
       entries: entries.map(toEntry),
+      groups: foundGroups.map((group) => toGroup(group, members)),
     };
   }
 }

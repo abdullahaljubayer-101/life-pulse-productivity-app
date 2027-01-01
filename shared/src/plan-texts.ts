@@ -9,8 +9,8 @@ export const planTexts = {
   noProjects: "A project holds the to-dos of a bigger plan, and shows how far you are.",
   noTodosInProject: "Add the first step of this plan.",
   nothingOnDay: "Nothing on this day.",
-  search: "Finds to-dos with their notes and steps, projects, habits and money.",
-  nothingFound: "Nothing with these words is in your to-dos, projects, habits and money.",
+  search: "Finds to-dos with their notes and steps, projects, habits, money and the names of groups.",
+  nothingFound: "Nothing with these words is in your to-dos, projects, habits and money, and no group has this name.",
 
   /** Who can see a project is never a guess. */
   whoSees: ({ group, sharedBy }: Project, myId: string): string =>

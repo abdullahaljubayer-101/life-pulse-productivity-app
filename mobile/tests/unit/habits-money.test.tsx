@@ -1,7 +1,7 @@
 import { addDays, ApiError, dayIn, longDayText, monthAfter, monthNameText, monthOf, type Habit } from "@life-pulse/shared";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Platform } from "react-native";
-import { aHabit, anEntry, aProject, aTodo, type fakePlans } from "../../../shared/tests/fake-plans.ts";
+import { aGroup, aHabit, anEntry, aProject, aTodo, type fakePlans } from "../../../shared/tests/fake-plans.ts";
 import { allSent, fakeApi, openApp, tisha } from "./open-app.ts";
 
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
@@ -254,6 +254,15 @@ describe(`Home on ${Platform.OS}`, () => {
     expect(await screen.findByText("Nothing is planned for today.")).toBeTruthy();
     expect([screen.getByText("No habits yet"), screen.getByText("No open project"), screen.getByText("No groups yet")]).toHaveLength(3);
   });
+});
+
+it("the search finds a group by its name, and opens its chat", async () => {
+  const group = aGroup();
+  await open("/search", { groups: [group] });
+  await heading("Search");
+  await type("What are you looking for?", "week");
+  await fireEvent.press(await screen.findByRole("link", { name: /^Weekend Team, \d member/ }));
+  await waitFor(() => expect(screen).toHavePathname(`/groups/${group.group.id}/chat`));
 });
 
 it("the search finds habits and money too", async () => {

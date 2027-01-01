@@ -92,6 +92,38 @@ export function createMemoryMessageRepository(run: RunStep): MessageRepository {
           .map(({ userId }) => ({ userId, number: reads.get(keyOf(groupId, userId)) ?? 0 })),
       ),
 
+    listFull: (most) =>
+      run((store) =>
+        [...new Set([...store.messages.values()].map(({ groupId }) => groupId))]
+          .filter((groupId) => listOf(store, groupId).length > most.messages || listOf(store, groupId).filter(({ photo }) => photo).length > most.photos)
+          .sort(),
+      ),
+    trim: (groupId, most) =>
+      run((store) => {
+        const newestFirst = [...store.messages.values()].filter((one) => one.groupId === groupId).sort((a, b) => b.number - a.number);
+        const old = newestFirst.slice(most.messages);
+        const ids = old.map(({ id }) => id);
+        const answers = repliesTo(store, ids).filter((id) => !ids.includes(id));
+        for (const { id, fileId } of old) {
+          removeFile(store, fileId);
+          store.messages.delete(id);
+        }
+        store.reactions = store.reactions.filter(({ messageId }) => !ids.includes(messageId));
+        for (const id of answers) store.messages.get(id)!.replyToId = null;
+        touch(store, groupId, answers);
+
+        const photos = newestFirst.slice(0, most.messages).filter(({ fileId }) => store.files.has(fileId ?? "")).slice(most.photos);
+        const toPhotos = repliesTo(store, photos.map(({ id }) => id));
+        for (const message of photos) {
+          removeFile(store, message.fileId);
+          message.fileId = null;
+          if (message.text === "") for (const id of repliesTo(store, [message.id])) store.messages.get(id)!.replyToId = null;
+        }
+        touch(store, groupId, [...new Set([...photos.map(({ id }) => id), ...toPhotos])]);
+        return old.length + photos.length;
+      }),
+
+    listOfAuthor: (groupId, userId) => run((store) => listOf(store, groupId).filter(({ author, kind, deletedAt }) => author?.id === userId && kind !== "notice" && !deletedAt)),
     forgetPerson: (groupId, userId, now) =>
       run((store) => {
         const messages = [...store.messages.values()].filter((one) => one.groupId === groupId);
@@ -122,15 +154,18 @@ function stateOf(store: Store, groupId: string) {
 }
 const repliesTo = ({ messages }: Store, ids: string[]) => [...messages.values()].filter(({ replyToId }) => replyToId && ids.includes(replyToId)).map(({ id }) => id);
 
+function removeFile(store: Store, id: string | null, now = new Date()): void {
+  const file = store.files.get(id ?? "");
+  if (!file) return;
+  store.files.delete(file.id);
+  store.filesToRemove.set(file.storageKey, now);
+}
+
 function empty(store: Store, groupId: string, ids: string[], now: Date): void {
   const found = ids.filter((id) => store.messages.get(id)?.groupId === groupId && !store.messages.get(id)!.deletedAt);
   for (const id of found) {
     const message = store.messages.get(id)!;
-    const file = store.files.get(message.fileId ?? "");
-    if (file) {
-      store.files.delete(file.id);
-      store.filesToRemove.set(file.storageKey, now);
-    }
+    removeFile(store, message.fileId, now);
     Object.assign(message, { text: "", fileId: null, todoId: null, replyToId: null, deletedAt: now });
   }
   store.reactions = store.reactions.filter(({ messageId }) => !found.includes(messageId));

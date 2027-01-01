@@ -111,5 +111,11 @@ export function createMemoryGroupRepository(run: RunStep): GroupRepository {
       run(({ groupInvites }) => {
         groupInvites.delete(groupId);
       }),
+    removeOverInvites: (now) =>
+      run(({ groupInvites }) => {
+        const over = [...groupInvites.values()].filter(({ expiresAt }) => expiresAt <= now);
+        for (const { groupId } of over) groupInvites.delete(groupId);
+        return over.length;
+      }),
   };
 }

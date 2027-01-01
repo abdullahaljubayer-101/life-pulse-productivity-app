@@ -150,6 +150,11 @@ function Chat({ group }: { group: Group }) {
                       {chatTexts.sampleReplies}
                     </AppText>
                   )}
+                  {state.isTrimmed && !state.hasOlder && (
+                    <AppText color="quiet" className="text-center text-sm">
+                      {chatTexts.trimmed}
+                    </AppText>
+                  )}
                   {state.hasOlder && (
                     <Button title={state.isLoadingOlder ? "One moment" : "Show older messages"} look="quiet" disabled={state.isLoadingOlder} onPress={() => void room.loadOlder()} />
                   )}

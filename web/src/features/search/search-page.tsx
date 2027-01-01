@@ -1,4 +1,4 @@
-import { dayIn, daysLeftText, maxLengths, planTexts, sections, type Day, type Found, type Project } from "@life-pulse/shared";
+import { dayIn, daysLeftText, maxLengths, membersText, planTexts, sections, type Day, type Found, type Group, type Project } from "@life-pulse/shared";
 import { SearchX } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -63,7 +63,7 @@ function Results({ text }: { text: string }) {
   );
 }
 
-function Lists({ found: { todos, projects, habits, entries } }: { found: Found }) {
+function Lists({ found: { todos, projects, habits, entries, groups } }: { found: Found }) {
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
   return (
@@ -88,7 +88,27 @@ function Lists({ found: { todos, projects, habits, entries } }: { found: Found }
           </ul>
         </FoundPart>
       )}
+      {groups.length > 0 && (
+        <FoundPart name={sections.groups.name}>
+          <GroupRows groups={groups} />
+        </FoundPart>
+      )}
     </>
+  );
+}
+
+function GroupRows({ groups }: { groups: Group[] }) {
+  return (
+    <ul>
+      {groups.map(({ id, name, members }) => (
+        <li key={id} className="border-b border-line">
+          <Link to={`/groups/${id}/chat`} className="flex min-h-14 flex-col justify-center py-2">
+            <span className="font-medium wrap-anywhere">{name}</span>
+            <span className="text-sm text-quiet-text">{membersText(members.length)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

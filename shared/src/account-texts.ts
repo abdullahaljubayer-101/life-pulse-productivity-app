@@ -34,13 +34,14 @@ export const accountTexts = {
 
   timeThere: (timeZone: string, now: Date) => `In ${cityOf(timeZone)} it is ${clockTime(now, timeZone)} now.`,
   photoHint: "It gets small and square, and the place where it was taken is removed.",
-  exportHint: "One file with your profile, photo, to-dos, projects, habits, money and categories.",
+  exportHint: "One file with your profile, photo, to-dos, projects, habits, money, categories, and what you have written and shared in groups.",
   reminders: "You choose a reminder in each to-do and each habit. The phone app shows it, also without internet. Messages from the server are not built yet.",
   demoAccount: "The demo has no password and sends no emails. With an account, you can change your password, log out on all devices and delete your account.",
   emailPreviews: "The demo sends no emails. A real account gets these.",
   logOutEverywhere: "For a lost phone, or a computer that is not yours.",
 
   deleteAccount: "This removes your profile, your photo, your to-dos, projects, habits and money, and everything else that you have in Life Pulse. Nobody can bring it back.",
+  deleteInGroups: "You leave all groups. Your messages and photos there are deleted, and projects that you have shared stay with the group.",
   deleteKeepsLogin:
     "Your login stays, because it also opens the other apps by Abdullah Al Jubayer. If you log in here again, you start with a new account.",
 } as const;

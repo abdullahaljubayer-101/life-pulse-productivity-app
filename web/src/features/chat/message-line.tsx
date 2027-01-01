@@ -1,5 +1,5 @@
 import {
-  chatTexts, mayAnswerMessage, partsWithLinks, shortMessage, type ChatLine, type ChatRoom, type Group, type Message, type NameOf, type WaitingMessage,
+  chatTexts, isGonePhoto, mayAnswerMessage, partsWithLinks, shortMessage, type ChatLine, type ChatRoom, type Group, type Message, type NameOf, type WaitingMessage,
 } from "@life-pulse/shared";
 import { Ellipsis } from "lucide-react";
 import { Link } from "react-router";
@@ -55,6 +55,7 @@ export function MessageLine({ line, group, room, nameOf, isOpen, onOpen, onAnswe
             <span className="sr-only">{isMine ? "You:" : `${name}:`}</span>
             {replyTo && <Quote replyTo={replyTo} nameOf={nameOf} />}
             {photo && <ChatPhoto groupId={message.groupId} photo={photo} name={name} />}
+            {isGonePhoto(message) && <p className="italic">{chatTexts.gonePhoto}</p>}
             {text && (
               <p className={`whitespace-pre-wrap ${photo ? "px-2.5 pb-1" : ""}`}>
                 <TextWithLinks text={text} />

@@ -74,4 +74,6 @@ export interface GroupRepository {
   findInvite(groupId: string): Promise<Invite | null>;
   findByCode(code: string): Promise<Invite | null>;
   removeInvite(groupId: string): Promise<void>;
+  /** The links that nobody can use any more. */
+  removeOverInvites(now: Date): Promise<number>;
 }

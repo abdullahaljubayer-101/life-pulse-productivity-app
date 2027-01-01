@@ -157,9 +157,9 @@ export function fakePlans() {
         const change = changeOf(groupId);
         const [, since] = /since=(\d+)/.exec(query) ?? [];
         const [, start = Infinity] = /before=(\d+)/.exec(query) ?? [];
-        if (since) return { messages: all.filter((one) => one.change > Number(since)).sort((a, b) => a.change - b.change), change, hasMore: false, firstNumber: 1 };
+        if (since) return { messages: all.filter((one) => one.change > Number(since)).sort((a, b) => a.change - b.change), change, hasMore: false, firstNumber: all[0]?.number ?? 1 };
         const before = all.filter(({ number }) => number < Number(start));
-        return { messages: before.slice(-50), change, hasMore: before.length > 50, firstNumber: 1 };
+        return { messages: before.slice(-50), change, hasMore: before.length > 50, firstNumber: all[0]?.number ?? 1 };
       }
       case "POST messages": {
         const first = all.find((one) => one.id === input.replyToId);
@@ -489,6 +489,7 @@ export function fakePlans() {
           projects: plans.projects.filter(({ name }) => name.toLowerCase().includes(text)).map(counted),
           habits: plans.habits.filter(({ name }) => name.toLowerCase().includes(text)),
           entries: plans.entries.filter(({ note, category }) => `${note} ${category?.name ?? ""}`.toLowerCase().includes(text)),
+          groups: plans.groups.map(({ group }) => group).filter(({ name }) => name.toLowerCase().includes(text)),
         };
       }
 

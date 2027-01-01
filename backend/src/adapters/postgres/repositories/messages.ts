@@ -241,6 +241,45 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
       return reads.map(({ user_id, read_number }) => ({ userId: user_id, number: read_number }));
     },
 
+    async listFull({ messages, photos }) {
+      const full = await db
+        .selectFrom("messages")
+        .select("group_id")
+        .groupBy("group_id")
+        .having((one) => one.or([one(one.fn.countAll(), ">", messages), one(one.fn.count("file_id"), ">", photos)]))
+        .orderBy("group_id")
+        .execute();
+      return full.map(({ group_id }) => group_id);
+    },
+    async trim(groupId, { messages, photos }) {
+      const all = db.selectFrom("messages").where("group_id", "=", groupId);
+      let count = 0;
+      const last = await all.select("number").orderBy("number", "desc").offset(messages).limit(1).executeTakeFirst();
+      if (last) {
+        const old = all.where("number", "<=", last.number);
+        // These lose the words that they answer.
+        const answers = await all.select("id").where("number", ">", last.number).where("reply_to_id", "in", old.select("id")).execute();
+        await db.deleteFrom("files").where("id", "in", old.select("file_id").where("file_id", "is not", null)).execute();
+        const { numDeletedRows } = await db.deleteFrom("messages").where("group_id", "=", groupId).where("number", "<=", last.number).executeTakeFirst();
+        count += Number(numDeletedRows);
+        await touch(groupId, answers.map(({ id }) => id));
+      }
+      const old = await all.select(["id", "file_id", "text"]).where("file_id", "is not", null).orderBy("number", "desc").offset(photos).execute();
+      if (old.length > 0) {
+        // Without the photo, nothing is left of them to show above an answer.
+        const empty = old.flatMap(({ id, text }) => (text === "" ? [id] : []));
+        const answers = await repliesTo(empty);
+        if (answers.length > 0) await db.updateTable("messages").set({ reply_to_id: null }).where("id", "in", answers).execute();
+        await db.deleteFrom("files").where("id", "in", old.flatMap(({ file_id }) => (file_id ? [file_id] : []))).execute();
+        await touch(groupId, [...new Set([...old.map(({ id }) => id), ...answers, ...(await repliesTo(old.map(({ id }) => id)))])]);
+      }
+      return count + old.length;
+    },
+
+    async listOfAuthor(groupId, userId) {
+      const own = rows().where("one.group_id", "=", groupId).where("one.author_id", "=", userId).where("one.kind", "<>", "notice").where("one.deleted_at", "is", null);
+      return read(await own.orderBy("one.number").execute());
+    },
     async forgetPerson(groupId, userId, now) {
       const written = await db.selectFrom("messages").select("id").where("group_id", "=", groupId).where("author_id", "=", userId).where("kind", "<>", "notice").execute();
       if (written.length > 0) await empty(groupId, written.map(({ id }) => id), now);

@@ -9,6 +9,7 @@ import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
 import { MemoryRealtimeBroadcaster } from "../../src/adapters/memory/realtime-broadcaster.ts";
 import { limits } from "../../src/limits/limits.ts";
 import type { BackgroundTasks } from "../../src/ports/background-tasks.ts";
+import type { Database } from "../../src/ports/database.ts";
 import type { RealtimeBroadcaster } from "../../src/ports/realtime-broadcaster.ts";
 import { BACKGROUND_TASKS } from "../../src/ports/tokens.ts";
 import type { Device } from "../helpers/devices.ts";
@@ -26,11 +27,13 @@ let [tisha, rafi]: Device[] = [];
 let group: string;
 const saved = structuredClone(limits);
 
+let database: Database;
 async function start(broadcaster: RealtimeBroadcaster) {
   // These tests do much in a second.
   for (const limit of Object.values(limits)) if (limit.name !== "typing:person") Object.assign(limit, { max: 1_000_000 });
   const auth = new MemoryAuthProvider();
-  app = await startApp({ database: createMemoryDatabase(), auth, live: broadcaster });
+  database = createMemoryDatabase();
+  app = await startApp({ database, auth, live: broadcaster });
   [tisha, rafi] = [await signedIn(app, auth, "tisha"), await signedIn(app, auth, "rafi")];
   for (const [device, name] of [[tisha, "Tisha"], [rafi, "Rafi"]] as const) await device.send("patch", "/me", { name });
   group = await makeGroup(tisha, rafi);
@@ -253,6 +256,21 @@ describe("the chat of two people", () => {
     expect(two.shown()[0]).toBe("m21");
     await two.room.loadOlder();
     expect([two.shown()[0], two.shown().length, two.room.getState().hasOlder]).toEqual(["first", 70, false]);
+  });
+
+  it("knows when the start of the chat was deleted to make room, also after a live message", async () => {
+    for (let number = 1; number <= 8; number++) await say(tisha!, group, `m${number}`);
+    const two = await openApp(rafi!);
+    await two.room.catchUp();
+    expect(two.room.getState().isTrimmed).toBe(false);
+    await database.change(group, ({ messages }) => messages.trim(group, { messages: 5, photos: 1 }));
+    two.room.open();
+    await isLive(two);
+    await two.room.catchUp();
+    await say(tisha!, group, "live one");
+    await vi.waitFor(() => expect(two.shown()).toEqual(["m4", "m5", "m6", "m7", "m8", "live one"]));
+    expect(two.room.getState()).toMatchObject({ isTrimmed: true, hasOlder: false });
+    two.room.stop();
   });
 
   it("still loads the past after live messages, also when the app was closed in between", async () => {

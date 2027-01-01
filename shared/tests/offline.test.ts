@@ -225,7 +225,7 @@ describe("the pages without internet", () => {
     play("entry.add", { kind: "spending", amount: 100, currency: "BDT", day: "2027-01-30", note: "Coffee shop" });
     const found = searchAnswer(data, viewer("2027-01-31"), "SHOP");
     expect([found.todos.length, found.projects.length, found.habits.length, found.entries.length]).toEqual([1, 1, 1, 1]);
-    expect(searchAnswer(data, viewer("2027-01-31"), "tea")).toEqual({ todos: [], projects: [], habits: [], entries: [] });
+    expect(searchAnswer(data, viewer("2027-01-31"), "tea")).toEqual({ todos: [], projects: [], habits: [], entries: [], groups: [] });
 
     const calendar = calendarAnswer(data, viewer("2027-01-31"), "2027-02-01", "2027-02-28");
     expect(calendar.todos.map((one) => one.id)).toEqual([id]);

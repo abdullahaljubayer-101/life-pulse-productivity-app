@@ -57,6 +57,8 @@ export interface ChatRoomState extends SavedChat {
   online: string[];
   typing: string[];
   room: Seen["room"];
+  /** What was before the first message was deleted to make room. */
+  isTrimmed: boolean;
   /** The person is not in the group any more, or the group is gone. */
   isOver: boolean;
 }
@@ -118,6 +120,7 @@ export class ChatRoom {
       online: [],
       typing: [],
       room: { messages: "enough", photos: "enough" },
+      isTrimmed: false,
       isOver: false,
     };
     this.readUpTo = this.state.reads.find(({ personId }) => personId === parts.myId)?.number ?? 0;
@@ -453,7 +456,7 @@ export class ChatRoom {
     const shown = isNews && this.state.hasOlder && oldest ? messages.filter(({ number }) => number >= oldest.number) : messages;
     const all = merge(this.state.messages, shown).filter(({ number }) => number >= firstNumber);
     this.show(
-      { messages: all, change: Math.max(change, this.state.change), isLoaded: true, hasOlder: isNews ? this.state.hasOlder && (all[0]?.number ?? 0) > firstNumber : hasMore },
+      { messages: all, change: Math.max(change, this.state.change), isLoaded: true, isTrimmed: firstNumber === 0 ? this.state.isTrimmed : firstNumber > 1, hasOlder: isNews ? this.state.hasOlder && (all[0]?.number ?? 0) > firstNumber : hasMore },
       true,
     );
     if (isNews && messages.some(({ kind }) => kind === "notice")) this.parts.onGroupChanged?.();

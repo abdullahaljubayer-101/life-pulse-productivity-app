@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { profileSchema } from "./account.ts";
+import { messageSchema } from "./chat.ts";
 import { habitDaysSchema, habitSchema } from "./habit.ts";
 import { budgetSchema, entrySchema } from "./money.ts";
 import { moneyCategorySchema, projectSchema, todoSchema } from "./todo.ts";
@@ -23,6 +24,20 @@ export const exportSchema = z.object({
     budgets: z.array(budgetSchema),
     categories: z.array(moneyCategorySchema.omit({ id: true })),
   }),
+  /** What the person has in each group, and nothing of the others. */
+  groups: z.array(
+    z.object({
+      name: z.string(),
+      isOwner: z.boolean(),
+      isSample: z.boolean(),
+      joinedAt: z.iso.datetime(),
+      messages: z.array(messageSchema.pick({ text: true, createdAt: true, editedAt: true }).extend({ hasPhoto: z.boolean() })),
+      /** The ones that the person has shared. */
+      projects: z.array(projectSchema),
+      /** The ones that the person has added, or has to do. */
+      todos: z.array(todoSchema),
+    }),
+  ),
 });
 
 export type Export = z.infer<typeof exportSchema>;

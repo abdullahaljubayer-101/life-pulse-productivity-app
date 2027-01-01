@@ -93,6 +93,16 @@ export function describeGroups(current: () => Database) {
       expect(await groups.findByCode("SECOND")).toBeNull();
     });
 
+    it("lose a link that is over, and keep one that still works", async () => {
+      const { groups } = own();
+      const other = aGroup({ name: "Football" });
+      await groups.add(other, [{ userId: tisha!.id, role: "owner", joinedAt: noon }]);
+      await groups.setInvite({ groupId: group.id, code: "OVER", expiresAt: minutesLater(60) });
+      await groups.setInvite({ groupId: other.id, code: "WORKS", expiresAt: minutesLater(61) });
+      expect(await groups.removeOverInvites(minutesLater(60))).toBe(1);
+      expect([await groups.findByCode("OVER"), (await groups.findByCode("WORKS"))?.groupId]).toEqual([null, other.id]);
+    });
+
     it("own projects and to-dos, which members see next to their own ones", async () => {
       const { projects, todos } = own();
       const [shared, mine] = [aProject(group, { name: "Cup", sharedBy: rafi!.id, deadline: "2027-02-01" }), aProject(tisha!, { name: "Cupboard", deadline: "2027-02-02" })];

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { groupSchema } from "./group.ts";
 import { habitDaysSchema, habitSchema } from "./habit.ts";
 import { daySchema } from "./inputs.ts";
 import { entrySchema, moneyOverviewSchema } from "./money.ts";
@@ -41,6 +42,7 @@ export const searchSchema = z.object({
   projects: z.array(projectSchema),
   habits: z.array(habitSchema),
   entries: z.array(entrySchema),
+  groups: z.array(groupSchema),
 });
 
 /** What "Remove the sample data" would delete. `changed` are the ones that the person has changed or ticked off. */

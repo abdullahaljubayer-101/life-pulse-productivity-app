@@ -29,6 +29,7 @@ function DeleteForm() {
   return (
     <>
       <AppText>{accountTexts.deleteAccount}</AppText>
+      <AppText>{accountTexts.deleteInGroups}</AppText>
       <AppText>{accountTexts.deleteKeepsLogin}</AppText>
       <TextField label="Your password" {...inputs.password} {...form.field("password")} />
       <FormEnd button="Delete everything" look="danger" form={form} />

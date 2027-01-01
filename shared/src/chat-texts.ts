@@ -1,5 +1,5 @@
 import type { ChatRoomState, WaitingMessage } from "./chat-room.ts";
-import { hoursToEdit, type Chat, type Message, type RoomLeft, roomTexts } from "./chat.ts";
+import { hoursToEdit, mostChatPhotos, mostMessages, type Chat, type Message, type RoomLeft, roomTexts } from "./chat.ts";
 import { dayIn, dayText, timeIn, timeText, type Day } from "./days.ts";
 import { membersText } from "./group-texts.ts";
 import type { Group, Member } from "./group.ts";
@@ -10,6 +10,8 @@ export const chatTexts = {
   sampleReplies: "Sample members send ready-made replies.",
   deleted: "Deleted message",
   deletedAccount: "Deleted account",
+  gonePhoto: "This photo was deleted to make room for new ones.",
+  trimmed: `This is the start. A chat keeps its newest ${mostMessages.toLocaleString("en")} messages and ${mostChatPhotos} photos.`,
   over: "You are not in this group any more, or it was deleted.",
   noInternet: "No connection to the server. New messages come as soon as it is back.",
   slow: "Live messages are off right now. New ones come every 15 seconds.",
@@ -57,9 +59,13 @@ export function noticeText({ notice, author, text }: Pick<Message, "notice" | "a
   }
 }
 
+/** Its photo was deleted at night, and it had no words. */
+export const isGonePhoto = ({ kind, text, photo, isDeleted }: Pick<Message, "kind" | "text" | "photo" | "isDeleted">): boolean => kind === "text" && !text && !photo && !isDeleted;
+
 /** One line for a message, where there is no room for more. */
-export function shortMessage({ text, hasPhoto, isDeleted, todo }: { text: string; hasPhoto: boolean; isDeleted: boolean; todo?: Message["todo"] }): string {
+export function shortMessage({ kind, text, hasPhoto, isDeleted, todo }: { kind?: Message["kind"]; text: string; hasPhoto: boolean; isDeleted: boolean; todo?: Message["todo"] }): string {
   if (isDeleted) return chatTexts.deleted;
+  if (kind === "text") return text || "Photo";
   return text || (hasPhoto ? "Photo" : todo ? `To-do: ${todo.title}` : "To-do");
 }
 /** The last message of a chat on Groups and Home, like "Rafi: I found a bus". */

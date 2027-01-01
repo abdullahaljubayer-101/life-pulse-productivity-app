@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import type { INestApplication } from "@nestjs/common";
 import {
-  calendarSchema, categoriesSchema, groupRoom, homeSchema, newId, projectPageSchema, projectSchema, projectsSchema, searchSchema, stoppedSharingSchema,
+  calendarSchema, categoriesSchema, exportSchema, groupRoom, homeSchema, newId, projectPageSchema, projectSchema, projectsSchema, searchSchema, stoppedSharingSchema,
   todoSchema, todosSchema, type Project, type Todo,
 } from "@life-pulse/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
 import type { Database } from "../../src/ports/database.ts";
 import { openBrowser, openPhone, refusalOf, type Device } from "../helpers/devices.ts";
 import { idOf, makeGroup } from "../helpers/groups.ts";
+import { say } from "../helpers/messages.ts";
 import { aProject, aTodo } from "../helpers/todos.ts";
 import { noon } from "../helpers/people.ts";
 import { signedIn } from "../helpers/signed-in.ts";
@@ -139,6 +140,24 @@ describe("the to-dos of a shared project", () => {
     for (const device of [tisha, rafi, stranger]) expect(await shown(device)).toEqual([[], [], []]);
     const found = async (device: Device) => titles(searchSchema.parse((await device.send("get", "/search?text=bus")).body).todos);
     expect([await found(tisha), await found(stranger)]).toEqual([["Book the bus"], []]);
+    const groupsWith = async (device: Device) => searchSchema.parse((await device.send("get", "/search?text=weekEND")).body).groups.filter(({ isSample }) => !isSample).map(({ name, members }) => [name, members.length]);
+    expect([await groupsWith(tisha), await groupsWith(stranger)]).toEqual([[["Weekend Team", 3]], []]);
+  });
+
+  it("come with the download of who has shared, added or has to do something, and with the own messages", async () => {
+    const { id } = await rafisTrip();
+    await add(tisha, { title: "Book the bus", projectId: id, assigneeId: await idOf(nadia) });
+    await say(tisha, group, "I have a bus");
+    await say(rafi, group, "Thank you");
+    const groupOf = async (device: Device) => {
+      const { groups } = exportSchema.parse((await device.send("get", "/me/export")).body);
+      return groups.filter(({ isSample }) => !isSample).map(({ name, isOwner, messages, projects, todos }) => ({ name, isOwner, messages: messages.map(({ text }) => text), projects: projects.map((one) => one.name), todos: titles(todos) }));
+    };
+    const name = "Weekend Team";
+    expect(await groupOf(tisha)).toEqual([{ name, isOwner: true, messages: ["I have a bus"], projects: [], todos: ["Book the bus"] }]);
+    expect(await groupOf(nadia)).toEqual([{ name, isOwner: false, messages: [], projects: [], todos: ["Book the bus"] }]);
+    expect(await groupOf(rafi)).toMatchObject([{ name, messages: ["Thank you"], projects: [expect.any(String)] }]);
+    expect(await groupOf(stranger)).toEqual([]);
   });
 
   it("can only be given to somebody of the group", async () => {

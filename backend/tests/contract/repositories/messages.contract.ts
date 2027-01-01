@@ -182,6 +182,52 @@ export function describeMessages(current: () => Database) {
       expect(await own().messages.find(other.id, inOther)).toMatchObject({ text: "d", author: { id: rafi.id } });
     });
 
+    it("make room: only the newest ones of a group stay, and words stay without their old photo", async () => {
+      const withPhoto = async (author: User, text: string) => {
+        const id = randomUUID();
+        const file = { id, ownerId: group.id, storageKey: `groups/${id}`, type: "image/webp", size: 10, width: 4, height: 3, createdAt: noon };
+        await own().files.add(file);
+        return [await write(author, text, { fileId: file.id }), file] as const;
+      };
+      const [gone, goneFile] = await withPhoto(rafi, "gone");
+      const second = await write(tisha, "gone too");
+      const answer = await write(tisha, "I answer", { replyToId: gone });
+      const [words, wordsFile] = await withPhoto(rafi, "with words");
+      const [silent, silentFile] = await withPhoto(rafi, "");
+      const toSilent = await write(tisha, "Nice", { replyToId: silent });
+      const [newest] = await withPhoto(tisha, "");
+      await current().change(group.id, (now) => now.messages.react(group.id, second, rafi.id, "👍", true));
+      await write(rafi, "elsewhere", { groupId: other.id });
+      const { change } = await own().messages.stateOf(group.id);
+
+      expect(await own().messages.listFull({ messages: 7, photos: 4 })).toEqual([]);
+      for (const most of [{ messages: 6, photos: 9 }, { messages: 9, photos: 3 }]) expect(await own().messages.listFull(most)).toEqual([group.id]);
+      expect(await current().change(group.id, (now) => now.messages.trim(group.id, { messages: 5, photos: 1 }))).toBe(4);
+
+      expect((await own().messages.listBefore(group.id, null, 50)).map(({ number, text, photo }) => [number, text, photo !== null])).toEqual([
+        [3, "I answer", false], [4, "with words", false], [5, "", false], [6, "Nice", false], [7, "", true],
+      ]);
+      expect([(await find(answer)).replyTo, (await find(toSilent)).replyTo]).toEqual([null, null]);
+      expect(await own().messages.stateOf(group.id)).toMatchObject({ number: 7, firstNumber: 3 });
+      // The apps hear of every message that looks different now.
+      expect((await own().messages.listSince(group.id, change, 50)).map(({ id }) => id).sort()).toEqual([answer, words, silent, toSilent].sort());
+      expect((await own().files.listToRemove(minutesLater(60), 10)).sort()).toEqual([goneFile, wordsFile, silentFile].map(({ storageKey }) => storageKey).sort());
+      expect((await find(newest)).photo).not.toBeNull();
+      expect(await current().change(group.id, (now) => now.messages.trim(group.id, { messages: 5, photos: 1 }))).toBe(0);
+      expect(await own().messages.find(other.id, (await own().messages.listBefore(other.id, null, 1))[0]!.id)).toMatchObject({ text: "elsewhere" });
+    });
+
+    it("can be listed for one person, without notices and deleted ones", async () => {
+      const first = await write(tisha, "one");
+      await write(rafi, "two");
+      const deleted = await write(tisha, "three");
+      await write(tisha, "", { kind: "notice", notice: "made" });
+      await write(tisha, "elsewhere", { groupId: other.id });
+      await write(tisha, "four");
+      await current().change(group.id, (now) => now.messages.empty(group.id, [deleted], noon));
+      expect((await own().messages.listOfAuthor(group.id, tisha.id)).map(({ id, text }) => [id === first, text])).toEqual([[true, "one"], [false, "four"]]);
+    });
+
     it("go with their group", async () => {
       const id = await write(tisha, "one");
       await write(tisha, "two", { replyToId: id });

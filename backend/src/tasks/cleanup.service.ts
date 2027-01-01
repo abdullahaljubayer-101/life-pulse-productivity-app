@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { longestWaitInDays } from "@life-pulse/shared";
 import { describeError } from "../common/errors/describe-error.ts";
 import { FilesService } from "../files/files.service.ts";
+import { mostInChat } from "../limits/limits.ts";
 import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 
@@ -48,11 +49,13 @@ export class CleanupService {
   }
 
   private async removeEverythingOver(): Promise<void> {
-    const { emailCodes, rateLimits, sessions, sync } = this.database.repositories;
+    const { emailCodes, groups, rateLimits, sessions, sync } = this.database.repositories;
     const now = new Date();
     const removed = {
       visits: await this.try("visits", () => this.removeEndedVisits(now)),
       sessions: await this.try("sessions", () => sessions.removeExpired(now)),
+      invites: await this.try("invites", () => groups.removeOverInvites(now)),
+      messages: await this.try("messages", () => this.trimChats()),
       codes: await this.try("codes", () => emailCodes.removeExpired(now)),
       limits: await this.try("limits", () => rateLimits.deleteExpired(now)),
       changes: await this.try("changes", () => sync.forgetChanges(new Date(now.getTime() - days(daysToRememberChanges)))),
@@ -71,6 +74,15 @@ export class CleanupService {
       count += removed;
       if (removed < visitsInOneStep) return count;
     }
+  }
+
+  /** One group after the other, because nobody can write in a group while its old messages go. */
+  private async trimChats(): Promise<number> {
+    let count = 0;
+    for (const groupId of await this.database.repositories.messages.listFull(mostInChat)) {
+      count += await this.database.change(groupId, (own) => own.messages.trim(groupId, mostInChat));
+    }
+    return count;
   }
 
   /** One step that fails does not stop the others. */

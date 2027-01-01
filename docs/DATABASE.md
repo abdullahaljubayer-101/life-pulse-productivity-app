@@ -87,7 +87,7 @@ The phone asks for everything that is new since its last time.
 
 ## Deleting
 
-A deleted account takes everything with it. In groups with other people, its messages stay as "Deleted message" without a name, and the oldest member becomes the owner. When the row of a file goes, for whatever reason, the database puts its key on the list `file_removals`, and the file is then removed from the storage. What fails is tried again by the nightly job. A new photo is on this list too until its row is saved, so an upload that stops in the middle leaves nothing behind.
+A deleted account takes everything with it. In groups with other people, its messages stay as "Deleted message" without a name, and the oldest member becomes the owner. When the row of a file goes, for whatever reason, the database puts its key on the list `file_removals`, and the file is then removed from the storage. What fails is tried again by the nightly job. This job also keeps only the newest 2,000 messages and 200 photos of each group, and removes invite links that are over. A new photo is on this list too until its row is saved, so an upload that stops in the middle leaves nothing behind.
 
 ## How much fits
 

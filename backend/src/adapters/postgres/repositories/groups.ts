@@ -166,6 +166,10 @@ export function createGroupRepository(db: Kysely<Tables>): GroupRepository {
     async removeInvite(groupId) {
       await db.deleteFrom("group_invites").where("group_id", "=", groupId).execute();
     },
+    async removeOverInvites(now) {
+      const { numDeletedRows } = await db.deleteFrom("group_invites").where("expires_at", "<=", now).executeTakeFirst();
+      return Number(numDeletedRows);
+    },
   };
 }
 

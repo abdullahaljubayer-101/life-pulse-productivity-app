@@ -70,6 +70,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
         {group.isSample && <p className="pb-2 text-center text-sm text-quiet-text">{chatTexts.sampleReplies}</p>}
         {!state.isLoaded && (state.problem ? <NotLoaded text={state.problem.message} onTryAgain={tryAgain} /> : <Loading text="Loading the messages" />)}
         {state.isLoaded && lines.length === 0 && <p className="py-6 text-center text-quiet-text">{chatTexts.empty}</p>}
+        {state.isTrimmed && !state.hasOlder && <p className="py-2 text-center text-sm text-quiet-text">{chatTexts.trimmed}</p>}
         <ol aria-label="Messages" className="flex flex-col">
           {lines.map((line) => {
             switch (line.kind) {

@@ -203,6 +203,17 @@ describe("the chat of a group", () => {
     expect(sentTo(api, /read$/).map(({ body }) => body)).toEqual([{ number: 60 }]);
   });
 
+  it("says at its start that older messages and photos were deleted to make room", async () => {
+    const { id, say, plans } = start();
+    for (let number = 1; number <= 3; number++) say(rafi, `m${number}`);
+    say(rafi, "");
+    plans.messages.splice(0, 2);
+    await openChat(id);
+    expect(await screen.findByText("This is the start. A chat keeps its newest 2,000 messages and 200 photos.")).toBeTruthy();
+    expect(screen.getByText("This photo was deleted to make room for new ones.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More for the message of Rafi: Photo" })).toBeTruthy();
+  });
+
   it("says what is wrong when nothing comes, and tries again", async () => {
     const { api, id, say } = start();
     say(rafi, "Hello");

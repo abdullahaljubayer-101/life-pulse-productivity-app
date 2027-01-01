@@ -269,6 +269,7 @@ export function searchAnswer(data: PlanData, viewer: Viewer, text: string): Foun
     projects: projectsOf(data, ({ name }) => has(name)).sort(newestFirst).slice(0, mostFound),
     habits: habitsOf(data, viewer, ({ name }) => has(name)).sort((a, b) => Number(a.stoppedAt !== null) - Number(b.stoppedAt !== null) || newestFirst(a, b)).slice(0, mostFound),
     entries: entries.sort((a, b) => compare(b.day, a.day) || newestFirst(a, b)).slice(0, mostFound),
+    groups: groupsAnswer(data).groups.filter(({ name }) => has(name)).slice(0, mostFound),
   };
 }
 

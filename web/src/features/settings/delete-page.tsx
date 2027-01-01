@@ -25,6 +25,7 @@ export function DeletePage() {
       ) : (
         <form {...form} className="flex max-w-md flex-col gap-5 px-1">
           <p>{accountTexts.deleteAccount}</p>
+          <p>{accountTexts.deleteInGroups}</p>
           <p>{accountTexts.deleteKeepsLogin}</p>
           <TextField label="Your password" name="password" type="password" autoComplete="current-password" error={errors.password} />
           <FormEnd button="Delete everything" look="danger" message={message} isSending={isSending} />

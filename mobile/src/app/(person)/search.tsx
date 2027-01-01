@@ -1,5 +1,5 @@
-import { dayIn, daysLeftText, maxLengths, planTexts, searchAnswer, sections, type Day, type Found, type Project } from "@life-pulse/shared";
-import { useRouter } from "expo-router";
+import { dayIn, daysLeftText, maxLengths, membersText, planTexts, searchAnswer, sections, type Found } from "@life-pulse/shared";
+import { useRouter, type Href } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -56,13 +56,18 @@ function Results({ text }: { text: string }) {
   );
 }
 
-function Lists({ found: { todos, projects, habits, entries } }: { found: Found }) {
+function Lists({ found: { todos, projects, habits, entries, groups } }: { found: Found }) {
   const { timeZone } = useProfile();
   const today = dayIn(timeZone, new Date());
   return (
     <>
       <TodoList name={sections.todos.name} todos={todos} now={todos} />
-      {projects.length > 0 && <ProjectRows projects={projects} today={today} />}
+      {projects.length > 0 && (
+        <LinkRows
+          name={sections.projects.name}
+          rows={projects.map(({ id, name, deadline, finishedAt }) => ({ id, name, detail: finishedAt ? "Finished" : deadline && daysLeftText(deadline, today), to: `/projects/${id}` }))}
+        />
+      )}
       <HabitRows name={sections.habits.name} habits={habits} />
       {entries.length > 0 && (
         <View className="px-1">
@@ -74,36 +79,42 @@ function Lists({ found: { todos, projects, habits, entries } }: { found: Found }
           ))}
         </View>
       )}
+      {groups.length > 0 && (
+        <LinkRows name={sections.groups.name} rows={groups.map(({ id, name, members }) => ({ id, name, detail: membersText(members.length), to: `/groups/${id}/chat` }))} />
+      )}
     </>
   );
 }
 
-function ProjectRows({ projects, today }: { projects: Project[]; today: Day }) {
+interface LinkRow {
+  id: string;
+  name: string;
+  detail: string | null;
+  to: Href;
+}
+function LinkRows({ name: title, rows }: { name: string; rows: LinkRow[] }) {
   const router = useRouter();
   return (
     <View className="px-1 pb-3">
       <AppText accessibilityRole="header" weight="semibold" className="pb-1 text-xl">
-        {sections.projects.name}
+        {title}
       </AppText>
-      {projects.map(({ id, name, deadline, finishedAt }) => {
-        const detail = finishedAt ? "Finished" : deadline && daysLeftText(deadline, today);
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="link"
-            accessibilityLabel={detail ? `${name}, ${detail}` : name}
-            onPress={() => router.push(`/projects/${id}`)}
-            className="min-h-14 justify-center border-b border-line py-2 active:opacity-70"
-          >
-            <AppText weight="medium">{name}</AppText>
-            {detail && (
-              <AppText color="quiet" className="text-sm">
-                {detail}
-              </AppText>
-            )}
-          </Pressable>
-        );
-      })}
+      {rows.map(({ id, name, detail, to }) => (
+        <Pressable
+          key={id}
+          accessibilityRole="link"
+          accessibilityLabel={detail ? `${name}, ${detail}` : name}
+          onPress={() => router.push(to)}
+          className="min-h-14 justify-center border-b border-line py-2 active:opacity-70"
+        >
+          <AppText weight="medium">{name}</AppText>
+          {detail && (
+            <AppText color="quiet" className="text-sm">
+              {detail}
+            </AppText>
+          )}
+        </Pressable>
+      ))}
     </View>
   );
 }

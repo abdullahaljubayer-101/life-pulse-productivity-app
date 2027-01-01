@@ -59,6 +59,10 @@ export const messageSchema = z.object({
   isDeleted: z.boolean(),
 });
 
+/** A group keeps this much of its chat. The older ones are deleted at night. */
+export const mostMessages = 2000;
+export const mostChatPhotos = 200;
+
 /** Either one part of the past, or everything that has changed since the `change` in the question. */
 export const messagesSchema = z.object({
   /** The oldest one is first. */

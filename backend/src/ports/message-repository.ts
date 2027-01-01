@@ -54,6 +54,11 @@ export interface OwnChat extends ChatState {
   last: StoredMessage | null;
 }
 
+export interface MostInChat {
+  messages: number;
+  photos: number;
+}
+
 export interface FilledChat {
   messages: NewStoredMessage[];
   reactions: { messageId: string; userId: string; emoji: ReactionEmoji }[];
@@ -92,6 +97,15 @@ export interface MessageRepository {
   /** How far each member has read. */
   listReads(groupId: string): Promise<{ userId: string; number: number }[]>;
 
+  /** The groups with more than this. */
+  listFull(most: MostInChat): Promise<string[]>;
+  /**
+   * Only the newest ones stay. Of a message whose photo goes, the words stay. Returns how many messages and photos went.
+   */
+  trim(groupId: string, most: MostInChat): Promise<number>;
+
+  /** Everything that this person has written in the group and not deleted, with the oldest first. */
+  listOfAuthor(groupId: string, userId: string): Promise<StoredMessage[]>;
   /** Empties what this person has written in the group, and takes their reactions and their name out of it. */
   forgetPerson(groupId: string, userId: string, now: Date): Promise<void>;
   /** The groups where something of this person is left, also those that they are not in any more. */

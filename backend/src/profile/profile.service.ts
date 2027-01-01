@@ -12,6 +12,7 @@ import { toEntry } from "../money/entry-answers.ts";
 import type { BackgroundTasks } from "../ports/background-tasks.ts";
 import type { Database } from "../ports/database.ts";
 import { BACKGROUND_TASKS, DATABASE } from "../ports/tokens.ts";
+import type { TodoWithNames } from "../ports/todo-repository.ts";
 import type { User } from "../ports/user-repository.ts";
 import { toProject } from "../projects/project-answers.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
@@ -124,7 +125,30 @@ export class ProfileService {
         budgets: (await money.listBudgets(user.id)).map(({ month, amount, currency }) => ({ month, amount, currency })),
         categories: allCategories.flatMap(({ kind, name }) => (kind === "todo" ? [] : [{ kind, name }])),
       },
+      groups: await this.exportGroups(user),
     };
+  }
+
+  /** Only what is theirs. What others have written and shared belongs to the others. */
+  private async exportGroups(user: User): Promise<Export["groups"]> {
+    const { groups, messages, projects, todos } = this.database.repositories;
+    const own = await groups.listOwn(user.id);
+    const viewer = { user, groups: own };
+    const all: Export["groups"] = [];
+    for (const { id, name, role, isSample, joinedAt } of own) {
+      const written = await messages.listOfAuthor(id, user.id);
+      const isMine = ({ addedBy, assignee }: TodoWithNames) => addedBy === user.id || assignee?.id === user.id;
+      all.push({
+        name,
+        isOwner: role === "owner",
+        isSample,
+        joinedAt: joinedAt.toISOString(),
+        messages: written.map(({ text, photo, createdAt, editedAt }) => ({ text, hasPhoto: photo !== null, createdAt: createdAt.toISOString(), editedAt: editedAt?.toISOString() ?? null })),
+        projects: (await projects.list([id])).map(toProject(viewer)).filter(({ sharedBy }) => sharedBy?.id === user.id),
+        todos: (await todos.listAll(id)).filter(isMine).map(toTodo(viewer)),
+      });
+    }
+    return all;
   }
 
   /** Removes everything in Life Pulse. The login stays, because my other apps use it too. */

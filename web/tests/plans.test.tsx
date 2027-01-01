@@ -1,7 +1,7 @@
 import { addDays, dayIn, type Project, type Todo } from "@life-pulse/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aProject, aStep, aTodo } from "../../shared/tests/fake-plans.ts";
+import { aGroup, aProject, aStep, aTodo } from "../../shared/tests/fake-plans.ts";
 import { errorOf, follow, heading, press, type } from "./helpers.ts";
 import { fakeApi, held, nadia, ok, openApp, refused, tisha, type Answer } from "./open-app.tsx";
 
@@ -300,6 +300,15 @@ describe("the search", () => {
     expect(screen.queryByText("Walk")).toBeNull();
     type("What are you looking for?", "xyz");
     expect(await screen.findByText("Nothing found")).toBeTruthy();
+  });
+
+  it("finds a group by its name, and opens its chat", async () => {
+    const { plans } = await open("/search");
+    plans.groups = [aGroup()];
+    await heading("Search");
+    type("What are you looking for?", "week");
+    const link = await screen.findByRole("link", { name: /^Weekend Team/ });
+    expect(link.getAttribute("href")).toBe(`/groups/${plans.groups[0]!.group.id}/chat`);
   });
 });
 
