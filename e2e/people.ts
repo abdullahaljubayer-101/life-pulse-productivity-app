@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { expect, type APIRequestContext } from "@playwright/test";
 
 /** Who uses the browser. Made once for each run by people.setup.ts, for tests that change nothing about them. */
@@ -17,7 +17,8 @@ const mailbox = "../backend/.emails";
 /** The newest code for this address. Without a mail account, the API writes its emails into a folder. */
 export async function codeFor(email: string, sent = 1): Promise<string> {
   const find = () => {
-    const files = readdirSync(mailbox).filter((name) => name.endsWith(".json")).sort();
+    // The folder comes with the first email.
+    const files = (existsSync(mailbox) ? readdirSync(mailbox) : []).filter((name) => name.endsWith(".json")).sort();
     const emails = files.map((name) => JSON.parse(readFileSync(`${mailbox}/${name}`, "utf8")) as { to: string; subject: string });
     return emails.filter(({ to, subject }) => to === email && /^\d{6} /.test(subject));
   };

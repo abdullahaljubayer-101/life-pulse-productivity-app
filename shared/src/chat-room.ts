@@ -93,8 +93,8 @@ export class ChatRoom {
   private connection: LiveConnection | null = null;
   private channel: string | null = null;
   private failures = 0;
-  private readonly timers: Record<"seen" | "ask" | "connect" | "renew" | "typing" | "send", number | undefined> = {
-    seen: undefined, ask: undefined, connect: undefined, renew: undefined, typing: undefined, send: undefined,
+  private readonly timers: Record<"seen" | "ask" | "connect" | "renew" | "typing" | "read" | "send", number | undefined> = {
+    seen: undefined, ask: undefined, connect: undefined, renew: undefined, typing: undefined, read: undefined, send: undefined,
   };
   private readonly typingUntil = new Map<string, number>();
   private lastTyping = 0;
@@ -103,6 +103,8 @@ export class ChatRoom {
   private sending: Promise<void> | null = null;
   private sendFailures = 0;
   private readUpTo = 0;
+  /** What the API knows of it. */
+  private toldUpTo = 0;
   /** Goes up with each opening and closing, so a late answer of before does nothing. */
   private round = 0;
 
@@ -123,7 +125,7 @@ export class ChatRoom {
       isTrimmed: false,
       isOver: false,
     };
-    this.readUpTo = this.state.reads.find(({ personId }) => personId === parts.myId)?.number ?? 0;
+    this.readUpTo = this.toldUpTo = this.state.reads.find(({ personId }) => personId === parts.myId)?.number ?? 0;
   }
 
   readonly getState = (): ChatRoomState => this.state;
@@ -156,13 +158,16 @@ export class ChatRoom {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.round += 1;
-    for (const name of ["seen", "ask", "connect", "renew", "typing"] as const) this.stopTimer(name);
+    void this.tellRead();
+    for (const name of ["seen", "ask", "connect", "renew", "typing", "read"] as const) this.stopTimer(name);
     this.disconnect();
     this.typingUntil.clear();
     this.show({ online: [], typing: [] });
   }
   /** For ever, for example when somebody logs out. */
   stop(): void {
+    this.toldUpTo = this.readUpTo;
+    this.stopTimer("read");
     this.close();
     clearTimeout(this.timers.send);
     this.round += 1;
@@ -246,10 +251,22 @@ export class ChatRoom {
   async read(): Promise<void> {
     const number = this.state.messages.at(-1)?.number ?? 0;
     if (number <= this.readUpTo) return;
-    const before = this.readUpTo;
     this.readUpTo = number;
     this.show({ reads: withRead(this.state.reads, this.parts.myId, number) }, true);
-    await this.parts.ask("PUT", `${this.path}/read`, nothingSchema, { number }).catch(() => (this.readUpTo = before));
+    // In a busy chat, one answer for some seconds is enough. Each of them counts, and everybody hears it.
+    if (this.timers.read === undefined) await this.tellRead();
+  }
+  private async tellRead(): Promise<void> {
+    const before = this.toldUpTo;
+    const number = this.readUpTo;
+    if (number <= before) return;
+    this.toldUpTo = number;
+    this.timers.read = setTimeout(() => {
+      this.timers.read = undefined;
+      void this.tellRead();
+    }, seconds(liveTimes.read));
+    // The next new message tries it again.
+    await this.parts.ask("PUT", `${this.path}/read`, nothingSchema, { number }).catch(() => (this.toldUpTo = this.readUpTo = before));
   }
   /** What was read without internet, if the API does not know it yet. */
   async sendRead(known: number): Promise<void> {
@@ -417,7 +434,7 @@ export class ChatRoom {
   private stopTyping(id: string | undefined): void {
     if (id && this.typingUntil.delete(id)) this.showTyping();
   }
-  private stopTimer(name: "seen" | "ask" | "connect" | "renew" | "typing"): void {
+  private stopTimer(name: keyof typeof this.timers): void {
     clearTimeout(this.timers[name]);
     this.timers[name] = undefined;
   }

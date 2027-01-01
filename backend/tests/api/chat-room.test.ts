@@ -136,6 +136,37 @@ describe("the chat of two people", () => {
     for (const each of [one, two]) each.room.stop();
   });
 
+  it("tells only now and then how far somebody has read in a busy chat, and always the last place", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 20 });
+    const [one, two] = [await openApp(tisha!), await openApp(rafi!)];
+    const told = () => one.net.asked.filter((route) => route === "PUT /read").length;
+    const last = () => one.room.getState().messages.at(-1)!.number;
+    for (const each of [one, two]) each.room.open();
+    await isLive(one);
+    await isLive(two);
+    one.room.subscribe(() => void one.room.read());
+    for (let number = 1; number <= 20; number++) await say(rafi!, group, `Number ${number}`);
+    await vi.waitFor(() => expect(one.shown()).toHaveLength(20));
+    await pass(liveTimes.read + 1);
+    expect(told()).toBeLessThanOrEqual(3);
+    const tishasId = await idOf(tisha!);
+    await vi.waitFor(() => expect(two.room.getState().reads).toContainEqual({ personId: tishasId, number: last() }));
+
+    // Somebody who closes the chat at once has read it too. Somebody who logs out asks nothing any more.
+    await pass(liveTimes.read + 1);
+    await say(rafi!, group, "First");
+    await vi.waitFor(() => expect(one.shown()).toContain("First"));
+    await say(rafi!, group, "Second");
+    await vi.waitFor(() => expect(one.shown()).toContain("Second"));
+    one.room.close();
+    await vi.waitFor(() => expect(two.room.getState().reads).toContainEqual({ personId: tishasId, number: last() }));
+    const before = told();
+    one.room.stop();
+    await pass(liveTimes.read + 1);
+    expect(told()).toBe(before);
+    two.room.stop();
+  });
+
   it("finds by itself what the live channel has lost", async () => {
     const two = await openApp(rafi!);
     two.room.open();

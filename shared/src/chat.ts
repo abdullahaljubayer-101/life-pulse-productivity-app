@@ -166,6 +166,8 @@ export const liveTimes = {
   /** The app tells that somebody looks at the chat. Whoever has not done so for the second time counts as away. */
   seen: 60,
   away: 130,
+  /** How far somebody has read is told at most this often. */
+  read: 2,
   typing: 3,
   /** As long as nobody says so again, the line goes away. */
   typingShown: 6,

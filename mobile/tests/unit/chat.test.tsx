@@ -218,10 +218,11 @@ describe(`the chat on ${Platform.OS}`, () => {
     expect(screen.getByText("Rafi is typing")).toBeTruthy();
     await hear("message", { message: say(rafi, "Are you there?"), last: 2 });
     expect(await screen.findByText("Are you there?")).toBeTruthy();
-    await waitFor(() => expect(sentTo(api, /read$/).at(-1)?.body).toEqual({ number: 2 }));
     const tell = (state: string) => act(() => Promise.resolve(listeners.mock.calls.forEach(([, listener]) => (listener as (state: string) => void)(state))));
     await tell("background");
     expect(mockLive.isClosed).toBe(true);
+    // What was read goes out at most every two seconds, and at the latest here.
+    await waitFor(() => expect(sentTo(api, /read$/).map(({ body }) => body)).toEqual([{ number: 1 }, { number: 2 }]));
     await tell("active");
     await waitFor(() => expect(mockLive.isClosed).toBe(false));
   });
