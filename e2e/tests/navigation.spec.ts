@@ -9,7 +9,7 @@ test("a phone has the bottom bar, and To-dos holds calendar, projects and habits
   await page.getByRole("link", { name: "Open Life Pulse" }).click();
 
   const bar = page.getByRole("navigation", { name: "Main" });
-  await expect(bar.getByRole("link")).toHaveText(["Home", "To-dos", "", "Groups", "Money"]);
+  await expect(bar.getByRole("link")).toHaveText(["Home", "To-dos", "", /^Groups/, "Money"]);
   await expect(bar.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 
   await bar.getByRole("link", { name: "To-dos" }).click();

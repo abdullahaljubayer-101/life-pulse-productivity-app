@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
 import { ask, makeAccount, makeGroup } from "../people.ts";
 
 /** Without the test servers of Supabase, messages come by asking now and then. */
@@ -84,8 +84,17 @@ test("two people chat live: messages, typing, seen, answers, reactions, changes 
 
 test("a lost connection: what somebody writes waits, and nothing of the others is missing after it", async ({ browser }) => {
   test.setTimeout(120_000);
-  const { tisha, rafi, close } = await openChats(browser);
+  const { tisha, rafi, id, close } = await openChats(browser);
+  // "Offline" in a test browser can leave a live connection open that is already there, so this page gets one that the test can close.
+  const live: WebSocketRoute[] = [];
+  await rafi.routeWebSocket(/\/realtime\//, (connection) => {
+    connection.connectToServer();
+    live.push(connection);
+  });
+  await rafi.goto(`/groups/${id}/chat`);
+  if (isLive) await expect(rafi.getByText("2 members, 2 online")).toBeVisible({ timeout: 65_000 });
   await rafi.context().setOffline(true);
+  await Promise.all(live.splice(0).map((connection) => connection.close()));
   await write(rafi, "From the train");
   await expect(rafi.getByText("Waits for the internet")).toBeVisible();
   await write(tisha, "One");
