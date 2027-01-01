@@ -89,6 +89,7 @@ describe("the pages", () => {
     ["/add", "Add"],
     ["/design", "Building blocks"],
     ["/settings", "Settings"],
+    ["/settings/blocked", "Blocked people"],
     ["/settings/categories", "Categories"],
     ["/settings/password", "Change password"],
     ["/settings/delete", "Delete account"],
@@ -116,7 +117,7 @@ const pagesWithoutMenu = [...publicPages, "/join"];
 const privatePages = [
   "/add", "/calendar", "/calendar?day=DAY", "/groups", "/groups/ID", "/groups/ID/chat", "/groups/new", "/habits", "/habits/ID", "/habits/new", "/home", "/join", "/money", "/money/ID", "/money/new",
   "/money?month=MONTH", "/projects", "/projects/ID", "/projects/ID/edit", "/projects/new", "/projects/new?group=ID", "/search",
-  "/settings", "/settings/categories", "/todos", "/todos/ID", "/todos/new", "/todos/new?day=DAY", "/todos/new?project=ID",
+  "/settings", "/settings/blocked", "/settings/categories", "/todos", "/todos/ID", "/todos/new", "/todos/new?day=DAY", "/todos/new?project=ID",
 ];
 /** Without the parts that are different in each run. */
 const withoutIds = (path: string) => path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "ID").replace(/\d{4}-\d\d-\d\d/, "DAY").replace(/\d{4}-\d\d$/, "MONTH");

@@ -155,7 +155,8 @@ function Reactions({ message: { id, reactions }, nameOf, room, className }: { me
               type="button"
               aria-pressed={isOn}
               title={members(people)}
-              aria-label={`${emoji} ${members(people)}`}
+              // The number first, because somebody can say what stands on the button.
+              aria-label={`${emoji} ${people.length}, ${members(people)}`}
               onClick={() => void room.react(id, emoji, !isOn).catch(() => undefined)}
               className="flex min-h-11 cursor-pointer items-center"
             >

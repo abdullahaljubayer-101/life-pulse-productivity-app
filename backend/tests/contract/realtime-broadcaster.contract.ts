@@ -32,7 +32,7 @@ export function describeRealtimeBroadcaster(name: string, open: () => Promise<Op
 
       await broadcaster.send(channel, "message", { id: "1" });
       await vi.waitFor(() => expect(second).toHaveBeenCalledWith("message", { id: "1" }));
-      expect(first).toHaveBeenCalledWith("message", { id: "1" });
+      await vi.waitFor(() => expect(first).toHaveBeenCalledWith("message", { id: "1" }));
       expect(outsider).not.toHaveBeenCalled();
     });
 

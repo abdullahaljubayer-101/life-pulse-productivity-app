@@ -51,7 +51,7 @@ test("two people chat live: messages, typing, seen, answers, reactions, changes 
 
   await more(tisha, "I do");
   await tisha.getByRole("button", { name: "React with 🎉" }).click();
-  await expect(rafi.getByRole("button", { name: "🎉 Tisha" })).toBeVisible(inTime);
+  await expect(rafi.getByRole("button", { name: "🎉 1, Tisha" })).toBeVisible(inTime);
 
   await more(rafi, "I do");
   await rafi.getByRole("button", { name: "Change", exact: true }).click();

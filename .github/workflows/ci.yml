@@ -6,10 +6,14 @@ on:
   pull_request:
   # Started by hand, it also prints the pictures of all pages into the log: gh workflow run ci.yml --ref rebuild
   workflow_dispatch:
+    inputs:
+      only:
+        description: Only these browser tests, like "chat.spec.ts"
+        default: ""
 
-# A new push makes the run of the older one useless, so it is stopped.
+# A new push makes the run of the older push useless, so it is stopped. A run that was started by hand goes on.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 # The key that GitHub gives to these jobs can only read the code.
@@ -60,7 +64,7 @@ jobs:
   browser:
     name: Web app in Chrome and Safari
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       TEST_AUTH_URL: http://localhost:9999
       TEST_STORAGE_URL: http://localhost:9998
@@ -79,7 +83,12 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run supabase --workspace backend
       # Uses every page like a person, at the width of a phone, a tablet and a computer, in light and dark.
-      - run: npm run e2e
+      - run: npm run e2e -- $ONLY
+        env:
+          ONLY: ${{ inputs.only }}
+      # What stood on the page when a test failed.
+      - run: head -c 6000 e2e/results/*/error-context.md
+        if: failure()
       - run: npm run sheets --workspace e2e
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

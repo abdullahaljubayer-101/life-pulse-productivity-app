@@ -111,8 +111,8 @@ describe("the chat of a group", () => {
     let actions = await openActions("Who comes?");
     for (const name of ["Change", "Delete"]) expect(actions.queryByRole("button", { name })).toBeNull();
     fireEvent.click(actions.getByRole("button", { name: "React with 🎉" }));
-    expect(await screen.findByRole("button", { name: "🎉 You", pressed: true })).toBeTruthy();
-    press("🎉 You");
+    expect(await screen.findByRole("button", { name: "🎉 1, You", pressed: true })).toBeTruthy();
+    press("🎉 1, You");
     await waitFor(() => expect(screen.queryByRole("list", { name: "Reactions" })).toBeNull());
 
     actions = await openActions("Who comes?");

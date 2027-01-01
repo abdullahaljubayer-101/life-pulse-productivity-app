@@ -39,11 +39,14 @@ for (const theme of themes) {
   }
 }
 
+/** Chrome on Android needs this word for its keyboard. Safari does not know it, says so, and goes on. */
+const harmless = /^Viewport argument key "interactive-widget" not recognized/;
+
 /** Errors in the console, for example when a page breaks a rule of the Content-Security-Policy. */
 function collectProblems(page: Page): string[] {
   const problems: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error") problems.push(message.text());
+    if (message.type() === "error" && !harmless.test(message.text())) problems.push(message.text());
   });
   page.on("pageerror", (error) => problems.push(error.message));
   return problems;
