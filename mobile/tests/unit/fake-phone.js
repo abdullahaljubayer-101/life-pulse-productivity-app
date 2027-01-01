@@ -58,3 +58,69 @@ modules.ExpoSecureStore = {
   setValueWithKeyAsync: async (value, key) => void safePlace.set(key, value),
   deleteValueWithKeyAsync: async (key) => void safePlace.delete(key),
 };
+
+// The database of the phone is SQLite, and Node has one too. The files are real, so they are still there after a restart.
+const { mkdtempSync, readdirSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
+const databases = mkdtempSync(join(tmpdir(), "life-pulse-"));
+process.on("exit", () => rmSync(databases, { recursive: true, force: true }));
+class NativeDatabase {
+  constructor(path) {
+    this.path = path;
+  }
+  initSync() {
+    this.database = new DatabaseSync(this.path);
+  }
+  execSync(text) {
+    this.database.exec(text);
+  }
+  prepareSync(statement, text) {
+    statement.prepared = this.database.prepare(text);
+    statement.prepared.setReturnArrays(true);
+  }
+  closeSync() {
+    this.database.close();
+  }
+}
+class NativeStatement {
+  runSync(_database, values) {
+    this.rows = this.prepared.all(...Object.values(values));
+    return { lastInsertRowId: 0, changes: 0, firstRowValues: this.rows[0] ?? [] };
+  }
+  getAllSync() {
+    return this.rows.slice(1);
+  }
+  getColumnNamesSync() {
+    return this.prepared.columns().map(({ name }) => name);
+  }
+  finalizeSync() {}
+}
+modules.ExpoSQLite = {
+  forgetFiles: () => {
+    for (const file of readdirSync(databases)) rmSync(join(databases, file));
+    modules.ExpoNetwork.state = { isConnected: true, isInternetReachable: true, type: "WIFI" };
+  },
+  defaultDatabaseDirectory: databases,
+  NativeDatabase,
+  NativeStatement,
+  ensureDatabasePathExistsSync: () => undefined,
+  deleteDatabaseSync: (path) => {
+    for (const file of [path, `${path}-wal`, `${path}-shm`]) rmSync(file, { force: true });
+  },
+};
+
+/** If the phone has internet. A test can take it away. */
+modules.ExpoNetwork = {
+  state: { isConnected: true, isInternetReachable: true, type: "WIFI" },
+  getNetworkStateAsync: async () => modules.ExpoNetwork.state,
+  addListener: (name, listener) => {
+    (listeners[name] ??= new Set()).add(listener);
+    return { remove: () => listeners[name].delete(listener) };
+  },
+  change: (isConnected) => {
+    modules.ExpoNetwork.state = { isConnected, isInternetReachable: isConnected, type: isConnected ? "WIFI" : "NONE" };
+    listeners.onNetworkStateChanged?.forEach((listener) => listener(modules.ExpoNetwork.state));
+  },
+};

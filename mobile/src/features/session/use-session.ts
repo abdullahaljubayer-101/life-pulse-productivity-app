@@ -1,9 +1,10 @@
 import type { ChangeProfile, Profile, SignedIn } from "@life-pulse/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
-import { createContext, use, useMemo } from "react";
+import { createContext, use, useMemo, useSyncExternalStore } from "react";
 import { usePendingChanges } from "../../api/quick-changes.ts";
-import { endSession, sessionQuery, startSession } from "./session.ts";
+import { phone } from "../offline/phone.ts";
+import { leaveSession, sessionQuery, startSession } from "./session.ts";
 
 /** Who is logged in, with the changes that are still on their way to the API. */
 export function useSession() {
@@ -41,8 +42,11 @@ export function useArrive() {
 /** After every way to leave. The layout of `(person)` then goes to the first page, which says what has happened. */
 export function useLeave() {
   const queryClient = useQueryClient();
-  return (farewell: string) => endSession(queryClient, farewell);
+  return (farewell: string) => leaveSession(queryClient, farewell);
 }
+
+/** How many changes wait on this phone for somebody who is not logged in any more. */
+export const useWaitingForLogin = (): number => useSyncExternalStore(phone.subscribe, phone.countWaitingForLogin);
 
 /** What the first page says after somebody has left. It does not ask the API. */
 export function useFarewell(): string | null {

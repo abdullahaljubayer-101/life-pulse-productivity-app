@@ -8,7 +8,7 @@ interface Introspection {
   _internal: {
     modResults: {
       ios: { entitlements: object; infoPlist: Record<string, unknown> };
-      android: { manifest: { manifest: { "uses-permission": Permission[] } } };
+      android: { manifest: { manifest: { "uses-permission": Permission[]; application: { $: Record<string, string> }[] } } };
     };
   };
 }
@@ -51,6 +51,10 @@ describe("the Android app", () => {
     expect(names(false)).toEqual(expect.arrayContaining(["CAMERA", "RECORD_AUDIO"]));
     expect(names(false).filter((name) => /STORAGE|MEDIA/.test(name!))).toEqual([]);
     expect(names(true)).toEqual(expect.arrayContaining(["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"]));
+  });
+
+  it("does not put the plans into a backup", () => {
+    expect(android.manifest.manifest.application[0]!.$["android:allowBackup"]).toBe("false");
   });
 
   it("may remind at the exact minute", () => {

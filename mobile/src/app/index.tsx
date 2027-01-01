@@ -14,6 +14,7 @@ import { SideBySide } from "../components/side-by-side.tsx";
 import { TextLink } from "../components/text-link.tsx";
 import { safeStore } from "../features/session/safe-store.ts";
 import { TryDemo } from "../features/session/try-demo.tsx";
+import { WaitingNotice } from "../features/session/waiting-notice.tsx";
 import { useFarewell } from "../features/session/use-session.ts";
 
 export default function WelcomeScreen() {
@@ -41,6 +42,7 @@ export default function WelcomeScreen() {
         </View>
         <View className="gap-3 px-2 pt-3">
           {farewell && <Notice>{farewell}</Notice>}
+          <WaitingNotice />
           <AppText maxFontSizeMultiplier={1.6} accessibilityRole="header" weight="semibold" className="text-5xl">
             Life Pulse
           </AppText>

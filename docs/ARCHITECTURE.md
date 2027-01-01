@@ -33,7 +33,7 @@ backend/database/    SQL that the person who deploys runs by hand
 backend/scripts/     brings the tables up to date
 backend/tests/       contract, service and API tests
 web/src/             app/ (pages), features/, components/, api/
-mobile/src/          app/ (screens), features/, components/, api/, and from phase 6 storage/ (offline)
+mobile/src/          app/ (screens), features/, components/, api/, and features/offline/ (the plans on the phone)
 mobile/tests/        tests for the emulator and the simulator (Maestro), and unit/ (Jest)
 e2e/                 tests in Chrome and Safari (Playwright)
 docs/
@@ -229,26 +229,42 @@ Also in `shared/`, in `habit-rules.ts` and `money-rules.ts`. Nothing of it is st
 - The API sends the newest days of a habit, and what was before them as one number. So a long history does not make the answer long.
 - Amounts are whole numbers in the smallest unit from the database to the screen, so nothing is ever rounded.
 - Each entry and each budget has its currency. A sum always asks for one currency, and nothing is converted.
-- Money left is the budget minus the spending. Income stands next to it. Above the budget, both apps say how much is over it.
+- Money left is the budget minus the spending. Income stands next to it. Above the budget, both apps say how much is## Offline on the phone
 
-## Offline on the phone
+To-dos, projects, habits, money, categories, the calendar, the search and Home work without internet. They are kept in one SQLite file on the phone. Logging in, the profile, the settings, the export, the sample data and deleting the account need the internet, and say so.
 
-To-dos, projects, habits and money are kept in SQLite on the phone. Groups, chat, calls and payments need the internet, and say so.
+**How a page gets its data.** The phone keeps what the API has said last, and a waiting list of its own changes. A page shows the first with the second on top. The rules and the sums for that are in `shared/src/offline`, so the API and the phone use the same ones. Hundreds of random changes on two phones are played in the tests, and after each round every page of the phone is the same as the answer of the API.
 
-1. Every screen reads from the phone, so it opens at once, with or without internet.
-2. Each change is saved on the phone together with a note in a waiting list: which row, which fields, when, and a random number for this change.
-3. When there is internet, the list goes to `POST /api/sync`. The API remembers the random numbers. A change that arrives twice counts once.
-4. The API answers with everything that is new since the last time.
+**How a change goes to the API.**
 
-**When the same thing was changed in two places**
+1. A tap is checked with the same rules as on the server, written on the waiting list in the file, and shown. The list is on the disk before the page changes, so it is still there when the phone stops at that moment.
+2. The list goes to `POST /sync`: a moment after a change, when the app opens, when the internet is back, and every minute while the app is open. Up to 100 changes and 90 KB go in one request. A request has one minute, because the API can have to start first.
+3. The answer says what became of each change, and brings everything that is new, also from the website. All of it is written in one step. If the phone stops in the middle, it is as if the answer never came, and the same changes are sent again.
+4. Each change has a random number that the API remembers for 70 days. So a change that is sent twice counts once. A change that is older than 60 days and was never sent is refused.
 
-- Changes to **different parts** are both kept. If I rename a to-do on the phone and somebody changes its date on the web, it has the new name and the new date.
-- For **the same part**, the newest change wins. The phone knows how wrong its own clock is, because it compares it with the server each time.
-- **Deleting wins** over changing.
+**When two devices change the same thing.**
+
+- Changes of **different parts** are both kept. If I rename a to-do on the phone and somebody changes its date on the web, it has the new name and the new date. A form that sends a part with its old value has not changed it.
+- For **the same part**, the newest change wins. The clock of the phone is compared with the one of the server each time, so a wrong clock does no harm.
+- **Deleting wins.** What was deleted in one place does not come back from another one.
 - **Counting adds up.** One glass on the phone and one on the web are two glasses.
-- A **repeating to-do** that was finished in two places makes one next to-do, not two.
 
-No question pops up. When a change from the phone lost, the item shows the newer value, and nothing else is touched.
+**When the API says no**, for example because of a limit, the change is not tried again by itself. It goes to the page "Not saved", together with all later changes that need it, like the ticks of a habit that could not be added. Everything else goes on.
+
+**One file, one person.** The file knows whose it is.
+
+| What happens | What the phone does |
+|---|---|
+| Somebody logs out | It sends the last changes. If that does not work, it says how many would be lost, and asks. Then the file is deleted. Without internet, the old key stays in the safe place of the phone for one last request: to end the login on the server |
+| The login ends by itself | Everything is removed apart from the changes that were not sent. The login page says how many there are, and nothing else |
+| The same person logs in again | They are sent |
+| Somebody else logs in or opens the demo | The app first asks before it deletes them |
+| A demo ends, or a visitor leaves it | Everything is deleted, also without internet and also what was not sent |
+| An iPhone backup comes to another iPhone | The file is there and the login is not, so it is the same as for a login that has ended. What was sent before does not count twice |
+
+The file is a normal one. The phone protects it with its lock, like the data of other apps. It is not in the backups of Android. On an iPhone it is, because no package of Expo can take a single file out.
+
+ touched.
 
 ## The app and the API can have different versions
 

@@ -1,8 +1,6 @@
-import { accountTexts, doneSchema } from "@life-pulse/shared";
-import { useMutation } from "@tanstack/react-query";
-import { sendToApi } from "../../api/client.ts";
-import { Button, type ButtonLook } from "../../components/button.tsx";
-import { ErrorText } from "../../components/error-text.tsx";
+import { accountTexts } from "@life-pulse/shared";
+import type { ButtonLook } from "../../components/button.tsx";
+import { LeaveButton } from "./leave-button.tsx";
 import { useLeave, useProfile } from "./use-session.ts";
 
 interface LogOutButtonProps {
@@ -10,24 +8,17 @@ interface LogOutButtonProps {
   className?: string;
 }
 
-/** Ends the session on this phone. For a demo visitor, the visit ends with it. */
+/** Ends the session on this phone, also without internet. For a demo visitor, the visit ends with it. */
 export function LogOutButton({ look = "outline", className }: LogOutButtonProps) {
   const { demo } = useProfile();
   const leave = useLeave();
-  const logOut = useMutation({
-    mutationFn: () => sendToApi("POST", "/auth/sign-out", doneSchema),
-    onSuccess: () => leave(demo ? accountTexts.leftDemo : accountTexts.loggedOut),
-  });
   return (
-    <>
-      <Button
-        title={demo ? "Leave the demo" : "Log out"}
-        look={look}
-        disabled={logOut.isPending}
-        onPress={() => logOut.mutate()}
-        className={className}
-      />
-      {logOut.error && <ErrorText>{logOut.error.message}</ErrorText>}
-    </>
+    <LeaveButton
+      title={demo ? "Leave the demo" : "Log out"}
+      look={look}
+      className={className}
+      leave={() => leave(demo ? accountTexts.leftDemo : accountTexts.loggedOut)}
+      isWithoutQuestion={demo !== null}
+    />
   );
 }

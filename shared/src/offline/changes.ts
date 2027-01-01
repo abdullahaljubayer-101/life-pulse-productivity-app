@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { timeZoneSchema } from "../account.ts";
+import { ApiError } from "../api-error.ts";
 import { countHabitSchema, changeHabitSchema, newHabitSchema, tickHabitSchema } from "../habit.ts";
 import { nextIdOf } from "../due.ts";
+import type { FieldErrors } from "../forms.ts";
 import { daySchema } from "../inputs.ts";
+import { newId } from "../new-id.ts";
 import { changeEntrySchema, isMonth, newEntrySchema, setBudgetSchema } from "../money.ts";
 import { changeProjectSchema, changeTodoSchema, deleteProjectSchema, newCategorySchema, newProjectSchema, newTodoSchema, renameCategorySchema } from "../todo.ts";
 
@@ -57,8 +60,26 @@ export const changeSchema = z.discriminatedUnion("kind", [
 export type Change = z.infer<typeof changeSchema>;
 export type ChangeKind = Change["kind"];
 export type ChangeOf<Kind extends ChangeKind> = Extract<Change, { kind: Kind }>;
-/** What a page gives. The rest is added when it is written on the waiting list. */
-export type NewChange = { [Kind in ChangeKind]: Pick<ChangeOf<Kind>, "kind" | "rowId" | "input"> }[ChangeKind];
+/** What a page gives, as somebody has typed it. The rest is added when it is written on the waiting list. */
+export type NewChange = { [Kind in ChangeKind]: { kind: Kind; rowId: string; input: InputOf<Kind> } }[ChangeKind];
+export type InputOf<Kind extends ChangeKind> = Extract<z.input<typeof changeSchema>, { kind: Kind }>["input"];
+
+/** Checks it with the same rules as the API. What is wrong has the name of its input. */
+export function completeChange(wanted: NewChange, rest: Pick<Change, "id" | "at" | "timeZone">): Change {
+  const { success, data, error } = changeSchema.safeParse({ ...wanted, ...rest });
+  if (success) return withStepIds(data);
+  const fields: FieldErrors = {};
+  for (const { path, message } of error.issues) fields[String(path[1])] ??= message;
+  throw new ApiError("invalid_input", error.issues[0]!.message, fields);
+}
+
+/** The phone and the API have to know a new step by the same id, because somebody can tick it off before it is sent. */
+function withStepIds(change: Change): Change {
+  if (change.kind !== "todo.add" && change.kind !== "todo.change") return change;
+  const { steps } = change.input;
+  if (!steps) return change;
+  return { ...change, input: { ...change.input, steps: steps.map((step) => ({ ...step, id: step.id ?? newId() })) } } as Change;
+}
 
 /** Adds something new, so later changes with the same `rowId` need it. */
 export const addsSomething = ({ kind }: Pick<Change, "kind">): boolean => kind.endsWith(".add");

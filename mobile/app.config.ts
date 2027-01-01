@@ -23,6 +23,8 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   android: {
     package: appId,
+    // The plans on the phone are only for this phone. Everything else is on the server, and comes back with a login.
+    allowBackup: false,
     // Without these, Android can show a reminder many minutes too late to save its battery. The first is for Android 13
     // and newer, the second one for Android 12.
     permissions: ["android.permission.USE_EXACT_ALARM", "android.permission.SCHEDULE_EXACT_ALARM"],

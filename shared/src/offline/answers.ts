@@ -12,7 +12,7 @@ import type { PlanData } from "./plan-data.ts";
 import type { EntryRow, HabitDayRow, HabitRow, ProjectRow, TodoRow } from "./rows.ts";
 
 // The answers to everything that a page asks, worked out on the phone. Each one is the same as the answer of the API to
-// the same question, and a test of the API compares them.
+// the same question, and a test of the API compares them. Each one of a single thing is `null` when it is not here.
 
 /** Whose things these are, and when it is. */
 export interface Viewer {
@@ -52,7 +52,11 @@ const isCurrent = ({ timeZone, now }: Viewer) => {
 
 /** All open ones, and those that were finished today. */
 export const todosAnswer = (data: PlanData, viewer: Viewer): { todos: Todo[] } => ({ todos: todosOf(data, isCurrent(viewer)) });
-export const todoAnswer = (data: PlanData, id: string): { todos: Todo[] } => ({ todos: todosOf(data, (todo) => todo.id === id) });
+/** As a list with one to-do, because every answer with to-dos has the same form. */
+export function todoAnswer(data: PlanData, _viewer: Viewer, id: string): { todos: Todo[] } | null {
+  const todo = data.todos.get(id);
+  return todo ? { todos: [toTodo(data, todo)] } : null;
+}
 
 function toProject({ todos }: PlanData, project: ProjectRow): Project {
   const own = [...todos.values()].filter(({ projectId }) => projectId === project.id);
@@ -61,7 +65,7 @@ function toProject({ todos }: PlanData, project: ProjectRow): Project {
 const projectsOf = (data: PlanData, isWanted: (project: ProjectRow) => boolean = () => true): Project[] =>
   [...data.projects.values()].filter(isWanted).map((project) => toProject(data, project));
 export const projectsAnswer = (data: PlanData): { projects: Project[] } => ({ projects: projectsOf(data) });
-export function projectAnswer(data: PlanData, id: string): { project: Project; todos: Todo[] } | null {
+export function projectAnswer(data: PlanData, _viewer: Viewer, id: string): { project: Project; todos: Todo[] } | null {
   const [project] = projectsOf(data, (one) => one.id === id);
   return project ? { project, todos: todosOf(data, ({ projectId }) => projectId === id) } : null;
 }
@@ -102,11 +106,18 @@ const habitsOf = (data: PlanData, { timeZone, now }: Viewer, isWanted: (habit: H
   return [...data.habits.values()].filter(isWanted).sort(oldestFirst).map((habit) => toHabit(data, habit, today));
 };
 export const habitsAnswer = (data: PlanData, viewer: Viewer): { habits: Habit[] } => ({ habits: habitsOf(data, viewer) });
-export const habitAnswer = (data: PlanData, viewer: Viewer, id: string): { habits: Habit[] } => ({ habits: habitsOf(data, viewer, (one) => one.id === id) });
+/** As a list with one habit, like `todoAnswer`. */
+export function habitAnswer(data: PlanData, { timeZone, now }: Viewer, id: string): { habits: Habit[] } | null {
+  const habit = data.habits.get(id);
+  return habit ? { habits: [toHabit(data, habit, dayIn(timeZone, now))] } : null;
+}
 
 const toEntry = ({ categories }: PlanData, { categoryId, ...entry }: EntryRow): Entry => ({ ...entry, category: named(categories, categoryId) });
 const entriesOf = (data: PlanData, isWanted: (entry: EntryRow) => boolean): Entry[] => [...data.entries.values()].filter(isWanted).map((entry) => toEntry(data, entry));
-export const entryAnswer = (data: PlanData, id: string): Entry | null => entriesOf(data, (entry) => entry.id === id)[0] ?? null;
+export function entryAnswer(data: PlanData, _viewer: Viewer, id: string): Entry | null {
+  const entry = data.entries.get(id);
+  return entry ? toEntry(data, entry) : null;
+}
 
 const sumOf = (entries: Entry[], kind: Entry["kind"]): number => entries.reduce((sum, one) => (one.kind === kind ? sum + one.amount : sum), 0);
 
@@ -170,7 +181,7 @@ export function homeAnswer(data: PlanData, viewer: Viewer): Home {
   };
 }
 
-export function calendarAnswer(data: PlanData, from: Day, to: Day): Calendar {
+export function calendarAnswer(data: PlanData, _viewer: Viewer, from: Day, to: Day): Calendar {
   const isInside = (day: Day | null) => day !== null && day >= from && day <= to;
   return {
     todos: todosOf(data, ({ dueDay, repeat, completedAt }) => dueDay !== null && dueDay <= to && (dueDay >= from || (repeat !== null && completedAt === null))),

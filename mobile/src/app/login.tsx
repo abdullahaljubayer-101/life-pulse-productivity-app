@@ -7,6 +7,7 @@ import { Page } from "../components/page.tsx";
 import { TextField } from "../components/text-field.tsx";
 import { TextLink } from "../components/text-link.tsx";
 import { useForm } from "../components/use-form.ts";
+import { WaitingNotice } from "../features/session/waiting-notice.tsx";
 import { useArrive } from "../features/session/use-session.ts";
 
 export default function LogInScreen() {
@@ -20,6 +21,7 @@ export default function LogInScreen() {
   });
   return (
     <Page header={<PageHeader title="Log in" color="quietSurface" withBack backTo="/" />}>
+      <WaitingNotice />
       <TextField label="Email" {...inputs.email} {...form.field("email")} />
       <TextField label="Password" {...inputs.password} {...form.field("password")} />
       <FormEnd button="Log in" form={form} />

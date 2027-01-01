@@ -1,7 +1,9 @@
-import type { Profile } from "@life-pulse/shared";
+import type { ApiError, Change, Profile, SyncQuestion } from "@life-pulse/shared";
 import { File, Paths } from "expo-file-system";
 import { renderRouter } from "expo-router/testing-library";
 import { fakePlans } from "../../../shared/tests/fake-plans.ts";
+import { answerSync } from "./fake-sync.ts";
+import { forgetFiles } from "./native-parts.ts";
 
 export const safePlace = (globalThis as unknown as { safePlace: Map<string, string> }).safePlace;
 
@@ -16,7 +18,7 @@ export const tisha: Profile = {
   createdAt: "2026-12-30T12:00:00.000Z",
   demo: null,
 };
-export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: "2026-12-31T12:40:00.000Z" } };
+export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: new Date(Date.now() + 12 * 60 * 60_000).toISOString() } };
 
 type Answer = (body: unknown) => Promise<Response>;
 
@@ -39,6 +41,10 @@ export function fakeApi(profile: Profile | null) {
     plans: fakePlans(),
     routes: {} as Record<string, Answer>,
     sent: [] as { route: string; address: string; body: unknown; headers: Record<string, string> }[],
+    /** Every change of the plans that the phone has sent, in its order. */
+    changes: [] as Change[],
+    /** Says no to a change that the phone has made without internet. */
+    refuse: (() => null) as (change: Change) => ApiError | null,
     /** An answer to a log-in: from then on, this person is logged in. */
     letIn:
       (person: Profile, isNew = false): Answer =>
@@ -48,6 +54,7 @@ export function fakeApi(profile: Profile | null) {
       },
   };
   safePlace.clear();
+  forgetFiles();
   if (profile) safePlace.set("session", token);
 
   api.routes["GET /health"] = ok({ status: "ok", database: "postgres", uptimeSeconds: 1 });
@@ -55,6 +62,11 @@ export function fakeApi(profile: Profile | null) {
     json({ profile: api.sent.at(-1)!.headers.Authorization === `Bearer ${token}` ? api.profile : null });
   api.routes["PATCH /me"] = (change) => json((api.profile = { ...api.profile!, ...(change as object) }));
   api.routes["POST /auth/sign-out"] = ok({ done: true });
+  const known = new Set<string>();
+  api.routes["POST /sync"] = (question) => {
+    api.changes.push(...((question as SyncQuestion).changes as unknown as Change[]));
+    return json(answerSync(api.plans, known, api.refuse, question as SyncQuestion));
+  };
 
   globalThis.fetch = ((address: string, { method, body, headers }: RequestInit) => {
     const route = `${method} ${address.split("/api")[1]}`;

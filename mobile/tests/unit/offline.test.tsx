@@ -1,0 +1,270 @@
+import { newId, type Profile } from "@life-pulse/shared";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { openDatabaseSync } from "expo-sqlite";
+import { AppState, Platform } from "react-native";
+import { phone } from "../../src/features/offline/phone.ts";
+import { network } from "./native-parts.ts";
+import { fakeApi, nadia, openApp, refused, safePlace, tisha } from "./open-app.ts";
+
+const press = (name: string) => fireEvent.press(screen.getByText(name));
+const type = (label: string, value: string) => fireEvent.changeText(screen.getByLabelText(label), value);
+const homeOf = (name: string) => screen.findByRole("header", { name: new RegExp(`, ${name}$`) });
+const rafi: Profile = { ...tisha, id: "7e1f1a5e-6f0b-4a54-9d3c-1a2b3c4d5e6f", name: "Rafi", email: "rafi@example.com" };
+
+type Api = ReturnType<typeof fakeApi>;
+
+/** Nothing gets through, and the phone knows it. */
+function goOffline(api: Api) {
+  const { routes } = api;
+  api.routes = new Proxy(routes, { get: () => () => Promise.reject(new TypeError("Network request failed")) });
+  network.change(false);
+  return async (answers: Api["routes"] = {}) => {
+    api.routes = { ...routes, ...answers };
+    await act(() => Promise.resolve(network.change(true)));
+  };
+}
+const add = (title: string) => act(() => Promise.resolve(phone.change("todo.add", newId(), { title })));
+const titles = (api: Api) => api.plans.todos.map(({ title }) => title);
+const allSent = () => waitFor(() => expect(phone.plans!.getState().waitingCount).toBe(0), { timeout: 6000 });
+
+/** All words that are in the file of the phone now. */
+function wordsInFile(): string {
+  const database = openDatabaseSync("plans.db", { useNewConnection: true });
+  const words = ["facts", "saved", "waiting", "not_saved"].map((table) => JSON.stringify(database.getAllSync(`select * from ${table}`)));
+  database.closeSync();
+  return words.join();
+}
+const isFileEmpty = () => {
+  try {
+    return wordsInFile() === "[],[],[],[]";
+  } catch {
+    // There is no table in a file that was only made for this question.
+    return true;
+  }
+};
+
+/** Tisha has used the app, and has two changes that are not sent. */
+async function leaveWithChanges() {
+  const api = fakeApi(tisha);
+  await openApp("/home");
+  await homeOf("Tisha");
+  await waitFor(() => expect(phone.plans?.getState().data).not.toBeNull());
+  const goOnline = goOffline(api);
+  await add("Secret plan");
+  await add("Another one");
+  return { api, goOnline };
+}
+/** The API ends the login, for example from another device. */
+async function loginEnds(goOnline: ReturnType<typeof goOffline>, api: Api) {
+  api.profile = null;
+  await goOnline({ "POST /sync": refused(401, "not_signed_in", "Please log in first.") });
+  await screen.findByLabelText("Password");
+  // The login page is there, and from now on the API answers as always.
+  await goOnline();
+}
+async function logIn(api: Api, person: Profile) {
+  api.routes["POST /auth/sign-in"] = api.letIn(person);
+  await type("Email", person.email);
+  await type("Password", "right password 1");
+  await fireEvent.press(screen.getByRole("button", { name: "Log in" }));
+}
+
+describe(`a phone without internet on ${Platform.OS}`, () => {
+  it("opens with everything that was there, also after a restart, and sends it later once", async () => {
+    const { api, goOnline } = await leaveWithChanges();
+    await screen.unmount();
+    await openApp("/home");
+    await homeOf("Tisha");
+    expect(phone.plans!.getState()).toMatchObject({ waitingCount: 2 });
+    await add("After the restart");
+    expect(titles(api)).toEqual([]);
+
+    await goOnline();
+    await allSent();
+    expect(titles(api)).toEqual(["Secret plan", "Another one", "After the restart"]);
+    expect(api.changes).toHaveLength(3);
+  });
+
+  it("sends what waits when somebody comes back to the app", async () => {
+    const api = fakeApi(tisha);
+    const change = jest.spyOn(AppState, "addEventListener");
+    await openApp("/home");
+    await homeOf("Tisha");
+    const tell = async (state: "active" | "background") => {
+      for (const [name, listener] of change.mock.calls) if (name === "change") await act(() => Promise.resolve(listener(state)));
+    };
+    await tell("background");
+    api.sent = [];
+    await add("Made in the background");
+    expect(api.changes).toEqual([]);
+    await tell("active");
+    await allSent();
+    expect(titles(api)).toEqual(["Made in the background"]);
+  });
+
+  it("starts with the new name and currency that somebody has chosen before", async () => {
+    const api = fakeApi(tisha);
+    await openApp("/settings/currency");
+    await fireEvent.press(await screen.findByRole("radio", { name: /US dollar/ }));
+    await waitFor(() => expect(api.profile!.currency).toBe("USD"));
+    await screen.unmount();
+    goOffline(api);
+    await openApp("/settings");
+    expect(await screen.findByText(/US dollar/)).toBeTruthy();
+  });
+});
+
+describe(`logging out on ${Platform.OS}`, () => {
+  it("removes everything from the phone", async () => {
+    const api = fakeApi(tisha);
+    await openApp("/settings");
+    await screen.findByText("Save my data");
+    await add("Secret plan");
+    await press("Log out");
+    expect(await screen.findByText("You are logged out.")).toBeTruthy();
+    // It was sent before.
+    expect(titles(api)).toEqual(["Secret plan"]);
+    expect(isFileEmpty()).toBe(true);
+    await waitFor(() => expect(api.sent.some(({ route }) => route === "POST /auth/sign-out")).toBe(true));
+    await waitFor(() => expect([...safePlace.keys()].filter((name) => name.includes("session"))).toEqual([]));
+  });
+
+  it("first says what would be lost, and goes on only after a yes", async () => {
+    const { api, goOnline } = await leaveWithChanges();
+    await screen.unmount();
+    await openApp("/settings");
+    await screen.findByText("Save my data");
+    await press("Log out");
+    expect(await screen.findByText("2 changes are not sent yet. If you log out now, they are lost.")).toBeTruthy();
+    await press("Stay");
+    expect(phone.plans!.unsentCount).toBe(2);
+
+    await press("Log out");
+    await screen.findByText("Log out and delete");
+    await press("Log out and delete");
+    expect(await screen.findByText("You are logged out.")).toBeTruthy();
+    expect(isFileEmpty()).toBe(true);
+    expect(safePlace.has("session")).toBe(false);
+    await screen.unmount();
+
+    // The server did not know it yet. The old key ends the login at the next start with internet, and is gone then.
+    api.sent = [];
+    await goOnline();
+    await openApp("/");
+    await waitFor(() => expect(safePlace.has("old-sessions")).toBe(false));
+    expect(api.sent.find(({ route }) => route === "POST /auth/sign-out")!.headers.Authorization).toBe("Bearer token-of-this-session");
+    expect(titles(api)).toEqual([]);
+  });
+});
+
+describe(`a login that has ended by itself on ${Platform.OS}`, () => {
+  it("hides everything, and sends it when the same person logs in again", async () => {
+    const { api, goOnline } = await leaveWithChanges();
+    await loginEnds(goOnline, api);
+    expect(screen.getByText("2 changes are waiting on this phone. Log in again to send them.")).toBeTruthy();
+    expect(screen.queryByText(/Secret plan|Tisha/)).toBeNull();
+    // Also not in the file, apart from the two changes.
+    expect(wordsInFile()).not.toMatch(/tisha@example.com|Tisha|Health/);
+    await screen.unmount();
+
+    await openApp("/login");
+    expect(await screen.findByText("2 changes are waiting on this phone. Log in again to send them.")).toBeTruthy();
+    await logIn(api, tisha);
+    await homeOf("Tisha");
+    await allSent();
+    expect(titles(api)).toEqual(["Secret plan", "Another one"]);
+    expect(phone.countWaitingForLogin()).toBe(0);
+  });
+
+  it("asks somebody else before the changes are deleted", async () => {
+    const { api, goOnline } = await leaveWithChanges();
+    await loginEnds(goOnline, api);
+    await logIn(api, rafi);
+    expect(await screen.findByText("2 changes are still waiting on this phone for another account. If you go on, they are deleted.")).toBeTruthy();
+    expect(api.changes).toEqual([]);
+    await press("Log out again");
+    await screen.findByText("You are logged out.");
+    expect(screen.getByText("2 changes are waiting on this phone. Log in again to send them.")).toBeTruthy();
+
+    await press("Log in");
+    await logIn(api, rafi);
+    await screen.findByText("Delete them and go on");
+    await press("Delete them and go on");
+    await homeOf("Rafi");
+    await waitFor(() => expect(phone.plans!.getState().data).not.toBeNull());
+    expect(api.changes).toEqual([]);
+    expect(wordsInFile()).not.toMatch(/Secret plan/);
+  });
+
+  it("asks before the demo opens", async () => {
+    const { api, goOnline } = await leaveWithChanges();
+    await loginEnds(goOnline, api);
+    await screen.unmount();
+    api.routes["POST /demo"] = api.letIn(nadia);
+    await openApp("/");
+    await press("Try the demo");
+    expect(screen.getByText("2 changes are still waiting on this phone for an account. If you open the demo, they are deleted.")).toBeTruthy();
+    await press("Go back");
+    expect(api.sent.some(({ route }) => route === "POST /demo")).toBe(false);
+    await press("Try the demo");
+    await press("Delete them and go on");
+    await homeOf("Nadia");
+    expect(api.changes).toEqual([]);
+  });
+
+  it("is the same for a file that came with a backup from another iPhone", async () => {
+    const { api, goOnline } = await leaveWithChanges();
+    await screen.unmount();
+    // The safe place never goes along with a backup.
+    safePlace.clear();
+    await openApp("/home");
+    expect(await screen.findByText("2 changes are waiting on this phone. Log in again to send them.")).toBeTruthy();
+    expect(screen.queryByText(/Secret plan|Tisha/)).toBeNull();
+    await goOnline();
+    await logIn(api, tisha);
+    await homeOf("Tisha");
+    await allSent();
+    expect(titles(api)).toEqual(["Secret plan", "Another one"]);
+  });
+});
+
+describe(`the end of a demo on ${Platform.OS}`, () => {
+  const ending = (milliseconds: number): Profile => ({ ...nadia, demo: { endsAt: new Date(Date.now() + milliseconds).toISOString() } });
+  const over = "Your demo is over and its data is deleted. You can start a new one.";
+
+  it("removes everything also without internet, and while somebody looks at it", async () => {
+    const api = fakeApi(ending(3000));
+    await openApp("/home");
+    await homeOf("Nadia");
+    goOffline(api);
+    await add("Not sent");
+    expect(await screen.findByText(over, {}, { timeout: 5000 })).toBeTruthy();
+    expect(isFileEmpty()).toBe(true);
+    expect(safePlace.has("session")).toBe(false);
+    expect(screen.queryByText(/waiting on this phone/)).toBeNull();
+  });
+
+  it("shows nothing of it when the app opens later", async () => {
+    const api = fakeApi(ending(60 * 60_000));
+    await openApp("/home");
+    await homeOf("Nadia");
+    goOffline(api);
+    await add("Not sent");
+    await screen.unmount();
+    jest.setSystemTime(Date.now() + 61 * 60_000);
+    await openApp("/home");
+    expect(await screen.findByText(over)).toBeTruthy();
+    expect(isFileEmpty()).toBe(true);
+  });
+
+  it("comes at once when a visitor leaves, and asks nothing", async () => {
+    const api = fakeApi(nadia);
+    await openApp("/home");
+    await homeOf("Nadia");
+    goOffline(api);
+    await add("Not sent");
+    await press("Leave the demo");
+    expect(await screen.findByText("You have left the demo. Its data is deleted.")).toBeTruthy();
+    expect(isFileEmpty()).toBe(true);
+  });
+});

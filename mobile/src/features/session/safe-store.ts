@@ -1,7 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 
-const names = ["session", "device", "theme", "code-sign-up", "code-reset"] as const;
+const names = ["session", "old-sessions", "device", "theme", "code-sign-up", "code-reset"] as const;
 type Name = (typeof names)[number];
 
 // The values never leave this phone, also not with a backup.

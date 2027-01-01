@@ -1,0 +1,171 @@
+import type { Change } from "./changes.ts";
+import type { Profile } from "../account.ts";
+import { emptyPlanData, putRow, type PlanData } from "./plan-data.ts";
+import { keyOfRow, rowKinds, type RowKind, type Rows } from "./rows.ts";
+import type { SyncAnswer } from "./sync.ts";
+
+/** The database of the phone, as far as this app uses it. The tests give another one that works in the same way. */
+export interface Sql {
+  run(text: string, ...values: (string | number | null)[]): void;
+  all<Row>(text: string, ...values: (string | number | null)[]): Row[];
+  /** Completely or not at all, also when the phone stops in the middle. */
+  inOneStep(work: () => void): void;
+  close(): void;
+}
+
+/** One change on the waiting list. */
+export interface Waiting {
+  /** Its place on the list. Later ones have a bigger number. */
+  place: number;
+  change: Change;
+  /** How often the API had a problem with it. */
+  failures: number;
+}
+/** Something that could not be saved, with the later changes that need it. */
+export interface NotSaved {
+  /** The id of the first change. */
+  id: string;
+  /** What went wrong, in short. */
+  code: string;
+  /** Why, in the words of the API. */
+  message: string;
+  changes: Change[];
+}
+
+/** What one talk with the API has changed. All of it is written in one step. */
+export interface Talk {
+  /** In the order in which they came. */
+  answers: SyncAnswer[];
+  /** Places on the waiting list that are empty now. */
+  done: number[];
+  failed: number[];
+  notSaved: NotSaved[];
+}
+
+const layout = 1;
+const tables = `
+  create table if not exists facts (name text primary key, value text not null) without rowid;
+  create table if not exists saved (kind text not null, key text not null, row text not null, primary key (kind, key)) without rowid;
+  create table if not exists waiting (place integer primary key autoincrement, change text not null, failures integer not null default 0);
+  create table if not exists not_saved (place integer primary key autoincrement, id text not null, code text not null, message text not null, changes text not null)`;
+
+/**
+ * Everything that the phone keeps of one person: what the API has said, what waits for the internet, and what could not
+ * be saved. The file knows whose it is, so nothing in it is ever shown or sent for somebody else.
+ */
+export class PhoneFile {
+  private readonly sql: Sql;
+
+  constructor(sql: Sql) {
+    this.sql = sql;
+    // A change is on the disk before the page shows it, so it is still there when the phone stops at that moment. What is
+    // deleted is overwritten, and not only forgotten.
+    sql.all("pragma journal_mode = wal");
+    sql.run("pragma synchronous = full");
+    sql.run("pragma secure_delete = on");
+    for (const table of tables.split(";")) sql.run(table);
+    sql.run(`pragma user_version = ${layout}`);
+  }
+
+  get personId(): string | null {
+    return this.fact("person");
+  }
+  /** Who it is, for a start without internet. `null` after the login has ended. */
+  get profile(): Profile | null {
+    const text = this.fact("profile");
+    return text === null ? null : (JSON.parse(text) as Profile);
+  }
+  /** `null` until the API has given everything once. */
+  get cursor(): string | null {
+    return this.fact("cursor");
+  }
+  /** All changes that the API does not have yet, also the ones that it has refused. */
+  countUnsent(): number {
+    return this.waiting().length + this.notSaved().reduce((sum, { changes }) => sum + changes.length, 0);
+  }
+
+  saveProfile(profile: Profile): void {
+    this.sql.inOneStep(() => {
+      this.setFact("person", profile.id);
+      this.setFact("profile", JSON.stringify(profile));
+    });
+  }
+
+  saved(): PlanData {
+    const data = emptyPlanData();
+    for (const { kind, row } of this.sql.all<{ kind: RowKind; row: string }>("select kind, row from saved")) {
+      putRow(data, kind, JSON.parse(row) as Rows[RowKind]);
+    }
+    return data;
+  }
+  waiting(): Waiting[] {
+    const rows = this.sql.all<{ place: number; change: string; failures: number }>("select place, change, failures from waiting order by place");
+    return rows.map(({ place, change, failures }) => ({ place, failures, change: JSON.parse(change) as Change }));
+  }
+  notSaved(): NotSaved[] {
+    const rows = this.sql.all<Omit<NotSaved, "changes"> & { changes: string }>("select id, code, message, changes from not_saved order by place");
+    return rows.map(({ changes, ...one }) => ({ ...one, changes: JSON.parse(changes) as Change[] }));
+  }
+
+  /** Puts changes at the end of the waiting list. */
+  addWaiting(changes: Change[], instead?: NotSaved): void {
+    this.sql.inOneStep(() => {
+      if (instead) this.sql.run("delete from not_saved where id = ?", instead.id);
+      for (const change of changes) this.sql.run("insert into waiting (change) values (?)", JSON.stringify(change));
+    });
+  }
+  removeNotSaved({ id }: NotSaved): void {
+    this.sql.run("delete from not_saved where id = ?", id);
+  }
+
+  /** The answer and the shorter waiting list belong together. With only one of them, a tap could count twice or never. */
+  saveTalk({ answers, done, failed, notSaved }: Talk): void {
+    this.sql.inOneStep(() => {
+      this.sql.run("delete from waiting where place in (select value from json_each(?))", JSON.stringify(done));
+      this.sql.run("update waiting set failures = failures + 1 where place in (select value from json_each(?))", JSON.stringify(failed));
+      for (const { id, code, message, changes } of notSaved) {
+        this.sql.run("insert into not_saved (id, code, message, changes) values (?, ?, ?, ?)", id, code, message, JSON.stringify(changes));
+      }
+      if (answers[0]?.isWhole) this.sql.run("delete from saved");
+      for (const { rows, deleted, cursor } of answers) {
+        // One statement for all rows, because thousands of them would take a while.
+        for (const kind of rowKinds) {
+          if (rows[kind].length === 0) continue;
+          const all = rows[kind].map((row) => [(keyOfRow[kind] as (row: unknown) => string)(row), JSON.stringify(row)]);
+          this.sql.run(
+            "insert or replace into saved (kind, key, row) select ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(?)",
+            kind,
+            JSON.stringify(all),
+          );
+        }
+        for (const { kind, key } of deleted) {
+          this.sql.run("delete from saved where kind = ? and key = ?", kind, key);
+          // The days go with their habit.
+          if (kind === "habits") this.sql.run("delete from saved where kind = 'habitDays' and key like ?", `${key} %`);
+        }
+        this.setFact("cursor", cursor);
+      }
+    });
+  }
+
+  /** The login has ended by itself. Only what the API does not have yet stays, and nobody sees it. */
+  forgetAllButUnsent(): void {
+    this.sql.inOneStep(() => {
+      this.sql.run("delete from saved");
+      this.sql.run("delete from facts where name <> 'person'");
+    });
+    this.sql.all("pragma wal_checkpoint(truncate)");
+    this.sql.run("vacuum");
+  }
+
+  close(): void {
+    this.sql.close();
+  }
+
+  private fact(name: string): string | null {
+    return this.sql.all<{ value: string }>("select value from facts where name = ?", name)[0]?.value ?? null;
+  }
+  private setFact(name: string, value: string): void {
+    this.sql.run("insert or replace into facts (name, value) values (?, ?)", name, value);
+  }
+}

@@ -1,0 +1,202 @@
+import {
+  PhonePlans,
+  SyncLoop,
+  syncAnswerSchema,
+  type InputOf,
+  type ChangeKind,
+  type NewChange,
+  type NotSaved,
+  type PhoneFile,
+  type Profile,
+} from "@life-pulse/shared";
+import { AppState } from "react-native";
+import { sendToApi } from "../../api/client.ts";
+import { network } from "./network.ts";
+import { deletePhoneFile, openPhoneFile } from "./phone-database.ts";
+
+/** The API can have to start first, and then it has up to 100 changes to save. */
+const longestSync = 60_000;
+/** Somebody who logs out waits for the last changes, but not for ever. */
+const longestGoodbye = 10_000;
+
+interface Visit {
+  profile: Profile;
+  file: PhoneFile;
+  plans: PhonePlans;
+  loop: SyncLoop;
+  /** For a demo, which ends by itself. */
+  timer?: ReturnType<typeof setTimeout>;
+}
+interface Ends {
+  /** The API does not know this login any more. */
+  onLoginOver: () => void;
+  onDemoOver: () => void;
+}
+
+const isOver = ({ demo }: Profile) => demo !== null && new Date(demo.endsAt) <= new Date();
+
+/**
+ * Everything that this phone keeps of the person who uses it. There is one file, and it belongs to one person. Nobody
+ * else ever sees or sends what is in it.
+ */
+class Phone {
+  private visit: Visit | null = null;
+  /** How many changes wait in the file while nobody is logged in. */
+  private waitingForLogin = 0;
+  private ends: Ends = { onLoginOver: () => undefined, onDemoOver: () => undefined };
+  private readonly listeners = new Set<() => void>();
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  readonly countWaitingForLogin = (): number => this.waitingForLogin;
+  get plans(): PhonePlans | null {
+    return this.visit?.plans ?? null;
+  }
+  get loop(): SyncLoop | null {
+    return this.visit?.loop ?? null;
+  }
+
+  /**
+   * When the app opens. Gives the person whose plans can be shown at once, also without internet. Without a login
+   * nobody sees anything, also not in a file that has come with a backup from another phone.
+   */
+  start(session: string | null, ends: Ends): { profile: Profile | null; isDemoOver: boolean } {
+    this.stop();
+    this.ends = ends;
+    const file = openOrStartAgain();
+    const { profile } = file;
+    if (session && profile && !isOver(profile)) {
+      this.open(file, profile, session);
+      return { profile, isDemoOver: false };
+    }
+    if (session && !profile) {
+      // The API says who it is in a moment.
+      this.setWaiting(file.countUnsent());
+      file.close();
+    } else this.putAway(file, profile);
+    return { profile: null, isDemoOver: session !== null && profile !== null };
+  }
+  /** When the app is closed. What is in the file stays. */
+  stop(): void {
+    if (!this.visit) return;
+    const { file } = this.visit;
+    this.leave();
+    file.close();
+  }
+
+  /** The API has said who is logged in. Gives how many changes of somebody else are in the way. */
+  welcome(profile: Profile, session: string): number {
+    if (this.visit?.profile.id === profile.id) {
+      this.saveProfile(profile);
+      return 0;
+    }
+    this.end();
+    let file = openOrStartAgain();
+    if (file.personId !== null && file.personId !== profile.id) {
+      const count = file.countUnsent();
+      file.close();
+      if (count > 0) return count;
+      deletePhoneFile();
+      file = openOrStartAgain();
+    }
+    file.saveProfile(profile);
+    this.open(file, profile, session);
+    return 0;
+  }
+  /** So that a new name or currency is also there after a start without internet. */
+  saveProfile(profile: Profile): void {
+    if (this.visit?.profile.id !== profile.id) return;
+    this.visit.profile = profile;
+    this.visit.file.saveProfile(profile);
+  }
+
+  /** The login has ended. What was not sent waits in the file, until the same person logs in again. */
+  end(): void {
+    if (!this.visit) return;
+    const { file, profile } = this.visit;
+    this.leave();
+    this.putAway(file, profile);
+  }
+  /** Removes everything, also what was not sent. */
+  forgetAll(): void {
+    this.stop();
+    deletePhoneFile();
+    this.setWaiting(0);
+  }
+
+  /** Changes something at once, and sends it in a moment. Throws when a rule says no. */
+  change<Kind extends ChangeKind>(kind: Kind, rowId: string, input: InputOf<Kind>): void {
+    const { plans, loop, profile } = this.visitOrThrow();
+    plans.change({ kind, rowId, input } as NewChange, profile.timeZone);
+    loop.soon();
+  }
+  tryAgain(ones: NotSaved[]): void {
+    const { plans, loop } = this.visitOrThrow();
+    for (const one of ones) plans.tryAgain(one);
+    loop.quietly();
+  }
+
+  /** Sends what waits. Gives how many changes are still only on this phone. */
+  async sendAll(): Promise<number> {
+    if (!this.visit) return 0;
+    const { plans, loop } = this.visit;
+    if (plans.unsentCount > 0 && network.isConnected()) {
+      const isLate = new Promise((resolve) => setTimeout(resolve, longestGoodbye));
+      await Promise.race([loop.now().catch(() => undefined), isLate]);
+    }
+    return plans.unsentCount;
+  }
+
+  private open(file: PhoneFile, profile: Profile, session: string): void {
+    const plans = new PhonePlans(file);
+    const loop = new SyncLoop({
+      plans,
+      ask: (question) => sendToApi("POST", "/sync", syncAnswerSchema, question, { session, longestWait: longestSync }),
+      onLoginOver: () => this.ends.onLoginOver(),
+    });
+    this.visit = { profile, file, plans, loop };
+    this.setWaiting(0);
+    // Without this, a demo that is over would stay on the phone until there is internet again.
+    if (profile.demo && !isOver(profile)) {
+      this.visit.timer = setTimeout(() => this.ends.onDemoOver(), new Date(profile.demo.endsAt).getTime() - Date.now());
+    }
+    loop.setAwake(AppState.currentState !== "background");
+  }
+  /** Nothing of this person happens any more, also when an answer is still on its way. */
+  private leave(): void {
+    this.visit?.loop.stop();
+    clearTimeout(this.visit?.timer);
+    this.visit = null;
+  }
+  private putAway(file: PhoneFile, profile: Profile | null): void {
+    const count = profile?.demo ? 0 : file.countUnsent();
+    if (count > 0) file.forgetAllButUnsent();
+    file.close();
+    if (count === 0) deletePhoneFile();
+    this.setWaiting(count);
+  }
+  private visitOrThrow(): Visit {
+    if (!this.visit) throw new Error("Nobody is logged in");
+    return this.visit;
+  }
+  private setWaiting(count: number): void {
+    if (count === this.waitingForLogin) return;
+    this.waitingForLogin = count;
+    for (const listener of this.listeners) listener();
+  }
+}
+
+/** A file that nobody can read must not keep the app closed for ever. What the API has comes back with the next answer. */
+function openOrStartAgain(): PhoneFile {
+  try {
+    return openPhoneFile();
+  } catch (error) {
+    console.warn("The file with the plans cannot be read, so there is a new one", error);
+    deletePhoneFile();
+    return openPhoneFile();
+  }
+}
+
+export const phone = new Phone();

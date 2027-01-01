@@ -1,4 +1,7 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import {
   addDays,
@@ -16,6 +19,9 @@ import {
   projectsAnswer,
   searchAnswer,
   todosAnswer,
+  type ChangeKind,
+  type InputOf,
+  type Profile,
   type RepeatChoice,
   type Viewer,
 } from "@life-pulse/shared";
@@ -29,7 +35,7 @@ import type { Tables } from "../../src/adapters/postgres/schema.ts";
 import type { Database } from "../../src/ports/database.ts";
 import { createPgliteKysely, emptyAllTables } from "../helpers/databases.ts";
 import { openPhone, type Device } from "../helpers/devices.ts";
-import { OfflinePhone } from "../helpers/offline-phone.ts";
+import { RealPhone } from "../helpers/real-phone.ts";
 import { signedIn } from "../helpers/signed-in.ts";
 import { startApp } from "../helpers/start-app.ts";
 
@@ -59,7 +65,7 @@ const repeats: (RepeatChoice | null)[] = [
 ];
 
 /** Something that a person can do with what they see. `null` when there is nothing for it. */
-function somethingToDo({ one, upTo, chance }: Dice, phone: OfflinePhone) {
+function somethingToDo({ one, upTo, chance }: Dice, phone: RealPhone) {
   const today = dayIn(timeZone, new Date());
   const { todos, projects, habits, categories, entries } = phone.shown;
   const some = (from: Map<string, unknown>) => (from.size === 0 || chance(0.2) ? null : one([...from.keys()]));
@@ -75,33 +81,35 @@ function somethingToDo({ one, upTo, chance }: Dice, phone: OfflinePhone) {
   const entry = some(entries);
   const category = some(categories);
 
+  /** Gives the change without doing it. */
+  const to = <Kind extends ChangeKind>(kind: Kind, rowId: string, input: InputOf<Kind>) => ({ kind, rowId, input });
   return one([
-    () => phone.change("todo.add", newId(), { title: one(words), ...due, projectId: project, categoryId: categoryOf("todo"), steps: [step(), step()] }),
-    () => phone.change("todo.add", newId(), { title: one(words), ...due }),
-    () => todo && phone.change("todo.change", todo, chance(0.5) ? { title: one(words), ...due } : { projectId: project, categoryId: categoryOf("todo") }),
-    () => todo && phone.change("todo.change", todo, { steps: [...todos.get(todo)!.steps.slice(1).map(({ id, title }) => ({ id, title })), step()] }),
-    () => todo && phone.change("todo.done", todo, { isDone: true }),
-    () => todo && phone.change("todo.done", todo, { isDone: true }),
-    () => todo && phone.change("todo.done", todo, { isDone: false }),
-    () => todo && todos.get(todo)!.steps[0] && phone.change("todo.step", todo, { stepId: todos.get(todo)!.steps[0]!.id, isDone: chance(0.6) }),
-    () => todo && chance(0.3) && phone.change("todo.remove", todo, {}),
-    () => phone.change("project.add", newId(), { name: one(words), deadline: dueDay }),
-    () => project && phone.change("project.change", project, one([{ isFinished: chance(0.5) }, { name: one(words) }, { deadline: dueDay }])),
-    () => project && chance(0.3) && phone.change("project.remove", project, { todos: one(["keep", "delete"] as const) }),
-    () => phone.change("habit.add", newId(), { name: one(words), goal: one([1, 1, 3]) }),
-    () => habit && phone.change("habit.tick", habit, { day, isDone: chance(0.8) }),
-    () => habit && phone.change("habit.tick", habit, { day, isDone: true }),
-    () => habit && phone.change("habit.tap", habit, { day, add: one([1, 1, -1] as const) }),
-    () => habit && phone.change("habit.change", habit, one([{ isStopped: chance(0.4) }, { goal: 1 + upTo(3) }, { name: one(words) }])),
-    () => habit && chance(0.2) && phone.change("habit.remove", habit, {}),
-    () => phone.change("entry.add", newId(), { kind: "spending", ...spent, categoryId: categoryOf("spending") }),
-    () => phone.change("entry.add", newId(), { kind: "income", ...spent, categoryId: categoryOf("income") }),
-    () => entry && phone.change("entry.change", entry, one([{ kind: one(["income", "spending"] as const) }, { amount: 5 + upTo(99) }, { day: spent.day }])),
-    () => entry && chance(0.3) && phone.change("entry.remove", entry, {}),
-    () => phone.change("budget.set", newId(), { month: monthAfter(monthOf(today), -upTo(3)), currency: "BDT", amount: one([null, 5000, 800]) }),
-    () => phone.change("category.add", newId(), { name: `${one(words)} ${upTo(99)}`, kind: one(["todo", "spending", "income"] as const) }),
-    () => category && phone.change("category.rename", category, { name: `${one(words)} ${upTo(99)}` }),
-    () => category && chance(0.3) && phone.change("category.remove", category, {}),
+    () => to("todo.add", newId(), { title: one(words), ...due, projectId: project, categoryId: categoryOf("todo"), steps: [step(), step()] }),
+    () => to("todo.add", newId(), { title: one(words), ...due }),
+    () => todo && to("todo.change", todo, chance(0.5) ? { title: one(words), ...due } : { projectId: project, categoryId: categoryOf("todo") }),
+    () => todo && to("todo.change", todo, { steps: [...todos.get(todo)!.steps.slice(1).map(({ id, title }) => ({ id, title })), step()] }),
+    () => todo && to("todo.done", todo, { isDone: true }),
+    () => todo && to("todo.done", todo, { isDone: true }),
+    () => todo && to("todo.done", todo, { isDone: false }),
+    () => todo && todos.get(todo)!.steps[0] && to("todo.step", todo, { stepId: todos.get(todo)!.steps[0]!.id, isDone: chance(0.6) }),
+    () => todo && chance(0.3) && to("todo.remove", todo, {}),
+    () => to("project.add", newId(), { name: one(words), deadline: dueDay }),
+    () => project && to("project.change", project, one([{ isFinished: chance(0.5) }, { name: one(words) }, { deadline: dueDay }])),
+    () => project && chance(0.3) && to("project.remove", project, { todos: one(["keep", "delete"] as const) }),
+    () => to("habit.add", newId(), { name: one(words), goal: one([1, 1, 3]) }),
+    () => habit && to("habit.tick", habit, { day, isDone: chance(0.8) }),
+    () => habit && to("habit.tick", habit, { day, isDone: true }),
+    () => habit && to("habit.tap", habit, { day, add: one([1, 1, -1] as const) }),
+    () => habit && to("habit.change", habit, one([{ isStopped: chance(0.4) }, { goal: 1 + upTo(3) }, { name: one(words) }])),
+    () => habit && chance(0.2) && to("habit.remove", habit, {}),
+    () => to("entry.add", newId(), { kind: "spending", ...spent, categoryId: categoryOf("spending") }),
+    () => to("entry.add", newId(), { kind: "income", ...spent, categoryId: categoryOf("income") }),
+    () => entry && to("entry.change", entry, one([{ kind: one(["income", "spending"] as const) }, { amount: 5 + upTo(99) }, { day: spent.day }])),
+    () => entry && chance(0.3) && to("entry.remove", entry, {}),
+    () => to("budget.set", newId(), { month: monthAfter(monthOf(today), -upTo(3)), currency: "BDT", amount: one([null, 5000, 800]) }),
+    () => to("category.add", newId(), { name: `${one(words)} ${upTo(99)}`, kind: one(["todo", "spending", "income"] as const) }),
+    () => category && to("category.rename", category, { name: `${one(words)} ${upTo(99)}` }),
+    () => category && chance(0.3) && to("category.remove", category, {}),
   ])();
 }
 
@@ -116,7 +124,7 @@ const sorted = (answer: unknown): unknown =>
   );
 
 /** Every page of the phone next to the answer of the API. */
-async function expectSamePages(phone: OfflinePhone, web: Device) {
+async function expectSamePages(phone: RealPhone, web: Device) {
   const ask = async (path: string) => sorted((await web.send("get", path)).body);
   const now = new Date();
   const today = dayIn(timeZone, now);
@@ -131,10 +139,10 @@ async function expectSamePages(phone: OfflinePhone, web: Device) {
     expect(sorted(moneyAnswer(data, viewer, month))).toEqual(await ask(`/money/months/${month}`));
   }
   const [from, to] = [addDays(today, -20), addDays(today, 20)];
-  expect(sorted(calendarAnswer(data, from, to))).toEqual(await ask(`/calendar?from=${from}&to=${to}`));
+  expect(sorted(calendarAnswer(data, viewer, from, to))).toEqual(await ask(`/calendar?from=${from}&to=${to}`));
   expect(sorted(searchAnswer(data, viewer, "r"))).toEqual(await ask("/search?text=r"));
   const [project] = data.projects.keys();
-  if (project) expect(sorted(projectAnswer(data, project))).toEqual(await ask(`/projects/${project}`));
+  if (project) expect(sorted(projectAnswer(data, viewer, project))).toEqual(await ask(`/projects/${project}`));
 }
 
 describe.each(["memory", "Postgres"])("two devices with the database in %s", (kind) => {
@@ -164,36 +172,53 @@ describe.each(["memory", "Postgres"])("two devices with the database in %s", (ki
     app = await startApp({ database: await openDatabase(), auth });
     const web = await signedIn(app, auth, "tisha");
     await web.send("delete", "/me/sample-data");
-    const phones = [new OfflinePhone(await signedIn(app, auth, "tisha", openPhone(app))), new OfflinePhone(await signedIn(app, auth, "tisha", openPhone(app)))];
-    for (const phone of phones) await phone.sync();
+    const { profile } = (await web.send("get", "/session")).body as { profile: Profile };
+    const folder = await mkdtemp(join(tmpdir(), "phone-"));
+    const phones: RealPhone[] = [];
+    for (const name of ["one", "two"]) {
+      phones.push(new RealPhone(await signedIn(app, auth, "tisha", openPhone(app)), join(folder, name), profile));
+    }
+    for (const phone of phones) await phone.loop.now();
 
     for (let round = 0; round < 12; round += 1) {
       // One phone alone: what it shows before is what the API makes out of it.
       const alone = random.one(phones);
-      await alone.sync();
+      await alone.loop.now();
       for (let count = 0; count < 12; count += 1) {
         doSomething(alone);
         passTime();
       }
-      const shown = alone.shown;
-      const results = await alone.sync();
-      expect(results.filter(({ result }) => result !== "saved")).toEqual([]);
-      expect(alone.saved).toEqual(shown);
+      const { shown } = alone;
+      await alone.loop.now();
+      expect(alone.notSaved).toEqual([]);
+      expect(alone.file.saved()).toEqual(shown);
 
       // Both at once, without knowing of each other. Some of it can be refused, like the same name for two categories.
       for (let count = 0; count < 12; count += 1) {
         doSomething(random.one(phones));
         passTime();
+        // The app is closed in between, and the internet stops at the worst moment.
+        if (random.chance(0.1)) random.one(phones).restart();
+        if (random.chance(0.1)) {
+          const unlucky = random.one(phones);
+          unlucky.internet = "stops before the answer";
+          await expect(unlucky.loop.now()).rejects.toThrow();
+          unlucky.internet = "on";
+        }
       }
-      for (const phone of [...phones, ...phones]) {
-        const all = await phone.sync();
-        expect(all.filter(({ result }) => result === "failed")).toEqual([]);
+      for (const phone of [...phones, ...phones]) await phone.loop.now();
+      for (const phone of phones) {
+        expect(phone.waiting).toBe(0);
+        for (const one of phone.notSaved) phone.plans.forget(one);
+        expect(phone.shown).toEqual(phones[0]!.shown);
+        expect(phone.file.saved()).toEqual(phone.shown);
       }
-      expect(phones[0]!.saved).toEqual(phones[1]!.saved);
       await expectSamePages(phones[0]!, web);
     }
+    for (const phone of phones) phone.close();
+    await rm(folder, { recursive: true });
 
-    function doSomething(phone: OfflinePhone) {
+    function doSomething(phone: RealPhone) {
       const change = somethingToDo(random, phone);
       if (!change) return;
       try {

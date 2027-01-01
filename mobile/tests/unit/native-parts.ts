@@ -21,3 +21,6 @@ export const permissions = modules.ExpoNotificationPermissionsModule as {
   requestPermissionsAsync: jest.Mock;
 };
 export const pushTokens = modules.ExpoPushTokenManager as { addListener: jest.Mock; getDevicePushTokenAsync: jest.Mock };
+export const network = modules.ExpoNetwork as { change: (isConnected: boolean) => void };
+/** A phone on which nobody has used the app before. */
+export const forgetFiles = () => (modules.ExpoSQLite as { forgetFiles: () => void }).forgetFiles();

@@ -4,6 +4,7 @@ import {
   categoriesAnswer,
   changeSchema,
   emptyPlanData,
+  entryAnswer,
   habitAnswer,
   homeAnswer,
   moneyAnswer,
@@ -16,6 +17,7 @@ import {
   room,
   searchAnswer,
   streakOf,
+  todoAnswer,
   todosAnswer,
   type Change,
   type ChangeKind,
@@ -113,7 +115,7 @@ describe("projects and categories without internet", () => {
     const project = play("project.add", { name: "Trip", deadline: "2027-02-10" });
     const first = play("todo.add", { title: "Tickets", projectId: project });
     play("todo.done", { isDone: true }, undefined, first);
-    expect(projectAnswer(data, project)).toMatchObject({ project: { todoCount: 1, doneCount: 1 }, todos: [{ project: { name: "Trip" } }] });
+    expect(projectAnswer(data, viewer("2027-01-31"), project)).toMatchObject({ project: { todoCount: 1, doneCount: 1 }, todos: [{ project: { name: "Trip" } }] });
 
     play("project.change", { isFinished: true }, undefined, project);
     expect(data.projects.get(project)!.finishedAt).toBe(noon("2027-01-31"));
@@ -121,7 +123,7 @@ describe("projects and categories without internet", () => {
     const later = play("todo.add", { title: "Later", projectId: project }, "2027-02-02");
     play("project.remove", { todos: "delete" }, "2027-02-01", project);
     expect([...data.todos.values()]).toMatchObject([{ id: later, projectId: null }]);
-    expect(projectAnswer(data, project)).toBeNull();
+    expect(projectAnswer(data, viewer("2027-01-31"), project)).toBeNull();
   });
 
   it("have one name for each category, and a deleted one leaves no name", () => {
@@ -140,7 +142,7 @@ describe("projects and categories without internet", () => {
 });
 
 describe("habits without internet", () => {
-  const streak = (id: string, day: string) => streakOf(habitAnswer(data, viewer(day), id).habits[0]!, day);
+  const streak = (id: string, day: string) => streakOf(habitAnswer(data, viewer(day), id)!.habits[0]!, day);
 
   it("keep their streak over midnight and over the end of a month", () => {
     const id = play("habit.add", { name: "Walk" }, "2027-01-20");
@@ -152,7 +154,7 @@ describe("habits without internet", () => {
     expect(streak(id, "2027-02-01")).toBe(12);
     play("habit.tick", { day: "2027-02-01", isDone: true }, "2027-02-01", id);
     expect(streak(id, "2027-02-01")).toBe(13);
-    expect(habitAnswer(data, viewer("2027-02-08"), id).habits[0]).toMatchObject({ longestStreak: 13 });
+    expect(habitAnswer(data, viewer("2027-02-08"), id)!.habits[0]).toMatchObject({ longestStreak: 13 });
     expect(streak(id, "2027-02-03")).toBe(0);
   });
 
@@ -160,7 +162,7 @@ describe("habits without internet", () => {
     const id = play("habit.add", { name: "Water", goal: 8 });
     for (let count = 0; count < 3; count += 1) play("habit.tap", { day: "2027-01-31", add: 1 }, undefined, id);
     play("habit.tap", { day: "2027-01-31", add: -1 }, undefined, id);
-    expect(habitAnswer(data, viewer("2027-01-31"), id).habits[0]!.days.at(-1)).toEqual({ day: "2027-01-31", count: 2, goal: 8, isEarlier: false });
+    expect(habitAnswer(data, viewer("2027-01-31"), id)!.habits[0]!.days.at(-1)).toEqual({ day: "2027-01-31", count: 2, goal: 8, isEarlier: false });
     expect(() => play("habit.tap", { day: "2027-01-01", add: 1 }, undefined, id)).toThrow("You can change today and the 7 days before.");
   });
 
@@ -174,7 +176,7 @@ describe("habits without internet", () => {
     play("habit.change", { isStopped: false, goal: 2 }, "2027-01-31", id);
     expect(data.habits.get(id)).toMatchObject({ round: 2, stoppedAt: null });
     expect(streak(id, "2027-01-31")).toBe(0);
-    expect(habitAnswer(data, viewer("2027-01-31"), id).habits[0]!.longestStreak).toBe(2);
+    expect(habitAnswer(data, viewer("2027-01-31"), id)!.habits[0]!.longestStreak).toBe(2);
     play("habit.remove", {}, undefined, id);
     expect([data.habits.size, data.habitDays.size]).toEqual([0, 0]);
   });
@@ -222,9 +224,13 @@ describe("the pages without internet", () => {
     expect([found.todos.length, found.projects.length, found.habits.length, found.entries.length]).toEqual([1, 1, 1, 1]);
     expect(searchAnswer(data, viewer("2027-01-31"), "tea")).toEqual({ todos: [], projects: [], habits: [], entries: [] });
 
-    const calendar = calendarAnswer(data, "2027-02-01", "2027-02-28");
+    const calendar = calendarAnswer(data, viewer("2027-01-31"), "2027-02-01", "2027-02-28");
     expect(calendar.todos.map((one) => one.id)).toEqual([id]);
     expect([calendar.projects.length, calendar.entries.length, calendar.habitDays[0]!.days.length]).toEqual([1, 0, 0]);
+  });
+
+  it("say when a single thing is not here", () => {
+    for (const answer of [todoAnswer, projectAnswer, habitAnswer, entryAnswer]) expect(answer(data, viewer("2027-01-31"), newId())).toBeNull();
   });
 
   it("show the waiting list on top, without what a rule does not allow", () => {

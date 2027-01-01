@@ -9,6 +9,7 @@ import { ProblemBar } from "../../components/problem-bar.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { usePageOptions } from "../../components/dark-clock.ts";
 import { useOpenedReminder, useReminders } from "../../features/notifications/use-reminders.ts";
+import { OthersFirst } from "../../features/session/others-first.tsx";
 import { showTheme } from "../../features/session/theme.ts";
 import { ProfileContext, useProfile, useSession } from "../../features/session/use-session.ts";
 
@@ -30,6 +31,7 @@ export default function PersonLayout() {
       </ProfileContext>
     );
   }
+  if (data?.inTheWay) return <OthersFirst count={data.inTheWay} />;
   if (data) return <Redirect href={data.farewell ? "/" : "/login"} />;
   return (
     <View className="flex-1 items-center justify-center bg-background p-4">

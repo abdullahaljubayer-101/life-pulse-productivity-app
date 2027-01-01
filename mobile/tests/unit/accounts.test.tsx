@@ -1,3 +1,4 @@
+import { accountTexts } from "@life-pulse/shared";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import { fakeApi, nadia, ok, openApp, refused, safePlace, tisha } from "./open-app.ts";
@@ -23,7 +24,7 @@ describe(`accounts on ${Platform.OS}`, () => {
 
     await openApp("/");
     await homeOf("Nadia");
-    expect(screen.getByText("Your private demo, until Thursday at 6:40 pm.")).toBeTruthy();
+    expect(screen.getByText(accountTexts.demoEnds(nadia.demo!.endsAt, nadia.timeZone))).toBeTruthy();
     await press("Leave the demo");
     expect(await screen.findByText("You have left the demo. Its data is deleted.")).toBeTruthy();
     expect(safePlace.has("session")).toBe(false);
@@ -74,7 +75,7 @@ describe(`accounts on ${Platform.OS}`, () => {
     await type("Password", "long enough 1");
     await press("Make my account");
     await homeOf("Tisha");
-    const { body } = api.sent.findLast(({ route }) => route.startsWith("POST"))!;
+    const { body } = api.sent.findLast(({ route }) => route.startsWith("POST /auth"))!;
     expect(body).toEqual({ codeId, code: "123456", password: "long enough 1" });
     expect(Object.fromEntries(safePlace)).toMatchObject({ session: "token-of-this-session", device: "token-of-this-phone" });
     expect(safePlace.has("code-sign-up")).toBe(false);

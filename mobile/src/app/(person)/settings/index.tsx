@@ -8,7 +8,7 @@ import {
   profileSchema,
   type Theme,
 } from "@life-pulse/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
 import { z } from "zod";
@@ -26,6 +26,7 @@ import { TextField } from "../../../components/text-field.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { useForm } from "../../../components/use-form.ts";
 import { RemindersOff } from "../../../features/notifications/reminders-off.tsx";
+import { LeaveButton } from "../../../features/session/leave-button.tsx";
 import { LogOutButton } from "../../../features/session/log-out-button.tsx";
 import { saveProfile } from "../../../features/session/session.ts";
 import { useLeave, useProfile } from "../../../features/session/use-session.ts";
@@ -132,10 +133,10 @@ function AccountPart() {
   const router = useRouter();
   const { passwordChanged } = useLocalSearchParams();
   const leave = useLeave();
-  const logOutEverywhere = useMutation({
-    mutationFn: () => sendToApi("POST", "/auth/sign-out-everywhere", doneSchema),
-    onSuccess: () => leave(accountTexts.loggedOutEverywhere),
-  });
+  const logOutEverywhere = async () => {
+    await sendToApi("POST", "/auth/sign-out-everywhere", doneSchema);
+    await leave(accountTexts.loggedOutEverywhere);
+  };
   return (
     <Part title="Account">
       {/* The page is still scrolled down to here, so at the top nobody would see it. */}
@@ -146,15 +147,9 @@ function AccountPart() {
       </View>
       <AppText color="quiet">{accountTexts.logOutEverywhere}</AppText>
       <View className="flex-row flex-wrap gap-2.5">
-        <Button
-          title="Log out on all devices"
-          look="quiet"
-          disabled={logOutEverywhere.isPending}
-          onPress={() => logOutEverywhere.mutate()}
-        />
+        <LeaveButton title="Log out on all devices" look="quiet" leave={logOutEverywhere} />
         <Button title="Delete account" role="link" look="quiet" onPress={() => router.push("/settings/delete")} />
       </View>
-      {logOutEverywhere.error && <ErrorText>{logOutEverywhere.error.message}</ErrorText>}
     </Part>
   );
 }
