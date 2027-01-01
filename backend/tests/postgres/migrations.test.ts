@@ -183,7 +183,8 @@ describe("migrations", () => {
     expect((await allRows()).file_removals).toMatchObject([{ storage_key: "photos/one" }]);
     await sql`delete from life_pulse.visits where id = ${visit}`.execute(db);
     for (const id of [tisha, rafi]) await sql`delete from life_pulse.users where id = ${id}`.execute(db);
-    const { file_removals: _listed, ...rest } = await allRows();
+    const { file_removals: listed, ...rest } = await allRows();
+    expect(listed).toHaveLength(1);
     for (const rows of Object.values(rest)) expect(rows).toEqual([]);
   });
 
