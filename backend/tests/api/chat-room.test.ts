@@ -54,12 +54,15 @@ const allTold = () => app.get<BackgroundTasks>(BACKGROUND_TASKS).finish();
 
 /** An app on one device. Its internet can be away, and its live channel can lose things. */
 async function openApp(device: Device, { chat, more = {} }: { chat?: SavedChat | null; more?: Partial<ChatRoomParts> } = {}) {
-  const net = { isOn: true, asked: [] as string[], lose: () => false, ends: [] as (() => void)[] };
+  const net = { isOn: true, asked: [] as string[], done: [] as string[], before: (() => undefined) as (route: string) => Promise<void> | undefined, lose: () => false, ends: [] as (() => void)[] };
   const ask: AskApi = async (method, path, schema, body) => {
-    net.asked.push(`${method} ${path.replace(`/groups/${group}`, "")}`);
+    const route = `${method} ${path.replace(`/groups/${group}`, "")}`;
+    net.asked.push(route);
+    await net.before(route);
     if (!net.isOn) throw noConnection();
     const answer = await device.send(method.toLowerCase() as "get", path, body);
     if (!net.isOn) throw noConnection();
+    net.done.push(route);
     return readAnswer({ ok: answer.ok, json: () => Promise.resolve(answer.status === 204 ? undefined : answer.body) }, schema);
   };
   const openLive: OpenLive = ({ channel, token }, { onOpen, onEvent, onEnd }) => {
@@ -111,6 +114,20 @@ describe("the chat of two people", () => {
     await vi.waitFor(() => expect(one.room.getState().messages.at(-2)!.reactions).toHaveLength(1));
     expect([...one.net.asked, ...two.net.asked].filter((route) => route.startsWith("GET"))).toEqual([]);
     for (const each of [one, two]) each.room.stop();
+  });
+
+  it("connects only once when it opens, also when the API answers in another order", async () => {
+    const one = await openApp(tisha!);
+    let answerChannel = () => undefined as void;
+    const isLate = new Promise<void>((resolve) => (answerChannel = resolve));
+    one.net.before = (route) => (route === "POST /channel" ? isLate : undefined);
+    one.room.open();
+    await vi.waitFor(() => expect(one.net.done).toContain("POST /seen"));
+    await wait(20);
+    answerChannel();
+    await isLive(one);
+    expect(one.net.asked.filter((route) => route === "POST /channel")).toHaveLength(1);
+    one.room.stop();
   });
 
   it("shows who is there, who writes, and how far everybody has read", async () => {

@@ -93,6 +93,9 @@ export class ChatRoom {
   private connection: LiveConnection | null = null;
   private channel: string | null = null;
   private failures = 0;
+  /** Counts the tries to connect, so an older one that is late does nothing. */
+  private tries = 0;
+  private isConnecting = false;
   private readonly timers: Record<"seen" | "ask" | "connect" | "renew" | "typing" | "read" | "send", number | undefined> = {
     seen: undefined, ask: undefined, connect: undefined, renew: undefined, typing: undefined, read: undefined, send: undefined,
   };
@@ -324,7 +327,7 @@ export class ChatRoom {
       this.show({ online, reads: withRead(reads, this.parts.myId, this.readUpTo), room, hasLive: isLive }, true);
       if (change > this.state.change) this.quietly(this.catchUp());
       // There is room for live messages again, for example on the next day.
-      if (isLive && !this.connection && this.timers.connect === undefined) void this.connect();
+      if (isLive && !this.connection && !this.isConnecting && this.timers.connect === undefined) void this.connect();
       if (!isLive) this.disconnect();
     } catch (error) {
       if (round !== this.round) return;
@@ -335,11 +338,14 @@ export class ChatRoom {
 
   private async connect(): Promise<void> {
     const { round } = this;
+    const turn = (this.tries += 1);
+    const isOld = () => round !== this.round || turn !== this.tries;
+    this.isConnecting = true;
     this.stopTimer("connect");
     this.askFromTimeToTime();
     try {
       const { live } = await this.parts.ask("POST", `${this.path}/channel`, channelSchema);
-      if (round !== this.round || !live) return;
+      if (isOld() || !live) return;
       this.disconnect();
       const connection = this.parts.openLive(live, {
         onOpen: () => {
@@ -361,8 +367,10 @@ export class ChatRoom {
       this.channel = live.channel;
       this.renewBefore(live.expiresAt);
     } catch (error) {
-      if (round !== this.round || this.endIfOver(error)) return;
+      if (isOld() || this.endIfOver(error)) return;
       this.connectLater();
+    } finally {
+      if (turn === this.tries) this.isConnecting = false;
     }
   }
   private connectLater(): void {
