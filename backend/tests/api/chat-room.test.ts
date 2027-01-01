@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
 import { MemoryRealtimeBroadcaster } from "../../src/adapters/memory/realtime-broadcaster.ts";
-import { SupabaseRealtimeBroadcaster } from "../../src/adapters/supabase/realtime-broadcaster.ts";
 import { limits } from "../../src/limits/limits.ts";
 import type { BackgroundTasks } from "../../src/ports/background-tasks.ts";
 import type { RealtimeBroadcaster } from "../../src/ports/realtime-broadcaster.ts";
@@ -17,7 +16,7 @@ import { idOf, makeGroup } from "../helpers/groups.ts";
 import { read, say } from "../helpers/messages.ts";
 import { signedIn } from "../helpers/signed-in.ts";
 import { startApp } from "../helpers/start-app.ts";
-import { hasRealtimeServer, startProject, testJwtSecret, testPublishableKey, testSecretKey } from "../helpers/supabase-servers.ts";
+import { broadcasterFor, hasRealtimeServer, startLiveProject } from "../helpers/supabase-servers.ts";
 
 // The chat of the apps against the real API. So both always fit together.
 
@@ -315,8 +314,8 @@ describe("the chat of two people", () => {
 
 describe.skipIf(!hasRealtimeServer)("with the package and the real server of Supabase", () => {
   it("a message, a new pass and the end of a membership arrive", async () => {
-    const project = await startProject();
-    await start(new SupabaseRealtimeBroadcaster({ url: project.url, secretKey: testSecretKey, jwtSecret: testJwtSecret, publishableKey: testPublishableKey }));
+    const project = await startLiveProject();
+    await start(broadcasterFor(project.url));
     const two = await openApp(rafi!, { more: { openLive: liveWith(RealtimeClient) } });
     two.room.open();
     await vi.waitFor(() => expect(two.room.getState().isLive).toBe(true), 25_000);
@@ -325,5 +324,5 @@ describe.skipIf(!hasRealtimeServer)("with the package and the real server of Sup
     await tisha!.send("delete", `/groups/${group}/members/${await idOf(rafi!)}`);
     await vi.waitFor(() => expect(two.room.getState().isOver).toBe(true), 10_000);
     project.close();
-  }, 50_000);
+  }, 110_000);
 });

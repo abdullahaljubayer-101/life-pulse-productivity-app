@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import { getFromApi } from "../../../api/client.ts";
 import { AppText } from "../../../components/app-text.tsx";
+import { EmailCard } from "../../../components/email-card.tsx";
 import { ErrorText } from "../../../components/error-text.tsx";
 import { Loading } from "../../../components/loading.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
@@ -22,30 +23,12 @@ export default function EmailsScreen() {
     <Page header={header}>
       {error && <ErrorText>{error.message}</ErrorText>}
       {!data && !error && <Loading text="Loading" />}
-      {data?.emails.map(({ when, subject, title, lines, code, note }) => (
-        <View key={when} className="gap-2 pt-2">
+      {data?.emails.map((email) => (
+        <View key={email.when} className="gap-2 pt-2">
           <AppText accessibilityRole="header" weight="semibold" className="px-1">
-            {when}
+            {email.when}
           </AppText>
-          <View className="gap-3 rounded-block border-2 border-line p-5">
-            <AppText color="quiet" className="text-sm">{`Subject: ${subject}`}</AppText>
-            <AppText weight="semibold" className="text-xl">
-              {title}
-            </AppText>
-            {lines.map((line) => (
-              <AppText key={line}>{line}</AppText>
-            ))}
-            {code && (
-              <View className="self-start rounded-block bg-todos px-5 py-3">
-                <AppText weight="semibold" color="block" className="text-2xl">
-                  {code}
-                </AppText>
-              </View>
-            )}
-            <AppText color="quiet" className="text-sm">
-              {note}
-            </AppText>
-          </View>
+          <EmailCard email={email} />
         </View>
       ))}
     </Page>

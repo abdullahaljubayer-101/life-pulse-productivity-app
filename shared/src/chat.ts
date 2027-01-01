@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { blockedSchema } from "./blocks.ts";
 import { memberKinds } from "./group.ts";
 import { newIdSchema } from "./new-id.ts";
 import { refused } from "./refused.ts";
@@ -70,8 +71,9 @@ export const messagesSchema = z.object({
   firstNumber: z.number(),
 });
 
-/** One line for each group: how many messages are new, and the last one. */
+/** One line for each group: how many messages are new, and the last one. And whom this person has blocked, so the apps can hide them. */
 export const chatsSchema = z.object({
+  blocked: blockedSchema,
   chats: z.array(
     z.object({
       groupId: z.uuid(),

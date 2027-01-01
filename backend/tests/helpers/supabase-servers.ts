@@ -1,8 +1,13 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import { connect as connectTo, type AddressInfo } from "node:net";
+import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { REALTIME_SUBSCRIBE_STATES, RealtimeClient } from "@supabase/realtime-js";
+import pg from "pg";
 import { connect } from "../../src/adapters/supabase/client.ts";
+import { SupabaseRealtimeBroadcaster } from "../../src/adapters/supabase/realtime-broadcaster.ts";
 
 /** The servers of Supabase from tests/supabase, started with `npm run supabase`. Without them, their tests are skipped. */
 const servers = { auth: process.env.TEST_AUTH_URL, storage: process.env.TEST_STORAGE_URL, realtime: process.env.TEST_REALTIME_URL };
@@ -53,6 +58,41 @@ export async function startProject(port = 0): Promise<{ url: string; close: () =
   });
   await new Promise<void>((resolve) => server.listen(port, resolve));
   return { url: `http://localhost:${(server.address() as AddressInfo).port}`, close: () => void server.close() };
+}
+
+/** The two rules for the shared project, as somebody runs them in its SQL editor. */
+export const realtimeRules = readFileSync(join(import.meta.dirname, "../../database/realtime.sql"), "utf8");
+const oneAtATime = 4711;
+
+export const broadcasterFor = (url: string) =>
+  new SupabaseRealtimeBroadcaster({ url, secretKey: testSecretKey, jwtSecret: testJwtSecret, publishableKey: testPublishableKey });
+
+/**
+ * The same with the rules for live channels. A new server first has to make its tables for today, and refuses everybody
+ * until then. So this waits until a message has really arrived.
+ */
+export async function startLiveProject(port?: number): ReturnType<typeof startProject> {
+  const project = await startProject(port);
+  const database = new pg.Client({ connectionString: realtimeDatabaseUrl });
+  await database.connect();
+  // Several test files start at the same moment.
+  await database.query("select pg_advisory_lock($1)", [oneAtATime]);
+  await database.query(realtimeRules);
+  await database.end();
+
+  const broadcaster = broadcasterFor(project.url);
+  for (const end = Date.now() + 60_000; Date.now() < end; await wait(500)) {
+    const channel = `life-pulse:${randomUUID()}:ready`;
+    const { token } = await broadcaster.createPass(randomUUID(), [channel], 60);
+    let hasArrived = false;
+    const leave = await joinChannel(project.url, token, channel, () => (hasArrived = true)).catch(() => null);
+    if (!leave) continue;
+    await broadcaster.send(channel, "ready", {}).catch(() => undefined);
+    for (let tries = 0; tries < 20 && !hasArrived; tries++) await wait(50);
+    leave();
+    if (hasArrived) return project;
+  }
+  throw new Error("The server for live channels does not get ready");
 }
 
 /** Private, and only for the types that a test needs. */

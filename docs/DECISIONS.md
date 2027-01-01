@@ -194,4 +194,8 @@ Approved on 31 December 2026.
 | Each group counts its changes, and a live message is only used when it is the next one | Live messages can get lost or come in another order. With a gap, the app asks the API, so both people always see the same |
 | A chat behind another tab or app does not listen | It would use up live messages that nobody reads, and others would believe that the person is there |
 | At the limit, the chat gets slower and does not stop | A message is always saved. Only the live part has a free limit |
+| The apps hide blocked people, and the API sends all messages | It works without internet, and a live message can be the same for everybody. The person who blocks could see the messages before, so nothing secret is sent |
+| A page shows no message before it knows who is blocked | Otherwise a message of a blocked person could be there for a moment |
+| A report goes out at once and not in the background | Then the app can say if it did not work, and the person can try again |
+| A command on the computer deletes reported messages and locks accounts, and no page | It is needed rarely. A page for it would be one more door |
 | A guest of the demo has a second cookie | The guest and Nadia can be signed in in two tabs of one browser, and no token is ever in the reach of JavaScript |

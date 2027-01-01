@@ -1,5 +1,5 @@
 import {
-  chatLines, chatTexts, mayDeleteMessage, mayEditMessage, namesIn, noticeText, presenceText, roomNotes, typingText, type ChatRoom, type GroupPage, type Message,
+  blockTexts, chatLines, chatTexts, mayDeleteMessage, mayEditMessage, namesIn, noticeText, presenceText, roomNotes, typingText, type ChatRoom, type GroupPage, type Message,
 } from "@life-pulse/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, CloudOff, Users } from "lucide-react";
@@ -26,9 +26,11 @@ function Chat({ page: { group } }: { page: GroupPage }) {
   const { id, name, members } = group;
   usePageTitle(name);
   const { id: myId, timeZone } = useProfile();
-  const { room, state, markRead } = useChat(id);
+  const { room, state, markRead, tryAgain } = useChat(id);
   const [writing, setWriting] = useState<Writing>({ kind: "new" });
   const [openId, setOpenId] = useState<string | null>(null);
+  /** Whom somebody has blocked a moment ago. */
+  const [justBlocked, setJustBlocked] = useState<string | null>(null);
   const here = useHere();
   const nameOf = namesIn(members, myId);
   const now = new Date();
@@ -45,6 +47,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
   const startWriting = (next: Writing) => {
     setWriting(next);
     setOpenId(null);
+    setJustBlocked(null);
   };
   return (
     <section aria-label={`Chat of ${name}`} className="-mx-4 flex min-h-0 grow flex-col first:-mt-4 md:mx-0 md:first:mt-0">
@@ -62,7 +65,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
       </header>
       <Messages room={room} newestId={lines.at(-1)?.key} isOwnNews={isOwn(lines.at(-1), myId)} hasOlder={state.hasOlder} isLoadingOlder={state.isLoadingOlder} onBottom={markRead}>
         {group.isSample && <p className="pb-2 text-center text-sm text-quiet-text">{chatTexts.sampleReplies}</p>}
-        {!state.isLoaded && (state.problem ? <NotLoaded room={room} text={state.problem.message} /> : <Loading text="Loading the messages" />)}
+        {!state.isLoaded && (state.problem ? <NotLoaded text={state.problem.message} onTryAgain={tryAgain} /> : <Loading text="Loading the messages" />)}
         {state.isLoaded && lines.length === 0 && <p className="py-6 text-center text-quiet-text">{chatTexts.empty}</p>}
         <ol aria-label="Messages" className="flex flex-col">
           {lines.map((line) => {
@@ -93,6 +96,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
                     onOpen={(isOpen) => setOpenId(isOpen ? line.key : null)}
                     onAnswer={() => startWriting({ kind: "answer", message: line.message })}
                     onEdit={mayEditMessage(line.message, myId, now) ? () => startWriting({ kind: "edit", message: line.message }) : undefined}
+                    onBlock={setJustBlocked}
                     canDelete={mayDeleteMessage(line.message, { personId: myId, isGroupOwner: group.isOwner })}
                   />
                 );
@@ -110,6 +114,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
             {state.problem.code === "no_connection" ? chatTexts.noInternet : state.problem.message}
           </p>
         )}
+        {justBlocked !== null && <p role="status">{blockTexts.done(justBlocked)}</p>}
         {[...(state.hasLive ? [] : [chatTexts.slow]), ...roomNotes(state.room)].map((note) => (
           <p key={note} className="text-sm text-quiet-text">
             {note}
@@ -123,10 +128,10 @@ function Chat({ page: { group } }: { page: GroupPage }) {
 
 const isOwn = (line: ReturnType<typeof chatLines>[number] | undefined, myId: string) => line?.kind === "waiting" || (line?.kind === "message" && (line.message satisfies Message).author?.id === myId);
 
-function NotLoaded({ room, text }: { room: ChatRoom; text: string }) {
+function NotLoaded({ text, onTryAgain }: { text: string; onTryAgain: () => void }) {
   return (
     <StateMessage icon={CloudOff} title="The messages could not be loaded" text={text} isNews>
-      <Button onClick={() => void room.catchUp().catch(() => undefined)}>Try again</Button>
+      <Button onClick={onTryAgain}>Try again</Button>
     </StateMessage>
   );
 }

@@ -67,6 +67,22 @@ The page "Not saved" only comes when the server refuses something. To see it: in
 
 If the new version has to go away again, use **Instant Rollback** in Vercel. The new tables do not disturb the older version.
 
+## A reported message
+
+A report comes as an email to the address in `GMAIL_USER`. It has the text of the message, who has written it, who has reported it, and the ids for these commands. They run on the computer, with the same `backend/.env` as `npm run migrate`:
+
+```bash
+npm run moderate --workspace backend -- show <id of the group> <id of the message>
+npm run moderate --workspace backend -- delete-message <id of the group> <id of the message>
+npm run moderate --workspace backend -- lock <id of the person>
+npm run moderate --workspace backend -- unlock <id of the person>
+```
+
+- Each one first shows the message or the person, and what will happen. Nothing is done before you type `yes`.
+- `show` changes nothing. For a message with a photo, it gives a link that works for 5 minutes. For this it also needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `backend/.env`.
+- `delete-message` takes away the text and the photo for everybody. "Deleted message" stays in its place. Nobody can bring it back. The file of the photo goes with the next cleanup, at night at the latest.
+- `lock` logs the person out on all devices, and they cannot log in again. Nothing of theirs is deleted, and their messages stay. `unlock` opens the account again.
+
 ## Phones
 
 [PHONES.md](PHONES.md) has the steps for Expo Go on both phones, for the APK and for a Mac with Xcode. For Expo Go on an iPhone, a free Expo account is needed.

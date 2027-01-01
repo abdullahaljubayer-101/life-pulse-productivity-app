@@ -33,6 +33,14 @@ export function createMemoryUserRepository(run: RunStep): UserRepository {
         return { ...changed };
       }),
 
+    isLocked: (id) => run(({ lockedUsers }) => lockedUsers.has(id)),
+    setLocked: (id, since) =>
+      run(({ users, lockedUsers }) => {
+        if (since) lockedUsers.add(id);
+        else lockedUsers.delete(id);
+        return users.has(id);
+      }),
+
     remove: (id) => run((store) => removeUser(store, id)),
   };
 }

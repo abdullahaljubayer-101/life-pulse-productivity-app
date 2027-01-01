@@ -1,5 +1,6 @@
 import {
   accountTexts,
+  blockTexts,
   cityOf,
   currencies,
   doneSchema,
@@ -60,6 +61,10 @@ export default function SettingsScreen() {
       <Part title="Categories">
         <AppText color="quiet">{planTexts.categories}</AppText>
         <TextLink href="/settings/categories" title="Change the categories" />
+      </Part>
+      <Part title="Blocked people">
+        <AppText color="quiet">{blockTexts.about}</AppText>
+        <TextLink href="/settings/blocked" title="See the blocked people" />
       </Part>
       <SamplesPart />
       <Part title="Reminders">

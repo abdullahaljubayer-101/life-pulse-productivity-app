@@ -14,6 +14,8 @@ Many phones in one mobile network can share one address, so a limit for a networ
 | one network with all emails, on new devices | 300 in 15 minutes | 50 a day |
 | everybody together | - | 130 a day, at most 90 for new accounts |
 
+All emails together are 150 a day. A report of a message is one of them, so there are at most 5 a day for each person and 10 for everybody. The 130 codes always have their place, whatever somebody reports.
+
 - **A known device has its own counter.** After each log-in, the device gets a signed token that says "this email was used here before". It opens nothing. It only means that a stranger cannot use up the tries of this device ([the idea is from OWASP](https://owasp.org/www-community/Slow_Down_Online_Guessing_Attacks_with_Device_Cookies)).
 - **One stranger cannot use up the counter for all new devices**, because the counter for one network stops them first. Somebody with many networks could. Then the person can still log in on every device that they have used before, and on a new one after an hour.
 - A code has 5 tries, and only the device that asked for it can use them.
@@ -39,6 +41,12 @@ Many phones in one mobile network can share one address, so a limit for a networ
 - The newest 50 messages of each chat are in this file too. They go when the person is not in the group any more, and with the login. Only messages that were not sent yet wait for the same person.
 - The API answers with the plans of the token that asks. A change can only touch rows of this person, so a changed app cannot reach others. Tests try it with the ids of other people.
 - The key of the session is not in this file but in the safe store of the phone. After a log-out without internet, the old key stays there only until the login is also ended on the server.
+
+## Chats
+
+- Somebody who was removed or has left gets nothing of the group any more, from the next request on. The live channel gets a new name at this moment.
+- A photo has an address that works for 5 minutes. So an address from before stops to work 5 minutes later at the latest, and there is no new one.
+- A locked account (see [HANDOVER.md](HANDOVER.md)) is logged out everywhere and gets no new session. Only the person with the password of the database can lock one. There is no page and no route for it.
 
 ## Sessions
 

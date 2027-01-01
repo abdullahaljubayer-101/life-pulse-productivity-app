@@ -50,7 +50,7 @@ export interface OwnChat extends ChatState {
   readNumber: number;
   /** Without the own messages, notices, deleted ones and those of blocked people. */
   unread: number;
-  /** The newest one of somebody who is not blocked. */
+  /** The newest one of somebody who is not blocked, or a notice. */
   last: StoredMessage | null;
 }
 

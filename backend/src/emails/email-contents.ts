@@ -1,4 +1,5 @@
 import type { EmailPreview } from "@life-pulse/shared";
+import type { StoredMessage } from "../ports/message-repository.ts";
 
 /** What an email says. The email itself and the preview in the demo are both made from it. */
 export type EmailContent = EmailPreview;
@@ -7,6 +8,12 @@ const codeLine = "Type this code into the app. It works once, for 10 minutes.";
 const ignoreNote =
   "If this was not you, you can ignore this email. Nobody can use the code without your mailbox. Never give it to anybody.";
 const sharedLogin = "It is the same login as in the other apps by Abdullah Al Jubayer.";
+
+export interface ReportedMessage {
+  group: { id: string; name: string };
+  message: Pick<StoredMessage, "id" | "text" | "createdAt" | "author" | "photo">;
+  by: { id: string; name: string };
+}
 
 export const emails = {
   /** Without the name, because anybody can type any name next to any address. */
@@ -57,5 +64,22 @@ export const emails = {
     lines: [`Everything that you had in Life Pulse is gone. Only your login stays. ${sharedLogin}`],
     code: null,
     note: "If this was not you, please change the password of your login.",
+  }),
+
+  /** For the person who runs Life Pulse. The ids are for the command in docs/HANDOVER.md. */
+  messageReported: ({ group, message, by }: ReportedMessage): EmailContent => ({
+    when: "You report a message",
+    subject: "A message in Life Pulse was reported",
+    title: "A message was reported",
+    lines: [
+      `Group: ${group.name} (${group.id})`,
+      `Message: ${message.id}, from ${message.createdAt.toISOString().slice(0, 16).replace("T", " ")} UTC`,
+      `Written by: ${message.author?.name ?? "nobody"} (${message.author?.id ?? "-"})`,
+      `Reported by: ${by.name} (${by.id})`,
+      ...(message.photo ? ["It has a photo, which is not in this email. The command can show it."] : []),
+      `Text: ${message.text || "none"}`,
+    ],
+    code: null,
+    note: 'How to delete this message or lock an account: docs/HANDOVER.md, "A reported message".',
   }),
 };

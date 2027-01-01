@@ -11,6 +11,7 @@
     "build": "nest build",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "moderate": "node --env-file-if-exists=.env scripts/moderate.ts",
     "supabase": "docker compose --file tests/supabase/compose.yaml up --detach --wait",
     "supabase:project": "node tests/supabase/project.ts",
     "typecheck": "tsc --noEmit",

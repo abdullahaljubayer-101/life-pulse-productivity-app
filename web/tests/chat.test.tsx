@@ -320,3 +320,62 @@ describe("new messages", () => {
     expect(await screen.findByRole("link", { name: /Weekend Team/ })).toBeTruthy();
   });
 });
+
+describe("blocking and reporting", () => {
+  it("hides everything of a person, in answers and reactions too, until it is taken back in the settings", async () => {
+    const { api, id, say } = start();
+    const first = say(imran, "Bad words");
+    say(rafi, "Stop it", { replyTo: { id: first.id, author: first.author, text: first.text, hasPhoto: false, isDeleted: false }, reactions: [{ emoji: "👍", people: [imran.id] }] });
+    await openChat(id);
+    fireEvent.click(await screen.findByRole("button", { name: "More for the message of Imran: Bad words" }));
+    press("Block Imran");
+    expect(screen.getByText(/^You do not see messages, photos and reactions of Imran any more/)).toBeTruthy();
+    press("Block Imran");
+    expect(await screen.findByText("You have blocked Imran. You can take it back in the settings.")).toBeTruthy();
+    expect(screen.queryByText("Bad words")).toBeNull();
+    expect(within(lineOf("Stop it")).getByText("Hidden, because you have blocked this person")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Reactions" })).toBeNull();
+    expect(api.plans.blocked).toEqual([{ id: imran.id, name: "Imran" }]);
+
+    cleanup();
+    await openApp("/settings");
+    fireEvent.click(await screen.findByRole("link", { name: "See the blocked people" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Unblock Imran" }));
+    expect(await screen.findByText(/^You have not blocked anybody/)).toBeTruthy();
+    expect(api.plans.blocked).toEqual([]);
+  });
+
+  it("shows no message before the page knows who is blocked", async () => {
+    const { api, id, say } = start();
+    say(imran, "Bad words");
+    api.plans.blocked = [{ id: imran.id, name: "Imran" }];
+    api.routes["GET /chats"] = refused(503, "unavailable", "Please try again.");
+    await openChat(id);
+    expect(await screen.findByText("The messages could not be loaded", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByText("Bad words")).toBeNull();
+    delete api.routes["GET /chats"];
+    press("Try again");
+    expect(await screen.findByText("No messages yet. Say hello.")).toBeTruthy();
+  });
+
+  it("sends a report only after a yes, and a demo shows the email", async () => {
+    const { api, id, say } = start();
+    const { id: messageId } = say(rafi, "Bad words");
+    say(me, "My own");
+    await openChat(id);
+    expect((await openActions("My own")).queryByRole("button", { name: /Report|Block/ })).toBeNull();
+    fireEvent.click((await openActions("Bad words")).getByRole("button", { name: "Report" }));
+    expect(screen.getByText(/^An email with a copy of this message, .* Rafi and the group are not told\.$/)).toBeTruthy();
+    expect(sentTo(api, /report/)).toHaveLength(0);
+    press("Report the message");
+    expect(await screen.findByText("Thank you. The email was sent.")).toBeTruthy();
+    expect(sentTo(api, /report/).map(({ route }) => route)).toEqual([`POST /groups/${id}/messages/${messageId}/report`]);
+    press("Close");
+
+    api.plans.reported = { isSent: false, email: { when: "You report a message", subject: "A message in Life Pulse was reported", title: "A message was reported", lines: ["Text: Bad words"], code: null, note: "" } };
+    fireEvent.click((await openActions("Bad words")).getByRole("button", { name: "Report" }));
+    press("Report the message");
+    expect(await screen.findByText("Text: Bad words")).toBeTruthy();
+    expect(screen.getByText(/^No email was sent/)).toBeTruthy();
+  });
+});

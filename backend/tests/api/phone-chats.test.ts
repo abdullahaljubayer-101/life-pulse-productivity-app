@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
-import { PhoneFile, isBrokenFile, rescue, type Profile, type SavedChat, type WaitingMessage } from "@life-pulse/shared";
+import { PhoneFile, chatsSchema, isBrokenFile, newId, rescue, type Profile, type SavedChat, type WaitingMessage } from "@life-pulse/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
@@ -144,7 +144,7 @@ describe("the chats on a phone", () => {
     phone.internet = "on";
     await sync();
     phone.restart();
-    expect([phone.file.chats(), phone.chats.getState()]).toEqual([[], { chats: [], unsentCount: 0 }]);
+    expect([phone.file.chats(), phone.chats.getState()]).toEqual([[], { chats: [], blocked: [], unsentCount: 0 }]);
     expect(await onTheServer()).toEqual(["Secret"]);
   });
 });
@@ -178,5 +178,76 @@ describe("the messages that wait in the file", () => {
     file.close();
     writeFileSync(path, "not a database at all, and long enough to be read as one");
     expect(() => new PhoneFile(phoneSql(path))).toThrowError(expect.toSatisfy(isBrokenFile));
+  });
+});
+
+describe("the people whom somebody has blocked, on a phone", () => {
+  const person = async () => ({ id: await idOf(rafi), name: "Rafi" });
+  const names = () => phone.chats.getState().blocked?.map(({ name }) => name);
+  const blockedOnTheServer = async () => chatsSchema.parse((await phone.device.send("get", "/chats")).body).blocked.map(({ name }) => name);
+
+  it("are hidden at once without internet, also after a restart, and the API hears of it later", async () => {
+    await say(rafi, group, "Hello");
+    expect(names()).toBeUndefined();
+    await sync();
+    expect([names(), chatOf()!.unread, chatOf()!.last?.text]).toEqual([[], 1, "Hello"]);
+    phone.internet = "off";
+    phone.chats.setBlocked(await person(), true);
+    expect([names(), chatOf()!.unread, chatOf()!.last?.kind, phone.chats.getState().unsentCount]).toEqual([["Rafi"], 0, "notice", 1]);
+    phone.restart();
+    expect([names(), chatOf()!.unread, phone.file.countUnsent()]).toEqual([["Rafi"], 0, 1]);
+    expect(await blockedOnTheServer()).toEqual([]);
+
+    phone.internet = "on";
+    await say(rafi, group, "Are you there?");
+    await sync();
+    expect([await blockedOnTheServer(), names(), phone.chats.getState().unsentCount, chatOf()!.unread]).toEqual([["Rafi"], ["Rafi"], 0, 0]);
+  });
+
+  it("can be taken back without internet, and then everything of them is there again", async () => {
+    await say(rafi, group, "Hello");
+    await sync();
+    phone.chats.setBlocked(await person(), true);
+    await sync();
+    phone.internet = "off";
+    phone.chats.setBlocked(await person(), false);
+    expect([names(), chatOf()!.unread, chatOf()!.last?.text]).toEqual([[], 1, "Hello"]);
+    phone.internet = "on";
+    await sync();
+    expect(await blockedOnTheServer()).toEqual([]);
+  });
+
+  it("are the ones that were chosen last, also when an answer got lost", async () => {
+    await sync();
+    phone.internet = "stops before the answer";
+    phone.chats.setBlocked(await person(), true);
+    await expect(sync()).rejects.toMatchObject({ code: "no_connection" });
+    phone.internet = "off";
+    phone.chats.setBlocked(await person(), false);
+    phone.chats.setBlocked(await person(), true);
+    phone.chats.setBlocked(await person(), false);
+    expect(phone.chats.getState().unsentCount).toBe(1);
+    phone.internet = "on";
+    await sync();
+    expect([await blockedOnTheServer(), names()]).toEqual([[], []]);
+  });
+
+  it("come from the other devices too, and a person who is not there any more holds nothing up", async () => {
+    await phone.device.send("put", `/blocks/${await idOf(rafi)}`);
+    await sync();
+    expect(names()).toEqual(["Rafi"]);
+    phone.chats.setBlocked({ id: newId(), name: "Gone" }, true);
+    await sync();
+    expect([names(), phone.chats.getState().unsentCount]).toEqual([["Rafi"], 0]);
+  });
+
+  it("stay with what was not sent when the login ends, and nothing else of the chats does", async () => {
+    await say(rafi, group, "Hello");
+    await sync();
+    phone.internet = "off";
+    phone.chats.setBlocked(await person(), true);
+    phone.file.forgetAllButUnsent();
+    expect(phone.file.blocks()).toEqual({ blocked: null, waiting: [{ person: await person(), isBlocked: true }] });
+    expect([phone.file.countUnsent(), phone.file.chatList(), rescue(phone.sql).blocks]).toEqual([1, [], [{ person: await person(), isBlocked: true }]]);
   });
 });

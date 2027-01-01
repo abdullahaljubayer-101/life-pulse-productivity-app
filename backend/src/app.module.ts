@@ -17,6 +17,7 @@ import { InfrastructureModule } from "./infrastructure/infrastructure.module.ts"
 import { LimitsModule } from "./limits/limits.module.ts";
 import { RateLimitGuard } from "./limits/rate-limit.guard.ts";
 import { LiveModule } from "./live/live.module.ts";
+import { ModerationModule } from "./moderation/moderation.module.ts";
 import { MoneyModule } from "./money/money.module.ts";
 import { OverviewModule } from "./overview/overview.module.ts";
 import { ProfileModule } from "./profile/profile.module.ts";
@@ -45,6 +46,7 @@ import { TodosModule } from "./todos/todos.module.ts";
     ProjectsModule,
     GroupsModule,
     ChatModule,
+    ModerationModule,
     HabitsModule,
     MoneyModule,
     CategoriesModule,

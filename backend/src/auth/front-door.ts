@@ -28,8 +28,9 @@ export class FrontDoor {
   }
 
   async letIn(request: Request, response: Response, { user, isNew }: Arrival): Promise<SignedIn> {
-    await this.leaveBefore(request);
+    // First the new one, because a locked account gets none. Then the one before is still there.
     const session = await this.sessions.open(user, this.transport.clientOf(request));
+    await this.leaveBefore(request);
     return {
       next: "signed_in",
       isNew,

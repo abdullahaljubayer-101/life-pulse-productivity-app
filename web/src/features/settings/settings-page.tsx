@@ -1,5 +1,6 @@
 import {
   accountTexts,
+  blockTexts,
   currencies,
   doneSchema,
   moneyTexts,
@@ -60,6 +61,12 @@ export function SettingsPage() {
           <p className="text-quiet-text">{planTexts.categories}</p>
           <ButtonLink to="/settings/categories" look="outline" className="self-start">
             Change the categories
+          </ButtonLink>
+        </Part>
+        <Part title="Blocked people">
+          <p className="text-quiet-text">{blockTexts.about}</p>
+          <ButtonLink to="/settings/blocked" look="outline" className="self-start">
+            See the blocked people
           </ButtonLink>
         </Part>
         <SamplesPart />

@@ -188,7 +188,8 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
           query.selectFrom("messages")
             .select("id")
             .whereRef("group_id", "=", query.ref("groups.id"))
-            .where(sql<boolean>`not ${isBlocked}`)
+            // What has happened in the group stays, like "Rafi has left".
+            .where(sql<boolean>`(kind = 'notice' or not ${isBlocked})`)
             .orderBy("number", "desc")
             .limit(1)
             .as("last_id"),

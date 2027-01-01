@@ -14,6 +14,7 @@ import {
   reactionSchema,
   readSchema,
   seenSchema,
+  type Blocked,
   type Channel,
   type Chat,
   type Message,
@@ -48,10 +49,10 @@ export class ChatController {
 
   @Get("chats")
   @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: "For each group: how many messages are new, and the last one" })
+  @ApiOperation({ summary: "For each group: how many messages are new, and the last one. And the people whom you have blocked" })
   @ApiOkResponse({ standardSchema: chatsSchema })
-  async list(@Current() { user }: CurrentSession): Promise<{ chats: Chat[] }> {
-    return { chats: await this.chat.list(user) };
+  list(@Current() { user }: CurrentSession): Promise<{ chats: Chat[]; blocked: Blocked[] }> {
+    return this.chat.list(user);
   }
 
   @Get("groups/:id/messages")

@@ -1,3 +1,4 @@
+import type { Blocked } from "../blocks.ts";
 import type { Change } from "./changes.ts";
 import type { Profile } from "../account.ts";
 import type { SavedChat, WaitingMessage } from "../chat-room.ts";
@@ -62,11 +63,24 @@ interface Rescued {
   waiting: Change[];
   notSaved: NotSaved[];
   messages: WaitingInGroup[];
+  blocks: WaitingBlock[];
 }
 interface WaitingInGroup {
   groupId: string;
   message: WaitingMessage;
 }
+
+export interface SavedBlocks {
+  /** `null` until the API has said for the first time whom the person has blocked. */
+  blocked: Blocked[] | null;
+  waiting: WaitingBlock[];
+}
+/** What the API does not know yet. Each person is there once, with what was chosen last. */
+export interface WaitingBlock {
+  person: Blocked;
+  isBlocked: boolean;
+}
+const readWaitingBlocks = (text: string | null) => JSON.parse(text ?? "[]") as WaitingBlock[];
 
 /** SQLite says this only when the file itself is broken. A full disk or a file that is locked has other words. */
 export const isBrokenFile = (error: unknown): boolean => /not a database|malformed/i.test(String(error));
@@ -87,6 +101,7 @@ export function rescue(sql: Sql): Rescued {
     waiting: attempt(() => sql.all<{ change: string }>("select change from waiting order by place").map(({ change }) => JSON.parse(change) as Change), []),
     notSaved: attempt(() => readNotSaved(sql), []),
     messages: attempt(() => readMessages(sql), []),
+    blocks: attempt(() => readWaitingBlocks(fact("waiting_blocks")), []),
   };
 }
 const readMessages = (sql: Sql): WaitingInGroup[] =>
@@ -134,13 +149,14 @@ export class PhoneFile {
    * Takes over what an older file has not sent. Only for one that is broken: everything else comes back from the API,
    * but these changes are nowhere else.
    */
-  takeOver({ personId, profile, waiting, notSaved, messages }: Rescued): void {
+  takeOver({ personId, profile, waiting, notSaved, messages, blocks }: Rescued): void {
     this.sql.inOneStep(() => {
       if (personId) this.setFact("person", personId);
       if (profile) this.setFact("profile", JSON.stringify(profile));
       for (const change of waiting) this.sql.run("insert into waiting (change) values (?)", JSON.stringify(change));
       for (const one of notSaved) this.insertNotSaved(one);
       for (const one of messages) this.insertMessage(one);
+      this.setFact("waiting_blocks", JSON.stringify(blocks));
     });
   }
 
@@ -166,7 +182,7 @@ export class PhoneFile {
   }
   /** All changes that the API does not have yet, also the ones that it has refused. */
   countUnsent(): number {
-    return this.waiting().length + this.notSaved().reduce((sum, { changes }) => sum + changes.length, 0) + readMessages(this.sql).length;
+    return this.waiting().length + this.notSaved().reduce((sum, { changes }) => sum + changes.length, 0) + readMessages(this.sql).length + this.blocks().waiting.length;
   }
 
   saveProfile(profile: Profile): void {
@@ -233,6 +249,15 @@ export class PhoneFile {
   saveChatList(chats: Chat[]): void {
     this.setFact("chats", JSON.stringify(chats));
   }
+  blocks(): SavedBlocks {
+    return { blocked: JSON.parse(this.fact("blocked") ?? "null") as Blocked[] | null, waiting: readWaitingBlocks(this.fact("waiting_blocks")) };
+  }
+  saveBlocks({ blocked, waiting }: SavedBlocks): void {
+    this.sql.inOneStep(() => {
+      this.setFact("blocked", JSON.stringify(blocked));
+      this.setFact("waiting_blocks", JSON.stringify(waiting));
+    });
+  }
 
   /** Puts changes at the end of the waiting list. */
   addWaiting(changes: Change[], instead?: NotSaved): void {
@@ -297,7 +322,7 @@ export class PhoneFile {
     this.sql.inOneStep(() => {
       this.sql.run("delete from saved");
       this.sql.run("delete from chats");
-      this.sql.run("delete from facts where name <> 'person'");
+      this.sql.run("delete from facts where name not in ('person', 'waiting_blocks')");
     });
     this.sql.all("pragma wal_checkpoint(truncate)");
     this.sql.run("vacuum");

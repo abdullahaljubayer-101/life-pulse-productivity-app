@@ -1,5 +1,5 @@
 import {
-  chatLines, chatTexts, groupAnswer, mayDeleteMessage, mayEditMessage, namesIn, noticeText, presenceText, roomNotes, typingText, type ChatLine, type Group,
+  blockTexts, chatLines, chatTexts, groupAnswer, mayDeleteMessage, mayEditMessage, namesIn, noticeText, presenceText, roomNotes, typingText, type ChatLine, type Group,
 } from "@life-pulse/shared";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowDown, ChevronLeft, CloudOff, Users } from "lucide-react-native";
@@ -38,9 +38,11 @@ function Chat({ group }: { group: Group }) {
   const { members } = group;
   const { id: myId, timeZone } = useProfile();
   const { bottom } = useSafeAreaInsets();
-  const { room, state } = useChat(group.id);
+  const { room, state, setBlocked } = useChat(group.id);
   const [writing, setWriting] = useState<Writing>({ kind: "new" });
   const [openId, setOpenId] = useState<string | null>(null);
+  /** Whom somebody has blocked a moment ago. */
+  const [justBlocked, setJustBlocked] = useState<string | null>(null);
   /** Where the newest message was when somebody began to read above. */
   const [leftAt, setLeftAt] = useState<{ id: string | undefined } | null>(null);
   const list = useRef<FlatList<ChatLine>>(null);
@@ -71,6 +73,7 @@ function Chat({ group }: { group: Group }) {
   const startWriting = (next: Writing) => {
     setWriting(next);
     setOpenId(null);
+    setJustBlocked(null);
   };
   const isOffline = state.problem?.code === "no_connection";
   const notes = [...(state.hasLive ? [] : [chatTexts.slow]), ...roomNotes(state.room)];
@@ -102,6 +105,10 @@ function Chat({ group }: { group: Group }) {
             onOpen={(isOpen) => setOpenId(isOpen ? line.key : null)}
             onAnswer={() => startWriting({ kind: "answer", message: line.message })}
             onEdit={mayEditMessage(line.message, myId, now) ? () => startWriting({ kind: "edit", message: line.message }) : undefined}
+            onBlock={(person) => {
+              setBlocked(person, true);
+              setJustBlocked(person.name);
+            }}
             canDelete={mayDeleteMessage(line.message, { personId: myId, isGroupOwner: group.isOwner })}
           />
         );
@@ -175,6 +182,7 @@ function Chat({ group }: { group: Group }) {
               </AppText>
             </View>
           )}
+          {justBlocked !== null && <AppText accessibilityLiveRegion="polite">{blockTexts.done(justBlocked)}</AppText>}
           {notes.map((note) => (
             <AppText key={note} maxFontSizeMultiplier={1.4} color="quiet" className="text-sm">
               {note}

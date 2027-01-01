@@ -122,3 +122,35 @@ test("a long chat stays where somebody reads, and shows that something new has c
   await expect(rafi.getByText("Number 1", { exact: true })).toBeAttached();
   await close();
 });
+
+test("a blocked person is gone from the chat and the numbers, is not told, and comes back from the settings", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { tisha, rafi, id, close } = await openChats(browser);
+  await write(rafi, "You are all stupid");
+  await more(tisha, "You are all stupid");
+  await tisha.getByRole("button", { name: "Report", exact: true }).click();
+  await tisha.getByRole("button", { name: "Report the message" }).click();
+  await expect(tisha.getByText("Thank you. The email was sent.")).toBeVisible();
+  await tisha.getByRole("button", { name: "Block Rafi" }).click();
+  await tisha.getByRole("button", { name: "Block Rafi" }).click();
+  await expect(tisha.getByText(/^You have blocked Rafi\./)).toBeVisible();
+  await expect(tisha.getByText("You are all stupid")).toBeHidden();
+
+  await write(rafi, "And this?");
+  await write(tisha, "Nice weather");
+  await expect(rafi.getByText("Nice weather")).toBeVisible(inTime);
+  await expect(rafi.getByText("And this?")).toBeVisible();
+  await expect(tisha.getByText("And this?")).toBeHidden();
+  await tisha.goto("/groups");
+  await write(rafi, "Hello?");
+  await tisha.reload();
+  await expect(tisha.getByRole("link", { name: /^Trip.*You: Nice weather$/ })).toBeVisible();
+  await expect(tisha.getByText(/new message/)).toBeHidden();
+
+  await tisha.goto("/settings/blocked");
+  await tisha.getByRole("button", { name: "Unblock Rafi" }).click();
+  await expect(tisha.getByText(/^You have not blocked anybody/)).toBeVisible();
+  await tisha.goto(`/groups/${id}/chat`);
+  for (const text of ["You are all stupid", "And this?", "Hello?"]) await expect(tisha.getByText(text)).toBeVisible();
+  await close();
+});

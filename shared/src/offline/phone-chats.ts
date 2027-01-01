@@ -1,6 +1,7 @@
-import { ChatRoom, type AskApi, type OpenLive, type SavedChat } from "../chat-room.ts";
+import { blocksSchema, withoutBlocked, type Blocked } from "../blocks.ts";
+import { ChatRoom, isTemporary, type AskApi, type OpenLive, type SavedChat } from "../chat-room.ts";
 import { chatsSchema, type Chat } from "../chat.ts";
-import type { PhoneFile } from "./phone-file.ts";
+import type { PhoneFile, SavedBlocks, WaitingBlock } from "./phone-file.ts";
 
 interface ChatsParts {
   file: PhoneFile;
@@ -16,7 +17,9 @@ interface ChatsParts {
 export interface ChatsState {
   /** One for each group, with what is new and the last message. */
   chats: Chat[];
-  /** Messages that the API does not have yet, also the ones that it has refused. */
+  /** Whom the person does not want to read, or `null` until the phone knows it. */
+  blocked: Blocked[] | null;
+  /** Messages and blocks that the API does not have yet, also the messages that it has refused. */
   unsentCount: number;
 }
 
@@ -34,13 +37,15 @@ export class PhoneChats {
   private readonly rooms = new Map<string, ChatRoom>();
   private readonly listeners = new Set<() => void>();
   private chats: Chat[];
-  private state: ChatsState = { chats: [], unsentCount: 0 };
+  private blocks: SavedBlocks;
+  private state: ChatsState = { chats: [], blocked: null, unsentCount: 0 };
   private askedAt = 0;
   private isStopped = false;
 
   constructor(parts: ChatsParts) {
     this.parts = parts;
     this.chats = parts.file.chatList();
+    this.blocks = parts.file.blocks();
     for (const { groupId, chat } of parts.file.chats()) this.addRoom(groupId, chat);
     this.state = this.look();
   }
@@ -56,21 +61,32 @@ export class PhoneChats {
     return this.rooms.get(groupId) ?? this.addRoom(groupId, null);
   }
 
+  /** Works at once, also without internet. The API hears of it later. */
+  setBlocked(person: Blocked, isBlocked: boolean): void {
+    const { blocked, waiting } = this.blocks;
+    const change = { person, isBlocked };
+    this.saveBlocks({ blocked: withChange(blocked ?? [], change), waiting: [...waiting.filter((one) => one.person.id !== person.id), change] });
+    void this.sendBlocks().catch(() => undefined);
+  }
+
   /** Sends what waits, and brings everything that is new in any group. Throws when it did not work. */
   async sync(): Promise<void> {
     const { ask, file, groupIds } = this.parts;
     if (this.isStopped) return;
     const mine = new Set(groupIds());
     for (const id of [...this.rooms.keys(), ...this.chats.map(({ groupId }) => groupId)]) if (!mine.has(id)) this.drop(id);
-    if (mine.size === 0) return;
+    await this.sendBlocks();
+    // Without a group, there is only one thing to ask: whom this person has blocked.
+    if (mine.size === 0 && this.blocks.blocked) return;
     if (this.state.unsentCount > 0) for (const room of [...this.rooms.values()]) await room.sendWaiting();
     if (Date.now() - this.askedAt < shortestPause) return;
-    const { chats } = await ask("GET", "/chats", chatsSchema);
+    const { chats, blocked } = await ask("GET", "/chats", chatsSchema);
     if (this.isStopped) return;
     this.askedAt = Date.now();
     this.chats = chats;
     file.saveChatList(chats);
-    this.tell();
+    const { waiting } = this.blocks;
+    this.saveBlocks({ blocked: waiting.reduce(withChange, blocked), waiting });
     for (const { groupId, change, readNumber } of chats) {
       // The groups themselves come with the plans. This one comes with the next question.
       if (!mine.has(groupId)) continue;
@@ -94,6 +110,27 @@ export class PhoneChats {
     this.isStopped = true;
     for (const room of this.rooms.values()) room.stop();
     this.listeners.clear();
+  }
+
+  private saveBlocks(blocks: SavedBlocks): void {
+    this.blocks = blocks;
+    this.parts.file.saveBlocks(blocks);
+    this.tell();
+  }
+  private async sendBlocks(): Promise<void> {
+    for (const change of this.blocks.waiting) {
+      try {
+        await this.parts.ask(change.isBlocked ? "PUT" : "DELETE", `/blocks/${change.person.id}`, blocksSchema);
+      } catch (error) {
+        // For example when the account of this person is gone. Then there is nobody to block.
+        if (isTemporary(error)) throw error;
+      }
+      if (this.isStopped) return;
+      // Somebody can have chosen something else in the meantime.
+      this.saveBlocks({ ...this.blocks, waiting: this.blocks.waiting.filter((one) => one !== change) });
+      // The numbers of new messages are different now.
+      this.hurry();
+    }
   }
 
   private addRoom(groupId: string, saved: SavedChat | null): ChatRoom {
@@ -130,18 +167,21 @@ export class PhoneChats {
   }
 
   private look(): ChatsState {
+    const { blocked, waiting } = this.blocks;
+    const ids = new Set(blocked?.map(({ id }) => id));
     const chats = this.chats.map((chat) => {
-      const room = this.rooms.get(chat.groupId)?.getState();
-      if (!room?.isLoaded || room.change < chat.change) return chat;
+      const known = this.rooms.get(chat.groupId)?.getState();
+      if (!known?.isLoaded || known.change < chat.change) return chat;
+      const room = withoutBlocked(known, ids);
       const read = room.reads.find(({ personId }) => personId === this.parts.myId)?.number ?? chat.readNumber;
       const isNew = ({ number, kind, isDeleted, author }: (typeof room.messages)[number]) => number > read && kind !== "notice" && !isDeleted && author?.id !== this.parts.myId;
       const unread = room.messages.filter(isNew).length;
       // The phone does not have all of them when somebody was away for long.
-      const isAll = !room.hasOlder || (room.messages[0]?.number ?? 0) <= read + 1;
+      const isAll = !room.hasOlder || (known.messages[0]?.number ?? 0) <= read + 1;
       return { ...chat, last: room.messages.at(-1) ?? null, unread: isAll ? unread : Math.max(unread, chat.unread) };
     });
-    const unsentCount = [...this.rooms.values()].reduce((sum, room) => sum + room.getState().waiting.length, 0);
-    return { chats, unsentCount };
+    const unsentMessages = [...this.rooms.values()].reduce((sum, room) => sum + room.getState().waiting.length, 0);
+    return { chats, blocked, unsentCount: unsentMessages + waiting.length };
   }
   private tell(): void {
     if (this.isStopped) return;
@@ -149,6 +189,11 @@ export class PhoneChats {
     for (const listener of this.listeners) listener();
   }
 }
+
+const withChange = (blocked: Blocked[], { person, isBlocked }: WaitingBlock): Blocked[] => [
+  ...(isBlocked ? [person] : []),
+  ...blocked.filter(({ id }) => id !== person.id),
+];
 
 /** What goes into the file. */
 function newestOf(chat: SavedChat): SavedChat {

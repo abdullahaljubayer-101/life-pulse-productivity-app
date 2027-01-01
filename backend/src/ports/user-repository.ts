@@ -34,6 +34,10 @@ export interface UserRepository {
   /** Returns the person as they are now, also with what another request has changed a moment before. */
   update(id: string, change: UserChange): Promise<User | null>;
 
+  isLocked(id: string): Promise<boolean>;
+  /** Only the person who runs Life Pulse does this, by hand. `null` opens the account again. `false` when nobody has this id. */
+  setLocked(id: string, since: Date | null): Promise<boolean>;
+
   /** Removes the person with everything that belongs to them. Their files go on the list of files to remove. */
   remove(id: string): Promise<void>;
 }

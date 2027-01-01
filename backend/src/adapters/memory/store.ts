@@ -16,6 +16,7 @@ import type { Visit } from "../../ports/visit-repository.ts";
 /** Everything that the in-memory database knows. Only plain data, so that it can be copied for a transaction. */
 export interface Store {
   users: Map<string, User>;
+  lockedUsers: Set<string>;
   sessions: Map<string, Session>;
   emailCodes: Map<string, EmailCode>;
   visits: Map<string, Visit>;
@@ -28,6 +29,9 @@ export interface Store {
   messages: Map<string, NewStoredMessage & { number: number; change: number; editedAt: Date | null; deletedAt: Date | null }>;
   /** In the order in which they came. */
   reactions: { messageId: string; userId: string; emoji: ReactionEmoji }[];
+  blocks: { userId: string; blockedId: string; createdAt: Date }[];
+  /** The ids of the person and of the message. */
+  reports: Set<string>;
   /** By the id of the group. */
   messageCounters: Map<string, { number: number; change: number }>;
   /** By the id of the group and of the person. */
@@ -60,6 +64,7 @@ export interface Store {
 
 export const emptyStore = (): Store => ({
   users: new Map(),
+  lockedUsers: new Set(),
   sessions: new Map(),
   emailCodes: new Map(),
   visits: new Map(),
@@ -69,6 +74,8 @@ export const emptyStore = (): Store => ({
   groupInvites: new Map(),
   messages: new Map(),
   reactions: [],
+  blocks: [],
+  reports: new Set(),
   messageCounters: new Map(),
   reads: new Map(),
   seen: new Map(),
@@ -102,6 +109,7 @@ export function addNew<Row extends { id: string }>(table: Map<string, Row>, rows
 /** What a foreign key with "on delete cascade" does in Postgres. */
 export function removeUser(store: Store, id: string): void {
   store.users.delete(id);
+  store.lockedUsers.delete(id);
   for (const [key, session] of store.sessions) if (session.userId === id) store.sessions.delete(key);
   removeFilesOf(store, id);
   for (const [key, { habitId }] of store.habitDays) if (store.habits.get(habitId)?.ownerId === id) store.habitDays.delete(key);
@@ -111,6 +119,7 @@ export function removeUser(store: Store, id: string): void {
   for (const table of [store.groupMembers, store.groupRemovals]) for (const [key, { userId }] of table) if (userId === id) table.delete(key);
   for (const table of [store.reads, store.seen]) for (const key of table.keys()) if (key.endsWith(id)) table.delete(key);
   store.reactions = store.reactions.filter(({ userId }) => userId !== id);
+  store.blocks = store.blocks.filter(({ userId, blockedId }) => userId !== id && blockedId !== id);
   for (const message of store.messages.values()) {
     if (message.authorId === id) message.authorId = null;
     if (message.personId === id) message.personId = null;

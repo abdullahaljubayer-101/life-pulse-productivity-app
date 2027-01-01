@@ -42,6 +42,16 @@ export function createUserRepository(db: Kysely<Tables>): UserRepository {
       return row ? toUser(row) : null;
     },
 
+    async isLocked(id) {
+      const row = await db.selectFrom("users").select("locked_at").where("id", "=", id).executeTakeFirst();
+      return Boolean(row?.locked_at);
+    },
+
+    async setLocked(id, since) {
+      const row = await db.updateTable("users").set({ locked_at: since }).where("id", "=", id).returning("id").executeTakeFirst();
+      return row !== undefined;
+    },
+
     async remove(id) {
       // The database puts the files on the list, see the migration "0006-groups".
       await db.deleteFrom("users").where("id", "=", id).execute();

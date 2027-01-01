@@ -1,4 +1,5 @@
 import type { Database, Repositories } from "../../ports/database.ts";
+import { createMemoryBlockRepository } from "./repositories/blocks.ts";
 import { createMemoryCategoryRepository } from "./repositories/categories.ts";
 import { createMemoryEmailCodeRepository } from "./repositories/email-codes.ts";
 import { createMemoryFileRepository } from "./repositories/files.ts";
@@ -56,6 +57,7 @@ function createRepositories(run: RunStep): Repositories {
     visits: createMemoryVisitRepository(run),
     groups: createMemoryGroupRepository(run),
     messages: createMemoryMessageRepository(run),
+    blocks: createMemoryBlockRepository(run),
     files: createMemoryFileRepository(run),
     rateLimits: createMemoryRateLimitRepository(run),
     taskRuns: createMemoryTaskRunRepository(run),

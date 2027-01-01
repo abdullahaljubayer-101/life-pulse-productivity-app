@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
 import { MemoryRealtimeBroadcaster } from "../../src/adapters/memory/realtime-broadcaster.ts";
-import { SupabaseRealtimeBroadcaster } from "../../src/adapters/supabase/realtime-broadcaster.ts";
 import { limits } from "../../src/limits/limits.ts";
 import type { BackgroundTasks } from "../../src/ports/background-tasks.ts";
 import type { RealtimeBroadcaster } from "../../src/ports/realtime-broadcaster.ts";
@@ -16,7 +15,7 @@ import { read, say, texts } from "../helpers/messages.ts";
 import { minutesLater, noon } from "../helpers/people.ts";
 import { signedIn } from "../helpers/signed-in.ts";
 import { startApp } from "../helpers/start-app.ts";
-import { hasRealtimeServer, joinChannel, startProject, testJwtSecret, testPublishableKey, testSecretKey } from "../helpers/supabase-servers.ts";
+import { broadcasterFor, hasRealtimeServer, joinChannel, startLiveProject } from "../helpers/supabase-servers.ts";
 
 type Heard = { event: LiveEvent; data: Record<string, unknown> }[];
 
@@ -201,8 +200,8 @@ describe("without live messages", () => {
 
 describe.skipIf(!hasRealtimeServer)("with the real server for live channels", () => {
   it("a message arrives, and nothing after somebody was removed", async () => {
-    const project = await startProject();
-    await start(new SupabaseRealtimeBroadcaster({ url: project.url, secretKey: testSecretKey, jwtSecret: testJwtSecret, publishableKey: testPublishableKey }));
+    const project = await startLiveProject();
+    await start(broadcasterFor(project.url));
     const heard: string[] = [];
     const { url, token, channel } = (await channelOf(rafi!))!;
     const leave = await vi.waitFor(() => joinChannel(url, token, channel, (event) => heard.push(event)), { timeout: 25_000 });
@@ -219,5 +218,5 @@ describe.skipIf(!hasRealtimeServer)("with the real server for live channels", ()
     leave();
     await app.close();
     project.close();
-  }, 40_000);
+  }, 110_000);
 });

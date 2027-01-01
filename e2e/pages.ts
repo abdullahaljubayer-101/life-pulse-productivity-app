@@ -56,6 +56,16 @@ const openMessage = async (page: Page, text: string) => {
   await openChat(page);
   await page.getByRole("button", { name: new RegExp(`^More for the message.*${text}`) }).click();
 };
+/** Only this page believes that Rafi is blocked, because all pages use the same account. */
+const withoutRafi = async (page: Page) => {
+  const { group } = (await (await page.request.get(`/api/groups/${readGroup().id}`)).json()) as { group: { members: { id: string; name: string }[] } };
+  await page.route("**/api/chats", async (route) => {
+    const response = await route.fetch();
+    const blocked = group.members.filter(({ name }) => name === "Rafi").map(({ id, name }) => ({ id, name }));
+    await route.fulfill({ response, json: { ...((await response.json()) as object), blocked } });
+  });
+  await page.reload();
+};
 const openInvite = async (page: Page) => {
   await page.goto(`/join/${readGroup().code}`);
   await page.getByText("2 people are in it.", { exact: false }).waitFor();
@@ -187,6 +197,23 @@ export const pages: Record<string, PageToCheck> = {
       await page.getByRole("button", { name: /^Buy the train tickets/ }).waitFor();
     },
   },
+  "chat-report": {
+    path: "/groups",
+    as: "person",
+    prepare: async (page) => {
+      await openMessage(page, "I can book five");
+      await page.getByRole("button", { name: "Report", exact: true }).click();
+    },
+  },
+  "chat-blocked": {
+    path: "/groups",
+    as: "person",
+    prepare: async (page) => {
+      await withoutRafi(page);
+      await page.getByRole("link", { name: /^Family trip/ }).click();
+      await page.getByText("Rafi has joined").waitFor();
+    },
+  },
   join: { path: "/join" },
   "join-invite": { path: "/join", prepare: openInvite },
   "join-not-working": {
@@ -254,6 +281,14 @@ export const pages: Record<string, PageToCheck> = {
   "settings-demo": { path: "/settings", as: "visitor" },
   "settings-emails": { path: "/settings/emails", as: "visitor", prepare: (page) => page.getByText("You sign up", { exact: true }).waitFor() },
   "settings-categories": { path: "/settings/categories", as: "visitor", prepare: (page) => page.getByText("Study").waitFor() },
+  "settings-blocked": {
+    path: "/settings/blocked",
+    as: "person",
+    prepare: async (page) => {
+      await withoutRafi(page);
+      await page.getByRole("button", { name: "Unblock Rafi" }).waitFor();
+    },
+  },
   "settings-account": { path: "/settings", as: "person" },
   "settings-samples": {
     path: "/settings",

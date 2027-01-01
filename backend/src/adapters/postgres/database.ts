@@ -1,5 +1,6 @@
 import { sql, type Kysely } from "kysely";
 import type { Database, Repositories } from "../../ports/database.ts";
+import { createBlockRepository } from "./repositories/blocks.ts";
 import { createCategoryRepository } from "./repositories/categories.ts";
 import { createEmailCodeRepository } from "./repositories/email-codes.ts";
 import { createFileRepository } from "./repositories/files.ts";
@@ -68,6 +69,7 @@ function createRepositories(db: Kysely<Tables>): Repositories {
     visits: createVisitRepository(db),
     groups: createGroupRepository(db),
     messages: createMessageRepository(db),
+    blocks: createBlockRepository(db),
     files: createFileRepository(db),
     rateLimits: createRateLimitRepository(db),
     taskRuns: createTaskRunRepository(db),

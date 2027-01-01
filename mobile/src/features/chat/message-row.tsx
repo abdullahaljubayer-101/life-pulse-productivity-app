@@ -1,10 +1,8 @@
 import {
-  chatTexts, mayAnswerMessage, partsWithLinks, reactionEmojis, shortMessage, type ChatLine, type ChatRoom, type Group, type Message, type NameOf, type ReactionEmoji, type WaitingMessage,
+  chatTexts, mayAnswerMessage, partsWithLinks, shortMessage, type Blocked, type ChatLine, type ChatRoom, type Group, type Message, type NameOf, type WaitingMessage,
 } from "@life-pulse/shared";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Ellipsis } from "lucide-react-native";
-import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { AppText } from "../../components/app-text.tsx";
 import { Button } from "../../components/button.tsx";
@@ -14,6 +12,7 @@ import { PersonMark } from "../../components/person-mark.tsx";
 import { usePlanState, useTick } from "../plans/use-plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { ChatPhoto } from "./chat-photo.tsx";
+import { MessageActions } from "./message-actions.tsx";
 
 interface MessageRowProps {
   line: Extract<ChatLine, { kind: "message" }>;
@@ -25,12 +24,13 @@ interface MessageRowProps {
   onOpen: (isOpen: boolean) => void;
   onAnswer: () => void;
   onEdit: (() => void) | undefined;
+  onBlock: (person: Blocked) => void;
   canDelete: boolean;
 }
 
 const bubble = "shrink rounded-3xl px-4 py-2.5";
 
-export function MessageRow({ line, group, room, nameOf, isOpen, onOpen, onAnswer, onEdit, canDelete }: MessageRowProps) {
+export function MessageRow({ line, group, room, nameOf, isOpen, onOpen, onAnswer, onEdit, onBlock, canDelete }: MessageRowProps) {
   const { message, isMine, isFirst, isLast, time, seenBy } = line;
   const { author, text, photo, todo, kind, replyTo, reactions, editedAt, isDeleted } = message;
   const name = nameOf(author);
@@ -85,7 +85,7 @@ export function MessageRow({ line, group, room, nameOf, isOpen, onOpen, onAnswer
         </AppText>
       )}
       {isOpen && canDoSomething && (
-        <Actions message={message} isMine={isMine} name={name} room={room} onClose={() => onOpen(false)} onAnswer={onAnswer} onEdit={onEdit} canDelete={canDelete} />
+        <MessageActions message={message} isMine={isMine} name={name} room={room} onClose={() => onOpen(false)} onAnswer={onAnswer} onEdit={onEdit} onBlock={onBlock} canDelete={canDelete} />
       )}
     </View>
   );
@@ -107,7 +107,7 @@ function Quote({ replyTo, nameOf, color }: { replyTo: NonNullable<Message["reply
   return (
     <View className={`border-l-4 pl-2.5 opacity-80 ${color === "inverse" ? "border-background" : "border-text"}`}>
       <AppText weight="semibold" color={color} className="text-sm">
-        {replyTo.isDeleted ? "Answer to" : nameOf(replyTo.author)}
+        {replyTo.author ? nameOf(replyTo.author) : "Answer to"}
       </AppText>
       <AppText numberOfLines={2} color={color} className="text-sm">
         {shortMessage(replyTo)}
@@ -176,63 +176,6 @@ function Reactions({ message: { id, reactions }, nameOf, room, className }: { me
           </Pressable>
         );
       })}
-    </View>
-  );
-}
-
-interface ActionsProps extends Pick<MessageRowProps, "room" | "onAnswer" | "onEdit" | "canDelete"> {
-  message: Message;
-  isMine: boolean;
-  name: string;
-  onClose: () => void;
-}
-
-function Actions({ message: { id, reactions }, isMine, name, room, onClose, onAnswer, onEdit, canDelete }: ActionsProps) {
-  const { id: myId } = useProfile();
-  const [isAsking, setIsAsking] = useState(false);
-  const react = useMutation({ mutationFn: ({ emoji, isOn }: { emoji: ReactionEmoji; isOn: boolean }) => room.react(id, emoji, isOn), onSuccess: onClose });
-  const remove = useMutation({ mutationFn: () => room.remove(id), onSuccess: onClose });
-  const error = react.error ?? remove.error;
-  return (
-    <View testID="message-actions" className="my-2 max-w-full gap-3 rounded-block bg-quiet-surface p-4">
-      {error && <ErrorText>{error.message}</ErrorText>}
-      {isAsking ? (
-        <>
-          <AppText>{isMine ? chatTexts.deleteOwn : chatTexts.deleteOther(name)}</AppText>
-          <View className="flex-row flex-wrap gap-2.5">
-            <Button title={remove.isPending ? "One moment" : "Delete the message"} look="danger" disabled={remove.isPending} onPress={() => remove.mutate()} />
-            <Button title="Go back" look="outline" disabled={remove.isPending} onPress={() => setIsAsking(false)} />
-          </View>
-        </>
-      ) : (
-        <>
-          <View className="flex-row flex-wrap gap-1.5">
-            {reactionEmojis.map((emoji) => {
-              const isOn = reactions.some((one) => one.emoji === emoji && one.people.includes(myId));
-              return (
-                <Pressable
-                  key={emoji}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isOn, disabled: react.isPending }}
-                  accessibilityLabel={`React with ${emoji}`}
-                  disabled={react.isPending}
-                  onPress={() => react.mutate({ emoji, isOn: !isOn })}
-                  className={`size-11 items-center justify-center rounded-full border-2 bg-background active:opacity-70 ${isOn ? "border-text" : "border-background"}`}
-                >
-                  <AppText allowFontScaling={false} className="text-xl">
-                    {emoji}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View className="flex-row flex-wrap gap-2.5">
-            <Button title="Answer" onPress={onAnswer} />
-            {onEdit && <Button title="Change" look="outline" onPress={onEdit} />}
-            {canDelete && <Button title="Delete" look="quiet-danger" onPress={() => setIsAsking(true)} />}
-          </View>
-        </>
-      )}
     </View>
   );
 }

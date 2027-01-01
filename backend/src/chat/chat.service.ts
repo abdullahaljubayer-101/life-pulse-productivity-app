@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { liveTimes, mayAnswerMessage, mayDeleteMessage, mayEditMessage, tooLateToEdit, type Chat, type Message, type Messages, type NewMessage, type NewPhoto, type PhotoLink, type ReactionEmoji, type Seen } from "@life-pulse/shared";
+import { liveTimes, mayAnswerMessage, mayDeleteMessage, mayEditMessage, tooLateToEdit, type Blocked, type Chat, type Message, type Messages, type NewMessage, type NewPhoto, type PhotoLink, type ReactionEmoji, type Seen } from "@life-pulse/shared";
 import { AppError, fieldError } from "../common/errors/app-error.ts";
 import { notHere } from "../common/request/id.pipe.ts";
 import { chatLinkSeconds, FilesService } from "../files/files.service.ts";
@@ -32,10 +32,12 @@ export class ChatService {
     private readonly files: FilesService,
   ) {}
 
-  /** One line for each group of this person. */
-  async list(user: User): Promise<Chat[]> {
-    const chats = await this.database.repositories.messages.listOwn(user.id);
-    return chats.map(({ groupId, unread, readNumber, change, last }) => ({ groupId, unread, readNumber, change, last: last && toMessage(last) }));
+  /** One line for each group of this person, without the people whom they have blocked. */
+  async list(user: User): Promise<{ chats: Chat[]; blocked: Blocked[] }> {
+    const { messages, blocks } = this.database.repositories;
+    const [own, blocked] = await Promise.all([messages.listOwn(user.id), blocks.list(user.id)]);
+    const chats = own.map(({ groupId, unread, readNumber, change, last }) => ({ groupId, unread, readNumber, change, last: last && toMessage(last) }));
+    return { chats, blocked };
   }
 
   /** One part of the past, from the newest to the oldest. */

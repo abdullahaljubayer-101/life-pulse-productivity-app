@@ -1,6 +1,7 @@
 import { photoLinkSchema, type LiveListener, type Message } from "@life-pulse/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { launchImageLibraryAsync } from "expo-image-picker";
+import { router } from "expo-router";
 import { AppState, Platform } from "react-native";
 import { aGroup, aMember, aMessage, aProject, aTodo, myId } from "../../../shared/tests/fake-plans.ts";
 import { phone } from "../../src/features/offline/phone.ts";
@@ -198,7 +199,7 @@ describe(`the chat on ${Platform.OS}`, () => {
     for (const route of [`POST /groups/${id}/messages`, `GET /groups/${id}/messages?since=1`]) api.routes[route] = gone;
     await write("Still there?");
     expect(await screen.findByText("This chat is over for you")).toBeTruthy();
-    expect(phone.open!.chats.getState()).toEqual({ chats: [], unsentCount: 0 });
+    expect(phone.open!.chats.getState()).toEqual({ chats: [], blocked: [], unsentCount: 0 });
   });
 
   it("is live while it is on the screen, and not behind another app", async () => {
@@ -223,5 +224,54 @@ describe(`the chat on ${Platform.OS}`, () => {
     expect(mockLive.isClosed).toBe(true);
     await tell("active");
     await waitFor(() => expect(mockLive.isClosed).toBe(false));
+  });
+});
+
+describe(`blocking and reporting on ${Platform.OS}`, () => {
+  it("hides everything of a person without internet too, until it is taken back in the settings", async () => {
+    const { api, id, say } = start();
+    const first = say(imran, "Bad words");
+    say(rafi, "Stop it", { replyTo: { id: first.id, author: first.author, text: first.text, hasPhoto: false, isDeleted: false }, reactions: [{ emoji: "👍", people: [imran.id] }] });
+    await openChat(id);
+    await openActions("Bad words");
+    const goOnline = goOffline(api);
+    await press("Block Imran");
+    expect(screen.getByText(/^You do not see messages, photos and reactions of Imran any more/)).toBeTruthy();
+    await press("Block Imran");
+    expect(await screen.findByText("You have blocked Imran. You can take it back in the settings.")).toBeTruthy();
+    expect(screen.queryByText("Bad words")).toBeNull();
+    expect(screen.getByText("Hidden, because you have blocked this person")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^👍/ })).toBeNull();
+    expect(api.plans.blocked).toEqual([]);
+    await goOnline();
+    await waitFor(() => expect(api.plans.blocked).toEqual([{ id: imran.id, name: "Imran" }]));
+
+    await act(() => Promise.resolve(router.push("/settings/blocked")));
+    await press("Unblock Imran");
+    expect(await screen.findByText(/^You have not blocked anybody/)).toBeTruthy();
+    await waitFor(() => expect(api.plans.blocked).toEqual([]));
+  });
+
+  it("sends a report only after a yes, and a demo shows the email", async () => {
+    const { api, id, say } = start();
+    const { id: messageId } = say(rafi, "Bad words");
+    say(me, "My own");
+    await openChat(id);
+    expect((await openActions("My own")).queryByRole("button", { name: /Report|Block/ })).toBeNull();
+    await openActions("Bad words");
+    await press("Report");
+    expect(screen.getByText(/^An email with a copy of this message, .* Rafi and the group are not told\.$/)).toBeTruthy();
+    expect(sentTo(api, /report/)).toHaveLength(0);
+    await press("Report the message");
+    expect(await screen.findByText("Thank you. The email was sent.")).toBeTruthy();
+    expect(sentTo(api, /report/).map(({ route }) => route)).toEqual([`POST /groups/${id}/messages/${messageId}/report`]);
+    await press("Close");
+
+    api.plans.reported = { isSent: false, email: { when: "You report a message", subject: "A message in Life Pulse was reported", title: "A message was reported", lines: ["Text: Bad words"], code: null, note: "" } };
+    await openActions("Bad words");
+    await press("Report");
+    await press("Report the message");
+    expect(await screen.findByText("Text: Bad words")).toBeTruthy();
+    expect(screen.getByText(/^No email was sent/)).toBeTruthy();
   });
 });

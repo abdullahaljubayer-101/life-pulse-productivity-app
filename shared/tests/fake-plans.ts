@@ -1,6 +1,6 @@
 import {
-  countAfter, countWhen, dayIn, dayOfHabit, firstCategories, monthAfter, monthOf, nextAfterFinishing, projectOrder, ruleFrom, type Category,
-  type CategoryKind, type Currency, type Entry, type GroupPage, type Habit, type Member, type Message, type MoneyCategory, type MoneyMonth, type Project, type ReactionEmoji, type RepeatChoice, type Seen, type Step, type Todo,
+  countAfter, countWhen, dayIn, dayOfHabit, firstCategories, monthAfter, monthOf, nextAfterFinishing, projectOrder, ruleFrom, type Blocked, type Category,
+  type CategoryKind, type Currency, type Entry, type GroupPage, type Habit, type Member, type Message, type MoneyCategory, type MoneyMonth, type Project, type ReactionEmoji, type RepeatChoice, type Reported, type Seen, type Step, type Todo,
 } from "../src/index.ts";
 
 // To-dos, projects, habits, money and categories as the API answers them, for the tests of both apps. The real rules are
@@ -128,6 +128,9 @@ export function fakePlans() {
     messages: [] as Message[],
     reads: [] as { groupId: string; personId: string; number: number }[],
     online: [] as string[],
+    blocked: [] as Blocked[],
+    /** The answer to a report. */
+    reported: { isSent: true, email: null } as Reported,
     room: { messages: "enough", photos: "enough" } as Seen["room"],
     /** Somebody writes. */
     say: (groupId: string, author: Member, text: string, fields: Partial<Message> = {}): Message => {
@@ -282,7 +285,8 @@ export function fakePlans() {
   function answer(route: string, input: Input = {}): object | null | undefined {
     const [method, address = ""] = route.split(" ");
     const [path = "", query = ""] = address.split("?");
-    const [, kind = "", id = "", part = "", partId = "", , emoji = ""] = path.split("/");
+    const [, kind = "", id = "", part = "", partId = "", what = "", emoji = ""] = path.split("/");
+    if (what === "report") return plans.reported;
     if (kind === "groups" && ["messages", "seen", "channel", "typing", "read", "photos"].includes(part)) {
       if (!plans.groups.some(({ group }) => group.id === id)) throw new Error("This group is gone. Give the route an answer of its own.");
       return chatAnswer(method!, id, part, partId, query, input, decodeURIComponent(emoji));
@@ -391,10 +395,17 @@ export function fakePlans() {
         plans.budgets[part] = input.amount as number | null;
         return { month: part, ...input };
 
+      case "PUT blocks":
+        plans.blocked = [{ id, name: plans.groups.flatMap(({ group }) => group.members).find((one) => one.id === id)!.name }, ...plans.blocked.filter((one) => one.id !== id)];
+        return { blocked: plans.blocked };
+      case "DELETE blocks":
+        plans.blocked = plans.blocked.filter((one) => one.id !== id);
+        return { blocked: plans.blocked };
       case "GET chats":
         return {
+          blocked: plans.blocked,
           chats: plans.groups.map(({ group }) => {
-            const all = plans.messages.filter(({ groupId }) => groupId === group.id);
+            const all = plans.messages.filter(({ groupId, kind, author }) => groupId === group.id && (kind === "notice" || !plans.blocked.some(({ id: one }) => one === author?.id)));
             const readNumber = plans.reads.find((one) => one.groupId === group.id && one.personId === myId)?.number ?? 0;
             const isNew = ({ number, author, kind }: Message) => number > readNumber && author?.id !== myId && kind !== "notice";
             return { groupId: group.id, unread: all.filter(isNew).length, readNumber, change: changeOf(group.id), last: all.at(-1) ?? null };

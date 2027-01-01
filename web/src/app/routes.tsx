@@ -58,6 +58,7 @@ export const routes: RouteObject[] = [
               { path: "/groups/:id", lazy: pageFrom(() => import("../features/groups/group-page.tsx"), "GroupPage") },
               { path: "/groups/:id/chat", lazy: pageFrom(() => import("../features/chat/chat-page.tsx"), "ChatPage") },
               { path: "/settings", lazy: pageFrom(() => import("../features/settings/settings-page.tsx"), "SettingsPage") },
+              { path: "/settings/blocked", lazy: pageFrom(() => import("../features/settings/blocked-page.tsx"), "BlockedPage") },
               { path: "/settings/categories", lazy: pageFrom(() => import("../features/settings/categories-page.tsx"), "CategoriesPage") },
               { path: "/settings/password", lazy: pageFrom(() => import("../features/settings/password-page.tsx"), "PasswordPage") },
               { path: "/settings/delete", lazy: pageFrom(() => import("../features/settings/delete-page.tsx"), "DeletePage") },

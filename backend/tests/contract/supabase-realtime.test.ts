@@ -1,26 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { RealtimeClient } from "@supabase/realtime-js";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SupabaseRealtimeBroadcaster } from "../../src/adapters/supabase/realtime-broadcaster.ts";
 import {
+  broadcasterFor,
   hasRealtimeServer,
   joinChannel,
   realtimeDatabaseUrl,
+  realtimeRules as rules,
   signToken,
-  startProject,
+  startLiveProject,
   testJwtSecret,
   testPublishableKey,
-  testSecretKey,
 } from "../helpers/supabase-servers.ts";
 import { describeRealtimeBroadcaster } from "./realtime-broadcaster.contract.ts";
 
-const rules = readFileSync(join(import.meta.dirname, "../../database/realtime.sql"), "utf8");
-
 describe.skipIf(!hasRealtimeServer)("with the real server for live channels of Supabase", () => {
-  let project: Awaited<ReturnType<typeof startProject>>;
+  let project: Awaited<ReturnType<typeof startLiveProject>>;
   let admin: pg.Client;
   let broadcaster: SupabaseRealtimeBroadcaster;
   const person = randomUUID();
@@ -32,22 +29,11 @@ describe.skipIf(!hasRealtimeServer)("with the real server for live channels of S
   };
 
   beforeAll(async () => {
-    project = await startProject();
+    project = await startLiveProject();
     admin = new pg.Client({ connectionString: realtimeDatabaseUrl });
     await admin.connect();
-    await admin.query(rules);
-    broadcaster = new SupabaseRealtimeBroadcaster({
-      url: project.url,
-      secretKey: testSecretKey,
-      jwtSecret: testJwtSecret,
-      publishableKey: testPublishableKey,
-    });
-    // After a quiet time, the server first has to make its tables for today, and refuses everybody until then.
-    await vi.waitFor(async () => {
-      const channel = newChannel();
-      (await joinChannel(project.url, await passFor(channel), channel, () => undefined))();
-    }, 25_000);
-  });
+    broadcaster = broadcasterFor(project.url);
+  }, 70_000);
   afterAll(async () => {
     await admin.end();
     project.close();

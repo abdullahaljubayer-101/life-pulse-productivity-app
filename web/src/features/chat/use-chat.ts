@@ -1,5 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { ApiError, withoutBlocked, type ChatRoomState } from "@life-pulse/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { chatsQuery } from "../plans/plans.ts";
 import { useProfile } from "../session/use-session.ts";
 import { roomOf } from "./rooms.ts";
@@ -9,7 +10,14 @@ export function useChat(groupId: string) {
   const queryClient = useQueryClient();
   const { id: myId } = useProfile();
   const [room] = useState(() => roomOf(queryClient, myId, groupId));
-  const state = useSyncExternalStore(room.subscribe, room.getState);
+  const all = useSyncExternalStore(room.subscribe, room.getState);
+  const { data, error, refetch } = useQuery(chatsQuery);
+  const blocked = data?.blocked;
+  const state = useMemo((): ChatRoomState => {
+    if (blocked) return withoutBlocked(all, new Set(blocked.map(({ id }) => id)));
+    // Nobody should see a message of a blocked person for a moment, so the page waits until it knows them.
+    return { ...all, messages: [], isLoaded: false, problem: error instanceof ApiError ? error : all.problem };
+  }, [all, blocked, error]);
 
   useEffect(() => {
     // A tab behind another one hears nothing, so it uses up nothing, and nobody believes that this person is there.
@@ -33,8 +41,12 @@ export function useChat(groupId: string) {
     void room.read();
     queryClient.setQueryData(chatsQuery.queryKey, (answer) => {
       if (!answer?.chats.some((chat) => chat.groupId === groupId && chat.unread > 0)) return answer;
-      return { chats: answer.chats.map((chat) => (chat.groupId === groupId ? { ...chat, unread: 0 } : chat)) };
+      return { ...answer, chats: answer.chats.map((chat) => (chat.groupId === groupId ? { ...chat, unread: 0 } : chat)) };
     });
   };
-  return { room, state, markRead };
+  const tryAgain = () => {
+    if (!blocked) void refetch();
+    void room.catchUp().catch(() => undefined);
+  };
+  return { room, state, markRead, tryAgain };
 }

@@ -43,10 +43,13 @@ export const limits = {
   /** For somebody who is signed in and has to show the password again. */
   passwordChecks: { name: "password-checks:person", max: 10, seconds: minutes(15), reason: "Too many tries." },
 
-  /** Gmail allows 500 emails a day, and my other app uses it too. Life Pulse gets 150. The last 20 are for notices. */
+  /** Gmail allows 500 emails a day, and my other app uses it too. Life Pulse gets 150. The last 20 are for notices and reports. */
   codesOfEverybody: { name: "codes:everybody", max: 130, seconds: day, reason: noMoreEmails },
   /** So new accounts cannot use up the codes for people who have forgotten their password. */
   signUpCodesOfEverybody: { name: "codes:sign-ups", max: 90, seconds: day, reason: noMoreEmails },
+  /** Reports are emails too. These two are so small that the codes and the notices above always have their share. */
+  reports: { name: "reports:person", max: 5, seconds: day, reason: "You can report 5 messages a day." },
+  reportsOfEverybody: { name: "reports:everybody", max: 10, seconds: day, reason: "No more reports can be sent today. You can block this person now." },
   emailsOfEverybody: { name: "emails:everybody", max: 150, seconds: day, reason: noMoreEmails },
 
   /** Everything small that a person changes. */

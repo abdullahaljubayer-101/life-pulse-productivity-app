@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { ApiError, nothingSchema } from "./api-error.ts";
+import { reportedSchema, type Reported } from "./blocks.ts";
 import {
   channelSchema, liveEvents, liveTimes, messageSchema, messagesSchema, seenSchema, type Channel, type LiveEvent, type Message, type Messages, type NewMessage, type ReactionEmoji, type Seen,
 } from "./chat.ts";
@@ -227,6 +228,10 @@ export class ChatRoom {
   }
   async react(id: string, emoji: ReactionEmoji, isOn: boolean): Promise<void> {
     this.takeOne(await this.parts.ask(isOn ? "PUT" : "DELETE", `${this.path}/messages/${id}/reactions/${encodeURIComponent(emoji)}`, messageSchema));
+  }
+  /** Sends a copy to the person who runs Life Pulse. */
+  report(id: string): Promise<Reported> {
+    return this.parts.ask("POST", `${this.path}/messages/${id}/report`, reportedSchema);
   }
   /** The newest message is on the screen. */
   async read(): Promise<void> {
@@ -492,6 +497,6 @@ function withRead(reads: Seen["reads"], personId: string, number: number): Seen[
 }
 
 /** Worth another try without asking the person. */
-const isTemporary = (error: unknown): boolean => !(error instanceof ApiError) || ["no_connection", "internal_error", "not_signed_in", "update_required"].includes(error.code);
+export const isTemporary = (error: unknown): boolean => !(error instanceof ApiError) || ["no_connection", "internal_error", "not_signed_in", "update_required"].includes(error.code);
 /** With a wrong field, its own words say more. */
 const messageOf = (error: unknown): string => (error instanceof ApiError && Object.values(error.fields)[0]) || (error instanceof Error ? error.message : "This did not work.");

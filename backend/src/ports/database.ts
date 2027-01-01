@@ -1,3 +1,4 @@
+import type { BlockRepository } from "./block-repository.ts";
 import type { CategoryRepository } from "./category-repository.ts";
 import type { EmailCodeRepository } from "./email-code-repository.ts";
 import type { FileRepository } from "./file-repository.ts";
@@ -22,6 +23,7 @@ export interface Repositories {
   visits: VisitRepository;
   groups: GroupRepository;
   messages: MessageRepository;
+  blocks: BlockRepository;
   files: FileRepository;
   rateLimits: RateLimitRepository;
   taskRuns: TaskRunRepository;

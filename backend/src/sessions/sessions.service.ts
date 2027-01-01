@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { AppError } from "../common/errors/app-error.ts";
 import { hashToken, newToken } from "../common/secrets.ts";
 import { FilesService } from "../files/files.service.ts";
 import type { Database } from "../ports/database.ts";
@@ -33,7 +34,8 @@ export class SessionsService {
 
   /** `endsAt` gives a fixed end, for a demo visit. */
   async open(user: User, client: Session["client"], endsAt?: Date): Promise<OpenSession> {
-    const { sessions } = this.database.repositories;
+    const { sessions, users } = this.database.repositories;
+    if (await users.isLocked(user.id)) throw new AppError("not_allowed", "This account is locked. Please write to the person who runs Life Pulse.");
     const token = newToken();
     const now = new Date();
     const expiresAt = endsAt ?? new Date(now.getTime() + quietTime);

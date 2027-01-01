@@ -37,7 +37,7 @@ export function createMemoryMessageRepository(run: RunStep): MessageRepository {
           .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || (a.groupId < b.groupId ? -1 : 1))
           .map(({ groupId }) => {
             const readNumber = store.reads.get(keyOf(groupId, userId)) ?? 0;
-            const messages = listOf(store, groupId);
+            const messages = listOf(store, groupId).filter(({ kind, author }) => kind === "notice" || !store.blocks.some((one) => one.userId === userId && one.blockedId === author?.id));
             const unread = messages.filter((one) => one.number > readNumber && one.kind !== "notice" && !one.deletedAt && one.author?.id !== userId).length;
             return { groupId, ...stateOf(store, groupId), readNumber, unread, last: messages.at(-1) ?? null };
           }),

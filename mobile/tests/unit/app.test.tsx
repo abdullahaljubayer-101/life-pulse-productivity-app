@@ -99,6 +99,7 @@ describe(`the app on ${Platform.OS}`, () => {
     ["/settings/currency", "Currency"],
     ["/settings/time-zone", "Time zone"],
     ["/settings/emails", "Emails"],
+    ["/settings/blocked", "Blocked people"],
     ["/settings/categories", "Categories"],
   ])("%s is only for somebody who is logged in: %s", async (path, name) => {
     fakeApi(tisha).routes["GET /demo/emails"] = ok({ emails: [] });
