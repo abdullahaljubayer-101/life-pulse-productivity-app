@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router/js-tabs";
+import { OfflineBar } from "../../../features/offline/offline-bar.tsx";
 import { DemoBar } from "../../../features/session/demo-bar.tsx";
 import { BottomBar } from "../../../components/bottom-bar.tsx";
 
@@ -9,6 +10,7 @@ export default function TabsLayout() {
   return (
     <Tabs tabBar={() => (
         <>
+          <OfflineBar />
           <DemoBar />
           <BottomBar />
         </>

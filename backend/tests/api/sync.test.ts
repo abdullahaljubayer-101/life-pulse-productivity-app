@@ -311,7 +311,7 @@ describe("a change that the API refuses", () => {
     phone.do("todo.change", { title: "Plants tomorrow" }, nextIdOf(id));
     const results = await phone.sync();
     expect(results.slice(0, -1)).toEqual(saved(300));
-    const message = "You have added very much today. Please try again in 12 hours.";
+    const message = "You have added or changed very much on this day. Please try again tomorrow.";
     expect(results.at(-1)).toMatchObject({ result: "refused", code: "too_many_requests", message });
     expect(phone.saved.todos.has(nextIdOf(id))).toBe(false);
     expect(phone.saved.todos.get(id)!.completedAt).toBeNull();

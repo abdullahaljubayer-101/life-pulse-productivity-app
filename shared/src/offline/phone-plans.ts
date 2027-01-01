@@ -1,6 +1,6 @@
 import { ApiError } from "../api-error.ts";
 import { newId } from "../new-id.ts";
-import { addsSomething, completeChange, hasToWait, missingWithout, tooOld, type NewChange } from "./changes.ts";
+import { completeChange, hasToWait, missingWithout, tooOld, type NewChange } from "./changes.ts";
 import type { NotSaved, PhoneFile, Waiting } from "./phone-file.ts";
 import { copyOfPlanData, emptyPlanData, putRow, removeRow, type PlanData } from "./plan-data.ts";
 import { playAll, playChange } from "./play.ts";
@@ -191,9 +191,5 @@ function bytesOf(text: string): number {
   return bytes;
 }
 
-/** How many things are in a group that could not be saved, without the first one. */
-export const countLater = ({ changes }: NotSaved): number => changes.length - 1;
 /** What is too old stays too old. */
 export const canTryAgain = ({ code }: NotSaved): boolean => code !== tooOld;
-/** Something new, and not a change of something that is there. */
-export const isNewThing = ({ changes: [first] }: NotSaved): boolean => first !== undefined && addsSomething(first);

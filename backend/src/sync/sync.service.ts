@@ -29,6 +29,8 @@ const longestWait = longestWaitInDays * 24 * 60 * 60 * 1000;
 // These stop the transaction of a change, so that nothing is remembered of it.
 const nothingToDo = new Error("Nothing to do");
 const isTooOld = new Error("Too old");
+/** Somebody can read this hours later, so it cannot say "in 3 hours". All limits for these changes are for one day. */
+const tooManyText = "You have added or changed very much on this day. Please try again tomorrow.";
 const tooOldText = `This has waited for more than ${longestWaitInDays} days, so it cannot be sent any more. Please look if it is there. If not, enter it again.`;
 
 /**
@@ -93,6 +95,7 @@ export class SyncService {
     } catch (error) {
       if (error === nothingToDo) return { id, result: "saved" };
       if (error === isTooOld) return { id, result: "refused", code: tooOld, message: tooOldText };
+      if (error instanceof AppError && error.code === "too_many_requests") return { id, result: "refused", code: error.code, message: tooManyText };
       const isRule = error instanceof ApiError || (error instanceof AppError && error.status < 500);
       if (isRule) return { id, result: "refused", code: error.code, message: error.message };
       this.logger.error({ message: "A change of a phone failed", kind: change.kind, error: describeError(error) });

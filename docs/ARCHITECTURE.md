@@ -229,7 +229,9 @@ Also in `shared/`, in `habit-rules.ts` and `money-rules.ts`. Nothing of it is st
 - The API sends the newest days of a habit, and what was before them as one number. So a long history does not make the answer long.
 - Amounts are whole numbers in the smallest unit from the database to the screen, so nothing is ever rounded.
 - Each entry and each budget has its currency. A sum always asks for one currency, and nothing is converted.
-- Money left is the budget minus the spending. Income stands next to it. Above the budget, both apps say how much is## Offline on the phone
+- Money left is the budget minus the spending. Income stands next to it. Above the budget, both apps say how much is over it.
+
+## Offline on the phone
 
 To-dos, projects, habits, money, categories, the calendar, the search and Home work without internet. They are kept in one SQLite file on the phone. Logging in, the profile, the settings, the export, the sample data and deleting the account need the internet, and say so.
 
@@ -264,7 +266,9 @@ To-dos, projects, habits, money, categories, the calendar, the search and Home w
 
 The file is a normal one. The phone protects it with its lock, like the data of other apps. It is not in the backups of Android. On an iPhone it is, because no package of Expo can take a single file out.
 
- touched.
+A repeating to-do that was finished in two places makes one next to-do, not two. No question pops up when a change from the phone has lost: the item shows the newer value.
+
+**What the person sees.** Above the bar at the bottom there is one line, only when something is not as it should be: why nothing is sent ("No internet.", "The server cannot be reached."), how many changes wait, and how many could not be saved. A tap on the last one opens the page "Not saved". It says what each change was, why the API refused it, and how many later changes belong to it. "Try again" sends them all in their order, and "Delete" first says how many go. A change that is older than 60 days can only be deleted.
 
 ## The app and the API can have different versions
 

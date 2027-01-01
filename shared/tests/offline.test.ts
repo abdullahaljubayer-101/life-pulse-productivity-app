@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  ApiError,
   calendarAnswer,
   categoriesAnswer,
   changeSchema,
@@ -11,6 +12,8 @@ import {
   newestParts,
   newId,
   nextIdOf,
+  notSavedTitle,
+  offlineBarText,
   playAll,
   playChange,
   projectAnswer,
@@ -242,5 +245,82 @@ describe("the pages without internet", () => {
     ]);
     expect(todo(first).title).toBe("Stays here");
     expect(data.entries.size).toBe(0);
+  });
+});
+
+describe("the words for what is not on the server", () => {
+  const today = "2027-01-31";
+  const bar = (fields: Partial<Parameters<typeof offlineBarText>[0]>) =>
+    offlineBarText({ isConnected: true, problem: null, waitingCount: 0, refusedCount: 0, ...fields });
+  const problem = (code: string) => new ApiError(code, "Text of the API");
+
+  it("has one line for the bar, and none when everything is sent or on its way", () => {
+    expect(bar({})).toBeNull();
+    expect(bar({ waitingCount: 3 })).toBeNull();
+    expect(bar({ isConnected: false })).toBe("No internet.");
+    expect(bar({ isConnected: false, problem: problem("no_connection"), waitingCount: 3 })).toBe("No internet. 3 changes wait.");
+    expect(bar({ problem: problem("no_connection"), waitingCount: 1 })).toBe("The server cannot be reached. 1 change waits.");
+    expect(bar({ problem: problem("internal_error") })).toBe("The server has a problem.");
+    expect(bar({ refusedCount: 1 })).toBe("1 change could not be saved.");
+    expect(bar({ isConnected: false, waitingCount: 2, refusedCount: 4 })).toBe("No internet. 2 changes wait. 4 changes could not be saved.");
+  });
+
+  it("names every kind of change, also when its row is not on the phone any more", () => {
+    const category = play("category.add", { kind: "spending", name: "Books" });
+    const project = play("project.add", { name: "Garden" });
+    const walk = play("habit.add", { name: "Walk" });
+    const tea = play("todo.add", { title: "Tea", steps: [{ id: newId(), title: "Water" }] });
+    const entry = play("entry.add", { kind: "spending", amount: 12_000, currency: "BDT", day: today, note: "Bus" });
+    const step = todo(tea).steps[0]!.id;
+    const title = (kind: ChangeKind, rowId: string, input: object, from: PlanData | null = data) =>
+      notSavedTitle({ id: "1", code: "not_allowed", message: "No", changes: [change(kind, rowId, input, noon(today))] }, from, today);
+
+    expect([
+      title("category.add", newId(), { kind: "income", name: "Salary" }),
+      title("category.rename", category, { name: "Novels" }),
+      title("category.remove", category, {}),
+      title("project.add", newId(), { name: "Trip" }),
+      title("project.change", project, { isFinished: true }),
+      title("project.remove", project, {}),
+      title("todo.add", newId(), { title: "Cake" }),
+      title("todo.change", tea, { title: "Green tea" }),
+      title("todo.step", tea, { stepId: step, isDone: true }),
+      title("todo.done", tea, { isDone: false }),
+      title("todo.remove", tea, {}),
+      title("habit.add", newId(), { name: "Swim" }),
+      title("habit.change", walk, { isActive: false }),
+      title("habit.tick", walk, { day: today, isDone: true }),
+      title("habit.tap", walk, { day: "2027-01-30", add: 1 }),
+      title("habit.remove", walk, {}),
+      title("entry.add", newId(), { kind: "income", amount: 500_000, currency: "BDT", day: today }),
+      title("entry.change", entry, { note: "Train" }),
+      title("entry.remove", entry, {}),
+      title("budget.set", newId(), { month: "2027-01", amount: null, currency: "BDT" }),
+    ]).toMatchInlineSnapshot(`
+      [
+        "New category: Salary",
+        "New name of a category: Novels",
+        "Deleted category: Books",
+        "New project: Trip",
+        "Changed project: Garden",
+        "Deleted project: Garden",
+        "New to-do: Cake",
+        "Changed to-do: Green tea",
+        "Ticked off: Tea",
+        "Opened again: Tea",
+        "Deleted to-do: Tea",
+        "New habit: Swim",
+        "Changed habit: Walk",
+        "Habit on Sunday, 31 January: Walk",
+        "Habit on Saturday, 30 January: Walk",
+        "Deleted habit: Walk",
+        "New income: ৳5,000",
+        "Changed money entry: ৳120, Train",
+        "Deleted money entry: ৳120, Bus",
+        "Budget for January: none",
+      ]
+    `);
+    expect(title("habit.tick", walk, { day: today, isDone: true }, null)).toMatchInlineSnapshot(`"Habit on Sunday, 31 January"`);
+    expect(title("entry.remove", newId(), {})).toBe("Deleted money entry");
   });
 });

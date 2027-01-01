@@ -1,4 +1,4 @@
-import { newId, type Profile } from "@life-pulse/shared";
+import { ApiError, dayIn, newId, type Profile } from "@life-pulse/shared";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { openDatabaseSync } from "expo-sqlite";
 import { AppState, Platform } from "react-native";
@@ -24,6 +24,11 @@ function goOffline(api: Api) {
   };
 }
 const add = (title: string) => act(() => Promise.resolve(phone.change("todo.add", newId(), { title })));
+const laterBy = (milliseconds: number) =>
+  act(() => {
+    jest.advanceTimersByTime(milliseconds);
+    return Promise.resolve();
+  });
 const titles = (api: Api) => api.plans.todos.map(({ title }) => title);
 
 /** All words that are in the file of the phone now. */
@@ -110,6 +115,98 @@ describe(`a phone without internet on ${Platform.OS}`, () => {
     goOffline(api);
     await openApp("/settings");
     expect(await screen.findByText(/US dollar/)).toBeTruthy();
+  });
+});
+
+describe(`the bar and the page "Not saved" on ${Platform.OS}`, () => {
+  const refusal = new ApiError("not_allowed", "There is room for 20 habits, with the stopped ones. Please delete some first.");
+  const bar = () => screen.findByTestId("offline-bar");
+  /** A habit that the API refuses, with a tick that needs it, and a to-do that is fine. */
+  async function refuseHabit() {
+    const api = fakeApi(tisha);
+    await openApp("/home");
+    await homeOf("Tisha");
+    await allSent();
+    api.refuse = ({ kind }) => (kind === "habit.add" ? refusal : null);
+    const walk = newId();
+    await act(() => {
+      phone.change("habit.add", walk, { name: "Walk" });
+      phone.change("habit.tick", walk, { day: dayIn("Asia/Dhaka", new Date()), isDone: true });
+      phone.change("todo.add", newId(), { title: "Goes on" });
+    });
+    await allSent();
+    return api;
+  }
+
+  it("says that there is no internet and how many changes wait, and goes away", async () => {
+    const { goOnline } = await leaveWithChanges();
+    expect(await bar()).toHaveTextContent("No internet. 2 changes wait.");
+    await goOnline();
+    await allSent();
+    expect(screen.queryByTestId("offline-bar")).toBeNull();
+  });
+
+  it("says when only the server cannot be reached, and when the app is too old", async () => {
+    const api = fakeApi(tisha);
+    const sync = api.routes["POST /sync"]!;
+    await openApp("/home");
+    await homeOf("Tisha");
+    await allSent();
+    api.routes["POST /sync"] = () => Promise.reject(new TypeError("Network request failed"));
+    await add("One");
+    await waitFor(() => expect(screen.getByTestId("offline-bar")).toHaveTextContent("The server cannot be reached. 1 change waits."), { timeout: 8000 });
+    api.routes["POST /sync"] = refused(426, "update_required", "Please update the app.");
+    await waitFor(() => expect(screen.getByTestId("offline-bar")).toHaveTextContent("Please update the app. 1 change waits."), { timeout: 12_000 });
+    // It does not ask again and again. What waits stays on the phone for the new app.
+    const before = api.sent.length;
+    await laterBy(5 * 60_000);
+    expect(api.sent.length).toBe(before);
+    api.routes["POST /sync"] = sync;
+  });
+
+  it("shows what was refused with its reason, and tries it again in the right order", async () => {
+    const api = await refuseHabit();
+    expect(titles(api)).toEqual(["Goes on"]);
+    expect(await bar()).toHaveTextContent("2 changes could not be saved.");
+    await fireEvent.press(await bar());
+    expect(await screen.findByText("New habit: Walk")).toBeTruthy();
+    expect(screen.getByText(refusal.message)).toBeTruthy();
+    expect(screen.getByText("With 1 later change of the same thing.")).toBeTruthy();
+
+    api.changes.splice(0);
+    await laterBy(5 * 60_000);
+    expect(api.changes).toEqual([]);
+
+    api.refuse = () => null;
+    await press("Try again");
+    expect(await screen.findByText("Everything is saved")).toBeTruthy();
+    await allSent();
+    expect(api.changes.map(({ kind }) => kind)).toEqual(["habit.add", "habit.tick"]);
+    expect(api.plans.habits).toMatchObject([{ name: "Walk" }]);
+  });
+
+  it("deletes it with everything that needs it, after saying how many changes these are", async () => {
+    const api = await refuseHabit();
+    await fireEvent.press(await bar());
+    await screen.findByText("New habit: Walk");
+    await press("Delete");
+    expect(screen.getByText("Do you want to delete 2 changes? Nobody can bring them back.")).toBeTruthy();
+    await press("Delete for ever");
+    expect(await screen.findByText("Everything is saved")).toBeTruthy();
+    expect(phone.open!.plans.unsentCount).toBe(0);
+    expect(api.plans.habits).toEqual([]);
+  });
+
+  it("does not offer to send again what is too old", async () => {
+    const api = await refuseHabit();
+    phone.forget(phone.open!.plans.getState().notSaved[0]!);
+    api.refuse = () => new ApiError("too_old", "This has waited for more than 60 days.");
+    await add("Old");
+    await allSent();
+    await fireEvent.press(await bar());
+    expect(await screen.findByText("New to-do: Old")).toBeTruthy();
+    expect(screen.queryByText("Try again")).toBeNull();
+    expect(screen.getByText("Delete")).toBeTruthy();
   });
 });
 

@@ -143,6 +143,10 @@ class Phone {
     loop.quietly();
   }
 
+  forget(one: NotSaved): void {
+    this.visitOrThrow().plans.forget(one);
+  }
+
   /** Sends what waits. Gives how many changes are still only on this phone. */
   async sendAll(): Promise<number> {
     if (!this.visit) return 0;

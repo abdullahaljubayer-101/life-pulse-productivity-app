@@ -50,11 +50,3 @@ export function removeRow(data: PlanData, kind: string, key: string): void {
   const table = rowKinds.find((one) => one === kind && one !== "habitDays");
   if (table) data[table].delete(key);
 }
-
-/** Every row of every kind, for the file on the phone. */
-export function allRowsOf(data: PlanData): { kind: RowKind; key: string; row: Rows[RowKind] }[] {
-  return rowKinds.flatMap((kind) => {
-    const rows: Rows[RowKind][] = kind === "habitDays" ? [...data.habitDays.values()].flatMap((days) => [...days.values()]) : [...data[kind].values()];
-    return rows.map((row) => ({ kind, key: (keyOfRow[kind] as (row: Rows[RowKind]) => string)(row), row }));
-  });
-}

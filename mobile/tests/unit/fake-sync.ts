@@ -1,6 +1,6 @@
 import {
   addDays, categoriesAnswer, dayIn, emptyPlanData, entryAnswer, firstDayToTick, habitAnswer, hasToWait, missingWithout, playChange, projectAnswer, putRow,
-  rowKinds, todoAnswer, allRowsOf, type ApiError, type Change, type ChangeResult, type PlanData, type SyncAnswer, type SyncQuestion, type Viewer,
+  rowKinds, todoAnswer, type ApiError, type Change, type ChangeResult, type PlanData, type SyncAnswer, type SyncQuestion, type Viewer,
 } from "@life-pulse/shared";
 import type { fakePlans } from "../../../shared/tests/fake-plans.ts";
 
@@ -66,6 +66,8 @@ export function answerSync(plans: Plans, known: Set<string>, refuse: (change: Ch
     }
   }
   if (results.length > 0) keep(plans, data);
-  const rows = Object.fromEntries(rowKinds.map((kind) => [kind, allRowsOf(data).filter((one) => one.kind === kind).map(({ row }) => row)]));
+  const rows = Object.fromEntries(
+    rowKinds.map((kind) => [kind, kind === "habitDays" ? [...data.habitDays.values()].flatMap((days) => [...days.values()]) : [...data[kind].values()]]),
+  );
   return { now: new Date().toISOString(), results, isWhole: true, rows: rows as SyncAnswer["rows"], deleted: [], cursor: "1", hasMore: false };
 }

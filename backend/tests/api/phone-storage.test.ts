@@ -432,7 +432,7 @@ describe("a change that the API does not want", () => {
     phone.do("todo.done", { isDone: true }, todo);
     phone.do("todo.change", { title: "The next one" }, nextIdOf(todo));
     await phone.loop.now();
-    expect(phone.notSaved).toMatchObject([{ code: "too_many_requests", message: expect.stringContaining("try again in") as unknown }]);
+    expect(phone.notSaved).toMatchObject([{ code: "too_many_requests", message: expect.stringContaining("try again tomorrow") as unknown }]);
     expect(phone.notSaved[0]!.changes.map(({ kind }) => kind)).toEqual(["todo.add", "todo.step", "todo.done", "todo.change"]);
   });
 

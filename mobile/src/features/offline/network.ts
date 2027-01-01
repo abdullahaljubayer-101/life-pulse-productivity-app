@@ -11,8 +11,8 @@ function take({ isConnected: isNow = true }: NetworkState): void {
 }
 
 export const network = {
-  isConnected: () => isConnected,
-  subscribe(listener: () => void): () => void {
+  isConnected: (): boolean => isConnected,
+  subscribe: (listener: () => void): (() => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
