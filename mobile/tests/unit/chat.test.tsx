@@ -2,12 +2,17 @@ import { photoLinkSchema, type LiveListener, type Message } from "@life-pulse/sh
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { router } from "expo-router";
-import { AppState, Platform } from "react-native";
+import { AppState, DeviceEventEmitter, Platform, StyleSheet, type ViewStyle } from "react-native";
 import { aGroup, aMember, aMessage, aProject, aTodo, myId } from "../../../shared/tests/fake-plans.ts";
 import { phone } from "../../src/features/offline/phone.ts";
 import { network } from "./native-parts.ts";
 import { allSent, fakeApi, ok, openApp, refused, tisha } from "./open-app.ts";
 
+jest.mock("react-native-safe-area-context", () => ({
+  ...jest.requireActual<object>("react-native-safe-area-context"),
+  // A phone with a bar at the bottom of its screen.
+  useSafeAreaInsets: () => ({ top: 50, bottom: 34, left: 0, right: 0 }),
+}));
 jest.mock("expo/build/environment/ExpoGo", () => ({ isRunningInExpoGo: () => false }));
 jest.mock("@livekit/react-native", () => ({ registerGlobals: jest.fn() }));
 jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
@@ -200,6 +205,18 @@ describe(`the chat on ${Platform.OS}`, () => {
     await write("Still there?");
     expect(await screen.findByText("This chat is over for you")).toBeTruthy();
     expect(phone.open!.chats.getState()).toEqual({ chats: [], blocked: [], unsentCount: 0 });
+  });
+
+  it("needs no room for the bar of the system while the keyboard is open", async () => {
+    const { id } = start();
+    await openChat(id);
+    const space = () => StyleSheet.flatten((screen.getByTestId("writing").props as { style: ViewStyle }).style)?.paddingBottom;
+    const say = (event: string) => act(() => void DeviceEventEmitter.emit(event, { endCoordinates: { height: 300, screenY: 500, screenX: 0, width: 400 } }));
+    expect(space()).toBe(34);
+    await say(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow");
+    expect(space()).toBe(12);
+    await say(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide");
+    expect(space()).toBe(34);
   });
 
   it("is live while it is on the screen, and not behind another app", async () => {

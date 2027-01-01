@@ -4,9 +4,8 @@ import {
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowDown, ChevronLeft, CloudOff, Users } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AboveKeyboard } from "../../../../components/above-keyboard.tsx";
 import { Answer } from "../../../../components/answer.tsx";
 import { AppText } from "../../../../components/app-text.tsx";
 import { Button } from "../../../../components/button.tsx";
@@ -16,6 +15,7 @@ import { Loading } from "../../../../components/loading.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
 import { Page } from "../../../../components/page.tsx";
 import { StateMessage } from "../../../../components/state-message.tsx";
+import { useKeyboardIsOpen } from "../../../../components/use-keyboard.ts";
 import { Composer, type Writing } from "../../../../features/chat/composer.tsx";
 import { MessageRow, WaitingRow } from "../../../../features/chat/message-row.tsx";
 import { useChat } from "../../../../features/chat/use-chat.ts";
@@ -39,6 +39,7 @@ function Chat({ group }: { group: Group }) {
   const { members } = group;
   const { id: myId, timeZone } = useProfile();
   const { bottom } = useSafeAreaInsets();
+  const isKeyboardOpen = useKeyboardIsOpen();
   const { room, state, setBlocked } = useChat(group);
   const [writing, setWriting] = useState<Writing>({ kind: "new" });
   const [openId, setOpenId] = useState<string | null>(null);
@@ -120,7 +121,7 @@ function Chat({ group }: { group: Group }) {
     <View className="flex-1 bg-background">
       {/* Without internet, nobody knows who is there. */}
       <ChatHeader group={group} online={isOffline ? [] : state.online} />
-      <AboveKeyboard>
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
         <View className="flex-1">
           {state.isLoaded || state.waiting.length > 0 ? (
             // It is upside down, so it starts with the newest one, and older ones that come above move nothing.
@@ -180,7 +181,8 @@ function Chat({ group }: { group: Group }) {
             </View>
           )}
         </View>
-        <View className="gap-2 border-t border-line px-3 pt-3" style={{ paddingBottom: Math.max(bottom, 12) }}>
+        {/* In Expo Go on Android, the room for the bar of the system grows by the whole keyboard. */}
+        <View testID="writing" className="gap-2 border-t border-line px-3 pt-3" style={{ paddingBottom: isKeyboardOpen ? 12 : Math.max(bottom, 12) }}>
           {state.isLoaded && state.problem && (
             <View className="flex-row items-center gap-2">
               <Icon icon={CloudOff} size={18} color="quietText" />
@@ -204,7 +206,7 @@ function Chat({ group }: { group: Group }) {
             onEnd={() => setWriting({ kind: "new" })}
           />
         </View>
-      </AboveKeyboard>
+      </KeyboardAvoidingView>
     </View>
   );
 }
