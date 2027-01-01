@@ -7,7 +7,6 @@ appId: ${APP_ID}
 - runScript:
     file: ask-helper.js
     env: { WHAT: "account" }
-- evalScript: ${output.email = output.answer}
 - launchApp:
     clearState: true
 - scrollUntilVisible:
@@ -15,9 +14,7 @@ appId: ${APP_ID}
     centerElement: true
     timeout: 120000
 - tapOn: "Log in"
-- runFlow:
-    file: log-in.yaml
-    env: { EMAIL: "${output.email}" }
+- runFlow: log-in.yaml
 - extendedWaitUntil:
     visible: "To-dos today, .*"
     timeout: 60000

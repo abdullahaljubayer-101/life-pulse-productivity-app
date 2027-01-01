@@ -1,4 +1,4 @@
-# Opens the page "What works on this phone", and writes down what it says about the plans. Needs: APP_ID.
+# Opens the page "What works on this phone" with its numbers about the plans. Needs: APP_ID.
 appId: ${APP_ID}
 ---
 - tapOn: { id: "place-Home" }
@@ -14,5 +14,3 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: ".* things are kept here.*"
     timeout: 60000
-- copyTextFrom: ".* things are kept here.*"
-- evalScript: ${console.log("SPEED " + maestro.copiedText)}

@@ -9,16 +9,13 @@ appId: ${APP_ID}
 - runScript:
     file: ask-helper.js
     env: { WHAT: "account" }
-- evalScript: ${output.email = output.answer}
 - launchApp:
     clearState: true
 - extendedWaitUntil:
     visible: "Try the demo"
     timeout: 120000
 - tapOn: "Log in"
-- runFlow:
-    file: log-in.yaml
-    env: { EMAIL: "${output.email}" }
+- runFlow: log-in.yaml
 - tapOn: { id: "place-To-dos" }
 - extendedWaitUntil:
     visible: "Old plan, .*"

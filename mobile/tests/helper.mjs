@@ -2,7 +2,8 @@
 //
 //   /code?to=<email>&count=<number>  The code from the newest email, like somebody who looks into the mailbox
 //   /internet?is=on|off|cut|full     What becomes of the requests of the phone, see below
-//   /account                         Makes an account with a few plans, and gives its email
+//   /account                         Makes an account with a few plans
+//   /email                           The email of this account
 //   /web?do=<name>                   Changes something in that account, like on the website
 //
 // The phone asks port 3001, and this file passes it on to the API. So the internet can stop without a button on the phone.
@@ -127,7 +128,6 @@ async function makeAccount() {
   const day = new Date().toLocaleDateString("en-CA", { timeZone: profile.timeZone });
   for (const title of ["Buy rice", "Old plan"]) await ask("POST", "/todos", { title, dueDay: day, dueTime: "18:00" });
   await ask("POST", "/habits", { name: "Drink water", goal: 8, unit: "glasses" });
-  return email;
 }
 const todos = () => ask("GET", "/todos").then(({ todos }) => todos);
 const habits = () => ask("GET", "/habits").then(({ habits }) => habits);
@@ -172,6 +172,7 @@ const jobs = {
   "/code": (given) => readCode(given.get("to"), Number(given.get("count"))),
   "/internet": (given) => setInternet(given.get("is")),
   "/account": makeAccount,
+  "/email": () => email,
   "/web": (given) => onTheWeb[given.get("do")](),
 };
 createServer(async (request, response) => {

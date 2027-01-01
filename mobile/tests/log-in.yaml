@@ -1,8 +1,11 @@
-# From the page "Log in" to Home, with the account of helper.mjs. Needs: APP_ID and EMAIL.
+# From the page "Log in" to Home, with the account of helper.mjs. Needs: APP_ID.
 appId: ${APP_ID}
 ---
+- runScript:
+    file: ask-helper.js
+    env: { WHAT: "email" }
 - tapOn: "Email"
-- inputText: ${EMAIL}
+- inputText: ${output.answer}
 - pressKey: Enter
 - tapOn: "Password"
 - inputText: "right password 1"

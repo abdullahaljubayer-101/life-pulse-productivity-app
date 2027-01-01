@@ -40,9 +40,7 @@ appId: ${APP_ID}
 - tapOn: "Go back"
 
 - tapOn: "Log in"
-- runFlow:
-    file: log-in.yaml
-    env: { EMAIL: "${output.email}" }
+- runFlow: log-in.yaml
 - tapOn: { id: "place-To-dos" }
 - extendedWaitUntil:
     visible: "Waits for me.*"
@@ -68,9 +66,7 @@ appId: ${APP_ID}
     file: internet.yaml
     env: { IS: "on" }
 - tapOn: "Log in"
-- runFlow:
-    file: log-in.yaml
-    env: { EMAIL: "${output.email}" }
+- runFlow: log-in.yaml
 - tapOn: { id: "place-To-dos" }
 - extendedWaitUntil:
     visible: "Waits for me.*"
