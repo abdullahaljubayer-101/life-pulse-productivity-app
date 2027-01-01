@@ -1,5 +1,6 @@
 import type { Change, ChangeKind, ChangeOf } from "@life-pulse/shared";
 import { addCategory, removeCategory, renameCategory } from "../categories/category-changes.ts";
+import type { About } from "../changes/changes.ts";
 import type { Moment } from "../changes/moment.ts";
 import { addHabit, changeHabit, removeHabit, tapHabit } from "../habits/habit-changes.ts";
 import { addEntry, changeEntry, removeEntry, setBudget } from "../money/money-changes.ts";
@@ -10,6 +11,26 @@ import { addTodo, changeTodo, removeTodo, tickStep, tickTodo } from "../todos/to
 export function applyChange(moment: Moment, change: Change): Promise<boolean> {
   const apply = appliers[change.kind] as (moment: Moment, change: Change) => Promise<boolean>;
   return apply(moment, change);
+}
+
+/** What can be shared with a group. Everything else always belongs to the person. */
+export function aboutOf(change: Change): About {
+  switch (change.kind) {
+    case "project.add":
+      return { projectId: change.rowId, groupId: change.input.groupId };
+    case "project.change":
+    case "project.remove":
+      return { projectId: change.rowId };
+    case "todo.add":
+    case "todo.change":
+      return { todoId: change.rowId, projectId: change.input.projectId };
+    case "todo.step":
+    case "todo.done":
+    case "todo.remove":
+      return { todoId: change.rowId };
+    default:
+      return {};
+  }
 }
 
 const appliers: { [Kind in ChangeKind]: (moment: Moment, change: ChangeOf<Kind>) => Promise<boolean> } = {

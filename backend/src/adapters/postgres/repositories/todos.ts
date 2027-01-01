@@ -29,6 +29,10 @@ export function createTodoRepository(db: Kysely<Tables>): TodoRepository {
     },
 
     find,
+    async findIn(ownerIds, id) {
+      const row = await selectTodos(db).where("todos.owner_id", "in", ownerIds).where("todos.id", "=", id).executeTakeFirst();
+      return row ? toTodo(row) : null;
+    },
 
     async findToChange(ownerId, id) {
       // Two steps: the first one waits for other requests, and only then the second one reads what they have left.

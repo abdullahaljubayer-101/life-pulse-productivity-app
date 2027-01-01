@@ -11,6 +11,7 @@ export function createMemoryProjectRepository(run: RunStep): ProjectRepository {
     add: (added) => run(({ projects }) => addNew(projects, added)),
 
     find: (ownerId, id) => run((store) => list(store, ownerId, (project) => project.id === id)[0] ?? null),
+    findIn: (ownerIds, id) => run((store) => listOf(store, ownerIds, (project) => project.id === id)[0] ?? null),
     list: (ownerIds) => run((store) => listOf(store, ownerIds)),
     listSharedBy: (userId, groupId) => run((store) => list(store, groupId, ({ sharedBy }) => sharedBy === userId)),
     listChanged: (ownerId, changed) => run((store) => changedRows(store, "projects", ownerId, changed)),
@@ -31,12 +32,13 @@ export function createMemoryProjectRepository(run: RunStep): ProjectRepository {
         return true;
       }),
 
-    move: (ownerId, id, newOwnerId) =>
+    move: (ownerId, id, newOwnerId, sharedBy) =>
       run(({ projects, todos }) => {
         const project = projects.get(id);
         if (project?.ownerId !== ownerId) return false;
-        projects.set(id, { ...project, ownerId: newOwnerId });
-        for (const todo of todos.values()) if (todo.projectId === id) todo.ownerId = newOwnerId;
+        projects.set(id, { ...project, ownerId: newOwnerId, sharedBy });
+        const inNewPlace = { ownerId: newOwnerId, addedBy: sharedBy, assigneeId: null, completedBy: null, categoryId: null };
+        for (const todo of todos.values()) if (todo.projectId === id) Object.assign(todo, inNewPlace);
         return true;
       }),
     remove: (ownerId, id) =>

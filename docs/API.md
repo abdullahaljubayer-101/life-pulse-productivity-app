@@ -18,7 +18,9 @@ The live reference is made from the code, at `/api/docs`. This page is the plan 
 | Write, reply, react. Change or delete the own message | no | | | yes | yes |
 | Delete a message of somebody else | no | | | no | yes |
 | Add, change, assign and finish group to-dos | no | | | yes | yes |
-| Delete a group to-do | no | | | own ones | yes |
+| Delete a group to-do | no | | | the ones they added | yes |
+| Share an own project, and delete it later | no | | | yes | yes |
+| Stop sharing a project | no | | | the ones they shared | yes, it goes back to who has shared it |
 | Start or join a call | no | | | yes | yes |
 | Share the invite link | no | | | yes | yes |
 | End the invite link, remove a member or let one come back, rename or delete the group | no | | | no | yes |
@@ -39,7 +41,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Profile | `GET /session` (who is logged in, or nobody), `GET, PATCH /me`, `PUT, DELETE /me/photo`, `PUT /me/password`, `GET /me/export`, `POST /me/delete`, `GET, POST, DELETE /me/sample-data` |
 | Demo | `POST /demo`, `GET /demo/emails`, later `POST /demo/join/:code`. Leaving the demo is `POST /auth/sign-out` |
 | To-dos | `GET, POST /todos`, `GET, PATCH, DELETE /todos/:id`, `PUT, DELETE /todos/:id/done`, `PATCH /todos/:id/steps/:stepId`. All steps are part of the to-do and are changed with it |
-| Projects | `GET, POST /projects`, `GET, PATCH, DELETE /projects/:id`. `DELETE` takes `?todos=keep` or `?todos=delete` |
+| Projects | `GET, POST /projects`, `GET, PATCH, DELETE /projects/:id`. `DELETE` takes `?todos=keep` or `?todos=delete`. `PUT /projects/:id/group` shares a project with a group, and `DELETE` of it gives the project back |
 | Habits | `GET, POST /habits`, `GET, PATCH, DELETE /habits/:id`, `PUT /habits/:id/days/:day` (done or not), `POST /habits/:id/days/:day/taps` (one more or one less) |
 | Money | `GET /money/months/:month` (everything about one month), `POST /money/entries`, `GET, PATCH, DELETE /money/entries/:id`, `PUT /money/budgets/:month` |
 | Categories | `GET, POST /categories`, `PATCH, DELETE /categories/:id`, for to-dos, spending and income |
@@ -64,6 +66,9 @@ Today the routes for accounts, the profile, the demo, to-dos, projects, habits, 
 - `POST /sync` takes at most 100 changes, and answers with one result for each: `saved`, `refused` with the reason in words, or `failed` when the API has a problem. One that is refused does not stop the others. Later changes of a thing that was refused get no result, because they have to wait with it. Each change has a random number, so one that is sent twice counts once. It counts for the moment when it was made, up to 60 days back, and the API corrects a clock that is wrong.
 - The same answer has every row that is new since the `cursor` of the last one, and the keys of what is gone. `isWhole` means that the phone starts from the beginning. `hasMore` means that it should ask again.
 - A group is not there for anybody who is not a member, whatever the request is. What changes the members of a group comes one after the other, so ten people can join at the same moment and the group never gets an eleventh.
+- A shared project and its to-dos belong to the group and not to a person. Nobody loses a project that they have brought: only this person can delete it. The owner of the group can stop the sharing, and then it goes back with all its to-dos, also to somebody who has left the group. The same happens with all shared projects when the group is deleted. Only when this person has deleted the account, the owner of the group can delete the project.
+- `GET /projects`, `GET /search` and the deadlines in `GET /calendar` also have the projects of all own groups. `GET /todos`, `GET /home` and the to-dos in `GET /calendar` have only those to-dos of a group that this person should do. All others are on the page of their project.
+- A to-do of a group has no category, because each person has other ones. It can go to another project of the same group, but never out of the group.
 - An owner who leaves names the next owner. Guests of a demo and sample people can never be it. When nobody else is left, the group is deleted.
 - Webhooks and tasks have no session. They are checked by their signature or secret, and a payment is always checked again at the gateway.
 - `POST /files` takes the photo itself. A Vercel function accepts 4.5 MB, so the apps make photos smaller first, and the API takes at most 3 MB.

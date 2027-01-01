@@ -20,14 +20,16 @@ export function createPostgresDatabase(db: Kysely<Tables>): Database {
   return {
     kind: "postgres",
     repositories: createRepositories(db),
-    transaction: (work) => db.transaction().execute((transaction) => work(createRepositories(transaction))),
+    transaction: (work) => again(() => db.transaction().execute((transaction) => work(createRepositories(transaction)))),
     change: (ownerId, work) =>
-      db.transaction().execute(async (transaction) => {
-        const own = createRepositories(transaction);
-        // Whoever comes second waits here. Without it, two could wait for each other further down.
-        await own.sync.takeTurn(ownerId);
-        return work(own);
-      }),
+      again(() =>
+        db.transaction().execute(async (transaction) => {
+          const own = createRepositories(transaction);
+          // Whoever comes second waits here. Without it, two could wait for each other further down.
+          await own.sync.takeTurn(ownerId);
+          return work(own);
+        }),
+      ),
     async check() {
       // From the newest migration, so a forgotten one is noticed at once.
       await db.selectFrom("group_members").select("role").limit(1).execute();
@@ -35,6 +37,20 @@ export function createPostgresDatabase(db: Kysely<Tables>): Database {
     close: () => db.destroy(),
   };
 }
+
+/**
+ * Two requests can still wait for each other, for example when an account is deleted that has things in many groups.
+ * Postgres then stops one of them, and nothing of it is saved. So it simply runs once more.
+ */
+async function again<T>(run: () => Promise<T>, tries = 3): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (tries <= 1 || (error as { code?: unknown }).code !== deadlock) throw error;
+    return again(run, tries - 1);
+  }
+}
+const deadlock = "40P01";
 
 function createRepositories(db: Kysely<Tables>): Repositories {
   return {

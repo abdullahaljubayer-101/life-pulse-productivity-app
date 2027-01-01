@@ -27,7 +27,7 @@ export class CategoriesService {
   }
 
   async add({ user }: CurrentSession, { id = randomUUID(), ...input }: NewCategory): Promise<Category> {
-    await this.changes.now(user, async (moment) => {
+    await this.changes.now(user, {}, async (moment) => {
       // The id is there when the answer to the first try got lost, so the app sends it again.
       const isSaved = (await addCategory(moment, id, input)) || (await renameCategory(moment, id, input.name));
       if (!isSaved) throw noCategory();
@@ -36,12 +36,12 @@ export class CategoriesService {
   }
 
   async rename({ user }: CurrentSession, id: string, name: string): Promise<Category> {
-    if (!(await this.changes.now(user, (moment) => renameCategory(moment, id, name)))) throw noCategory();
+    if (!(await this.changes.now(user, {}, (moment) => renameCategory(moment, id, name)))) throw noCategory();
     return { id, name };
   }
 
   async remove({ user }: CurrentSession, id: string): Promise<void> {
-    if (!(await this.changes.now(user, (moment) => removeCategory(moment, id)))) throw noCategory();
+    if (!(await this.changes.now(user, {}, (moment) => removeCategory(moment, id)))) throw noCategory();
   }
 }
 

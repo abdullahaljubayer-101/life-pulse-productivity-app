@@ -58,6 +58,8 @@ export interface TodoRepository {
   /** Leaves out an id that is there already, and is then `false`. */
   add(todos: StoredTodo[]): Promise<boolean>;
   find(ownerId: string, id: string): Promise<TodoWithNames | null>;
+  /** The same for somebody who looks at the own ones and those of all own groups. */
+  findIn(ownerIds: string[], id: string): Promise<TodoWithNames | null>;
   /** Only in a transaction. Other requests that want to change this to-do wait until its end. */
   findToChange(ownerId: string, id: string): Promise<TodoWithNames | null>;
   /** The one that came after this finished one. */

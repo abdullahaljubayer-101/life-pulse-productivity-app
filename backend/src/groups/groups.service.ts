@@ -9,6 +9,7 @@ import type { Database, Repositories } from "../ports/database.ts";
 import type { Member, OwnGroup } from "../ports/group-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
+import { giveProjectsBack } from "../projects/project-changes.ts";
 import { canInvite, toGroup } from "./group-answers.ts";
 import { noGroup, onlyOwner } from "./group-role.guard.ts";
 
@@ -64,7 +65,10 @@ export class GroupsService {
   }
 
   async remove(user: User, id: string): Promise<void> {
-    await this.changeAsOwner(user, id, (own) => own.groups.remove(id));
+    await this.changeAsOwner(user, id, async (own) => {
+      await giveProjectsBack(own, id);
+      await own.groups.remove(id);
+    });
   }
 
   async removeMember(user: User, id: string, memberId: string): Promise<GroupPage> {
@@ -119,6 +123,7 @@ export class GroupsService {
       const next = (await own.groups.listMembers([id])).filter((member) => member.userId !== user.id && canBeOwner(member));
       // Nobody is left, or only guests and sample people.
       if (next.length === 0) {
+        await giveProjectsBack(own, id);
         await own.groups.remove(id);
         return { isDeleted: true };
       }

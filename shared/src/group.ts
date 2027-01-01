@@ -12,6 +12,9 @@ export const groupRoom = {
   /** Groups of one person, and of one demo visit. */
   groups: 20,
   demoGroups: 5,
+  /** Shared projects of one group, and all their to-dos. */
+  projects: 20,
+  todos: 1000,
 } as const;
 
 export const maxGroupName = 60;
@@ -97,6 +100,28 @@ export function requireRoomForGroup(all: number, isDemo: boolean): void {
 export function requireRoomForMember(all: number): void {
   if (all >= groupRoom.members) throw refused("not_allowed", `This group is full. There is room for ${groupRoom.members} people.`);
 }
+
+export function requireRoomForSharedProject(all: number): void {
+  if (all >= groupRoom.projects) throw refused("not_allowed", `A group has room for ${groupRoom.projects} projects. Please delete an old one first.`);
+}
+/** `more` are the ones of a project that somebody shares. */
+export function requireRoomForSharedTodos(all: number, more = 1): void {
+  if (all + more > groupRoom.todos) throw refused("not_allowed", `A group has room for ${groupRoom.todos} to-dos. Please delete some old ones first.`);
+}
+
+// The phone app uses the same rules without internet.
+
+interface Viewer {
+  personId: string;
+  isGroupOwner: boolean;
+}
+export const mayDeleteSharedTodo = ({ addedBy }: { addedBy: string | null }, { personId, isGroupOwner }: Viewer): boolean => isGroupOwner || addedBy === personId;
+/** Nobody loses a project that they have brought. Only when this person is gone, the owner of the group decides. */
+export const mayDeleteSharedProject = ({ sharedBy }: { sharedBy: string | null }, { personId, isGroupOwner }: Viewer): boolean =>
+  sharedBy === null ? isGroupOwner : sharedBy === personId;
+/** It goes back to who has shared it, so this person must still be there. */
+export const mayStopSharing = ({ sharedBy }: { sharedBy: string | null }, { personId, isGroupOwner }: Viewer): boolean =>
+  sharedBy !== null && (isGroupOwner || sharedBy === personId);
 
 export type Member = z.infer<typeof memberSchema>;
 export type Group = z.infer<typeof groupSchema>;

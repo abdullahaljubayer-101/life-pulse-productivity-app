@@ -29,6 +29,8 @@ export interface ProjectRepository {
   /** Leaves out an id that is there already, and is then `false`. */
   add(projects: StoredProject[]): Promise<boolean>;
   find(ownerId: string, id: string): Promise<ProjectWithCounts | null>;
+  /** The same for somebody who looks at the own ones and those of all own groups. */
+  findIn(ownerIds: string[], id: string): Promise<ProjectWithCounts | null>;
   list(ownerIds: string[]): Promise<ProjectWithCounts[]>;
   /** The ones that this person has brought into a group, also one that the person has left. */
   listSharedBy(userId: string, groupId: string): Promise<ProjectWithCounts[]>;
@@ -38,8 +40,8 @@ export interface ProjectRepository {
   /** The ones with this text in their name, the newest first. */
   search(ownerIds: string[], text: string, limit: number): Promise<ProjectWithCounts[]>;
   change(ownerId: string, id: string, change: ProjectChange): Promise<boolean>;
-  /** Gives the project with all its to-dos to another owner. */
-  move(ownerId: string, id: string, newOwnerId: string): Promise<boolean>;
+  /** Gives the project with all its to-dos to another owner. The to-dos lose their category, and nobody has to do them. */
+  move(ownerId: string, id: string, newOwnerId: string, sharedBy: string | null): Promise<boolean>;
   /** The to-dos stay, without a project. */
   remove(ownerId: string, id: string): Promise<boolean>;
 

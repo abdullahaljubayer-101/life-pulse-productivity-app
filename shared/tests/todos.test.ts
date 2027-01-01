@@ -14,11 +14,11 @@ let count = 0;
 const todo = (fields: Partial<Todo>): Todo => ({
   id: `00000000-0000-4000-8000-${String(++count).padStart(12, "0")}`,
   title: "Buy milk", notes: "", dueDay: today, dueTime: null, priority: "normal", category: null, project: null, repeat: null,
-  reminderMinutes: null, steps: [], completedAt: null, createdAt: "2026-12-01T00:00:00.000Z", isSample: false, ...fields,
+  reminderMinutes: null, steps: [], completedAt: null, createdAt: "2026-12-01T00:00:00.000Z", isSample: false, group: null, assignee: null, completedBy: null, canDelete: true, ...fields,
 });
 const project = (fields: Partial<Project>): Project => ({
   id: "00000000-0000-4000-9000-000000000001", name: "Trip", deadline: null, finishedAt: null, todoCount: 0, doneCount: 0,
-  createdAt: "2026-12-01T00:00:00.000Z", isSample: false, ...fields,
+  createdAt: "2026-12-01T00:00:00.000Z", isSample: false, group: null, sharedBy: null, canDelete: true, canStopSharing: false, ...fields,
 });
 const titles = (todos: Todo[] | undefined) => todos?.map(({ title }) => title);
 

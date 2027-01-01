@@ -18,6 +18,7 @@ import {
   type Home,
 } from "@life-pulse/shared";
 import type { z } from "zod";
+import { visibleOwners } from "../changes/moment.ts";
 import { fieldError } from "../common/errors/app-error.ts";
 import { toHabit } from "../habits/habit-answers.ts";
 import { toEntry } from "../money/entry-answers.ts";
@@ -44,16 +45,17 @@ export class OverviewController {
   @ApiOkResponse({ standardSchema: homeSchema })
   async home(@Current() { user }: CurrentSession): Promise<Home> {
     const today = dayIn(user.timeZone, new Date());
-    const { todos, habits, projects } = this.database.repositories;
+    const { todos, habits, projects, groups } = this.database.repositories;
+    const viewer = { user, groups: await groups.listOwn(user.id) };
     const [current, allHabits, allProjects, money] = await Promise.all([
       todos.listCurrent(user.id, momentOf(today, "00:00", user.timeZone)),
       habits.list(user.id, firstDayToTick(today)),
-      projects.list([user.id]),
+      projects.list(visibleOwners(viewer)),
       this.money.overviewOfNow(user),
     ]);
-    const [next] = allProjects.map(toProject).sort(projectOrder);
+    const [next] = allProjects.map(toProject(viewer)).sort(projectOrder);
     return {
-      todos: current.filter(({ completedAt, dueDay }) => completedAt !== null || (dueDay !== null && dueDay <= today)).map(toTodo),
+      todos: current.filter(({ completedAt, dueDay }) => completedAt !== null || (dueDay !== null && dueDay <= today)).map(toTodo(viewer)),
       habits: allHabits.filter(({ stoppedAt }) => stoppedAt === null).map((habit) => toHabit(habit, today)),
       money,
       project: next && next.finishedAt === null ? next : null,
@@ -70,16 +72,17 @@ export class OverviewController {
   ): Promise<Calendar> {
     const length = daysBetween(from, to) + 1;
     if (length < 1 || length > longestCalendar) throw fieldError("to", `Please ask for 1 to ${longestCalendar} days.`);
-    const { todos, projects, habits, money } = this.database.repositories;
+    const { todos, projects, habits, money, groups } = this.database.repositories;
+    const viewer = { user, groups: await groups.listOwn(user.id) };
     const [foundTodos, foundProjects, foundHabits, entries] = await Promise.all([
       todos.listOfDays(user.id, from, to),
-      projects.listOfDays([user.id], from, to),
+      projects.listOfDays(visibleOwners(viewer), from, to),
       habits.listOfDays(user.id, from, to),
       money.listOfDays(user.id, from, to),
     ]);
     return {
-      todos: foundTodos.map(toTodo),
-      projects: foundProjects.map(toProject),
+      todos: foundTodos.map(toTodo(viewer)),
+      projects: foundProjects.map(toProject(viewer)),
       habitDays: foundHabits.map(({ id, name, reminderTime, stoppedAt, days }) => ({ id, name, reminderTime, isStopped: stoppedAt !== null, days })),
       entries: entries.map(toEntry),
     };
@@ -94,16 +97,17 @@ export class OverviewController {
     @Query({ schema: searchQuestionSchema }) { text }: z.infer<typeof searchQuestionSchema>,
   ): Promise<Found> {
     const today = dayIn(user.timeZone, new Date());
-    const { todos, projects, habits, money } = this.database.repositories;
+    const { todos, projects, habits, money, groups } = this.database.repositories;
+    const viewer = { user, groups: await groups.listOwn(user.id) };
     const [foundTodos, foundProjects, foundHabits, entries] = await Promise.all([
-      todos.search([user.id], text, mostFound),
-      projects.search([user.id], text, mostFound),
+      todos.search(visibleOwners(viewer), text, mostFound),
+      projects.search(visibleOwners(viewer), text, mostFound),
       habits.search(user.id, text, firstDayToTick(today), mostFound),
       money.search(user.id, text, mostFound),
     ]);
     return {
-      todos: foundTodos.map(toTodo),
-      projects: foundProjects.map(toProject),
+      todos: foundTodos.map(toTodo(viewer)),
+      projects: foundProjects.map(toProject(viewer)),
       habits: foundHabits.map((habit) => toHabit(habit, today)),
       entries: entries.map(toEntry),
     };

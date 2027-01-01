@@ -54,6 +54,8 @@ const todoFields = {
   projectId: z.uuid("Please choose from the list.").nullable(),
   repeat: repeatChoiceSchema.nullable(),
   reminderMinutes: z.literal(reminderChoices, "Please choose from the list.").nullable(),
+  /** Only in a project of a group: the member who should do it. */
+  assigneeId: z.uuid("Please choose from the list.").nullable(),
   /** All steps in their order. One without an id is new, and one that is missing here is removed. */
   steps: z
     .array(z.object({ id: z.uuid().optional(), title: stepTitleSchema }))
@@ -72,6 +74,7 @@ export const newTodoSchema = z.object({
   projectId: todoFields.projectId.default(null),
   repeat: todoFields.repeat.default(null),
   reminderMinutes: todoFields.reminderMinutes.default(null),
+  assigneeId: todoFields.assigneeId.optional(),
   steps: todoFields.steps.default([]),
 });
 export const changeTodoSchema = z.object(todoFields).partial();
@@ -99,6 +102,13 @@ export const todoSchema = z.object({
   createdAt: z.iso.datetime(),
   /** One of the examples that a new account starts with. */
   isSample: z.boolean(),
+  /** The group of its project. `null` for a private one, which has nobody to share it with. */
+  group: named.nullable(),
+  assignee: named.nullable(),
+  /** Who has ticked it off in a group. */
+  completedBy: named.nullable(),
+  /** In a group, this is only for who has added it and for the owner of the group. */
+  canDelete: z.boolean(),
 });
 
 /** Every answer with to-dos has them under this name, so both apps can show a quick change in all of them. */
@@ -108,7 +118,10 @@ export const newProjectSchema = z.object({
   id: newIdSchema,
   name: textSchema(maxLengths.projectName, "Please write a name."),
   deadline: daySchema.nullable().default(null),
+  /** Makes it for this group. Without it, the project is private. */
+  groupId: z.uuid("Please choose from the list.").nullable().optional(),
 });
+export const shareProjectSchema = z.object({ groupId: z.uuid("Please choose a group.") });
 export const changeProjectSchema = z
   .object({ name: newProjectSchema.shape.name, deadline: daySchema.nullable(), isFinished: z.boolean() })
   .partial();
@@ -125,8 +138,17 @@ export const projectSchema = z.object({
   doneCount: z.number(),
   createdAt: z.iso.datetime(),
   isSample: z.boolean(),
+  /** `null` for a private one. */
+  group: named.nullable(),
+  /** Who has brought it into the group. `null` when this person has deleted the account. */
+  sharedBy: named.nullable(),
+  /** In a group, this is only for who has shared it. */
+  canDelete: z.boolean(),
+  canStopSharing: z.boolean(),
 });
 export const projectsSchema = z.object({ projects: z.array(projectSchema) });
+/** `null` when it has gone back to somebody else. */
+export const stoppedSharingSchema = z.object({ project: projectSchema.nullable() });
 export const projectPageSchema = z.object({ project: projectSchema, todos: z.array(todoSchema) });
 
 /** To-dos, spending and income have categories of their own. */

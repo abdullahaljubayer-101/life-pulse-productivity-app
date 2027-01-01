@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import type { INestApplication } from "@nestjs/common";
-import { groupPageSchema, groupRoom, groupsSchema, inviteSchema } from "@life-pulse/shared";
+import { groupPageSchema, groupRoom, groupsSchema, inviteSchema, projectPageSchema, projectSchema, projectsSchema, todoSchema } from "@life-pulse/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createKyselyForPool, createPool } from "../../src/adapters/postgres/connection.ts";
@@ -67,6 +67,46 @@ describe.skipIf(!testServerUrl)("people who do something in a group at the same 
       expect(members.filter(({ isOwner }) => isOwner)).toHaveLength(1);
       await Promise.all([owner, second, third].map((device) => device.send("delete", `/groups/${id}`)));
     }
+  });
+
+  it("lose nothing when a project is shared, given back and changed in between", async () => {
+    const [owner, second, third] = people.slice(-3) as [Device, Device, Device];
+    const { id: group, code } = await make(owner);
+    for (const device of [second, third]) await join(device, code);
+    const project = projectSchema.parse((await second.send("post", "/projects", { name: "Trip" })).body).id;
+    const todo = todoSchema.parse((await second.send("post", "/todos", { title: "Tent", projectId: project })).body).id;
+    for (let round = 0; round < 6; round++) {
+      const title = `Tent ${round}`;
+      const isShared = round % 2 === 1;
+      const answers = await Promise.all([
+        isShared ? owner.send("delete", `/projects/${project}/group`) : second.send("put", `/projects/${project}/group`, { groupId: group }),
+        second.send("patch", `/todos/${todo}`, { title }),
+        second.send("post", "/todos", { title: `New ${round}`, projectId: project }),
+        ...[1, 2, 3].map(() => third.send("patch", `/projects/${project}`, { name: title })),
+      ]);
+      // For the third person, the project is there or not. Everything else always works.
+      expect(answers.slice(0, 3).map(({ status }) => status)).toEqual([200, 200, 201]);
+      for (const { status } of answers.slice(3)) expect([200, 404]).toContain(status);
+      const page = projectPageSchema.parse((await second.send("get", `/projects/${project}`)).body);
+      expect(page.project.group?.id ?? null).toBe(isShared ? null : group);
+      expect(page.todos).toHaveLength(round + 2);
+      expect(page.todos.every((one) => (one.group === null) === isShared)).toBe(true);
+      expect(page.todos.some((one) => one.title === title)).toBe(true);
+    }
+    await owner.send("delete", `/groups/${group}`);
+  });
+
+  it("can work on, while somebody who has shared much deletes the account", async () => {
+    const [leaving, ...others] = people.slice(0, 4) as [Device, ...Device[]];
+    const groups = await Promise.all([1, 2, 3].map(() => make(others[0]!)));
+    for (const { code } of groups) for (const device of [leaving, ...others.slice(1)]) await join(device, code);
+    const projects = await Promise.all(groups.map(async ({ id }) => projectSchema.parse((await leaving.send("post", "/projects", { name: "Trip", groupId: id })).body).id));
+    const work = () => projects.flatMap((projectId) => others.map((device) => device.send("post", "/todos", { title: "x", projectId })));
+    const [deleted, ...answers] = await Promise.all([leaving.send("post", "/me/delete", { password: "right password 1" }), ...work(), ...work(), ...work()]);
+    expect(deleted.status).toBe(200);
+    expect(new Set(answers.map(({ status }) => status))).toEqual(new Set([201]));
+    const left = projectsSchema.parse((await others[1]!.send("get", "/projects")).body).projects.filter(({ id }) => projects.includes(id));
+    expect(left.map(({ sharedBy, todoCount }) => [sharedBy, todoCount])).toEqual([[null, 9], [null, 9], [null, 9]]);
   });
 
   it("can delete two accounts of one group at once", async () => {

@@ -38,6 +38,8 @@ function toTodo({ projects, categories }: PlanData, row: TodoRow): Todo {
   madeBefore.set(row, todo);
   return todo;
 }
+const privateTodo = { group: null, assignee: null, completedBy: null, canDelete: true };
+const privateProject = { group: null, sharedBy: null, canDelete: true, canStopSharing: false };
 const nameOf = (rows: Map<string, { name: string }>, id: string | null) => (id === null ? undefined : rows.get(id)?.name);
 const newTodo = ({ projects, categories }: Pick<PlanData, "projects" | "categories">, todo: TodoRow): Todo => ({
   id: todo.id,
@@ -54,6 +56,7 @@ const newTodo = ({ projects, categories }: Pick<PlanData, "projects" | "categori
   completedAt: todo.completedAt,
   createdAt: todo.createdAt,
   isSample: todo.isSample,
+  ...privateTodo,
 });
 const todosOf = (data: PlanData, isWanted: (todo: TodoRow) => boolean): Todo[] => [...data.todos.values()].filter(isWanted).map((todo) => toTodo(data, todo));
 const isCurrent = ({ timeZone, now }: Viewer) => {
@@ -70,7 +73,7 @@ export function todoAnswer(data: PlanData, _viewer: Viewer, id: string): { todos
 }
 
 function projectsOf({ projects, todos }: PlanData, isWanted: (project: ProjectRow) => boolean = () => true): Project[] {
-  const answer = new Map([...projects.values()].filter(isWanted).map((project) => [project.id, { ...project, todoCount: 0, doneCount: 0 }]));
+  const answer = new Map([...projects.values()].filter(isWanted).map((project) => [project.id, { ...project, ...privateProject, todoCount: 0, doneCount: 0 }]));
   // Once through all to-dos for all projects together, because this runs after each tap.
   for (const { projectId, completedAt } of todos.values()) {
     const project = projectId !== null && answer.get(projectId);

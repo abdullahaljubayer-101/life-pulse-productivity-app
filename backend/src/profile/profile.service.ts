@@ -97,6 +97,7 @@ export class ProfileService {
     await this.limiter.take(limits.exports, user.id);
     const photo = await this.files.read(user.id, user.photoFileId);
     const { todos, projects, categories, habits, money } = this.database.repositories;
+    const viewer = { user, groups: [] };
     const allCategories = await categories.list(user.id);
     return {
       app: "Life Pulse",
@@ -110,8 +111,8 @@ export class ProfileService {
         createdAt: user.createdAt.toISOString(),
       },
       photo: photo && { type: photo.type, base64: Buffer.from(photo.bytes).toString("base64") },
-      todos: (await todos.listAll(user.id)).map(toTodo),
-      projects: (await projects.list([user.id])).map(toProject),
+      todos: (await todos.listAll(user.id)).map(toTodo(viewer)),
+      projects: (await projects.list([user.id])).map(toProject(viewer)),
       categories: allCategories.flatMap(({ kind, name }) => (kind === "todo" ? [name] : [])),
       habits: (await habits.listOfDays(user.id, ...everyDay)).map(({ id, name, goal, unit, reminderTime, stoppedAt, createdAt, isSample, days }) => ({
         ...{ id, name, goal, unit, reminderTime, isSample, days },

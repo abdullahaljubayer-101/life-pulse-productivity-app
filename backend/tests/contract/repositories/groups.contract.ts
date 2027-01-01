@@ -143,17 +143,23 @@ export function describeGroups(current: () => Database) {
         expect(
           await current().change(group.id, async (inside) => {
             await inside.sync.takeTurn(rafi!.id);
-            return inside.projects.move(from.id, project.id, to.id);
+            return inside.projects.move(from.id, project.id, to.id, to === group ? rafi!.id : null);
           }),
         ).toBe(true);
         expect(await news(from, before[0])).toEqual({ here: [], gone: [`projects ${project.id}`, `todos ${todo.id}`] });
         expect(await news(to, before[1])).toEqual({ here: [project.id, todo.id], gone: [] });
       };
-      expect(await projects.move(tisha!.id, project.id, group.id)).toBe(false);
+      expect(await projects.move(tisha!.id, project.id, group.id, tisha!.id)).toBe(false);
       await move(rafi!, group);
       expect(await projects.find(rafi!.id, project.id)).toBeNull();
+      expect(await projects.findIn([rafi!.id, group.id], project.id)).toMatchObject({ sharedBy: rafi!.id, group: { id: group.id } });
+      expect(await projects.findIn([tisha!.id], project.id)).toBeNull();
+      expect(await todos.findIn([tisha!.id, group.id], todo.id)).toMatchObject({ addedBy: rafi!.id });
+      expect(await todos.findIn([tisha!.id], todo.id)).toBeNull();
+      await todos.change(group.id, todo.id, { assigneeId: tisha!.id, completedBy: tisha!.id });
       await move(group, rafi!);
-      expect(await todos.find(rafi!.id, todo.id)).toMatchObject({ projectId: project.id });
+      expect(await todos.find(rafi!.id, todo.id)).toMatchObject({ projectId: project.id, addedBy: null, assigneeId: null, completedBy: null });
+      expect(await projects.find(rafi!.id, project.id)).toMatchObject({ sharedBy: null });
     });
 
     it("are gone with everything they own, and nothing of their members is", async () => {

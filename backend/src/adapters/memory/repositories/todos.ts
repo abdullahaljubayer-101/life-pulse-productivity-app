@@ -15,6 +15,7 @@ export function createMemoryTodoRepository(run: RunStep): TodoRepository {
     add: (added) => run(({ todos }) => addNew(todos, added)),
 
     find,
+    findIn: (ownerIds, id) => run((store) => choose(store, (todo) => todo.id === id && ownerIds.includes(todo.ownerId))[0] ?? null),
     findToChange: find,
     findFollower: (ownerId, id) => run((store) => list(store, ownerId, ({ followsId }) => followsId === id)[0] ?? null),
 

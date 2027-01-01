@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
   changeProjectSchema,
@@ -7,6 +7,8 @@ import {
   projectPageSchema,
   projectSchema,
   projectsSchema,
+  shareProjectSchema,
+  stoppedSharingSchema,
   type ChangeProject,
   type NewProject,
   type Project,
@@ -25,7 +27,7 @@ export class ProjectsController {
 
   @Get()
   @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: "All projects, with how many of their to-dos are done" })
+  @ApiOperation({ summary: "All own projects and those of the own groups, with how many of their to-dos are done" })
   @ApiOkResponse({ standardSchema: projectsSchema })
   async list(@Current() current: CurrentSession): Promise<{ projects: Project[] }> {
     return { projects: await this.projects.list(current) };
@@ -57,9 +59,27 @@ export class ProjectsController {
     return this.projects.change(current, id, input);
   }
 
+  @Put(":id/group")
+  @ApiOperation({ summary: "Shares a private project with a group. Its to-dos go with it" })
+  @ApiOkResponse({ standardSchema: projectSchema })
+  share(
+    @Current() current: CurrentSession,
+    @Param("id", IdPipe) id: string,
+    @Body({ schema: shareProjectSchema }) { groupId }: z.infer<typeof shareProjectSchema>,
+  ): Promise<Project> {
+    return this.projects.share(current, id, groupId);
+  }
+
+  @Delete(":id/group")
+  @ApiOperation({ summary: "Stops sharing. The project goes back to who has shared it, with all its to-dos" })
+  @ApiOkResponse({ standardSchema: stoppedSharingSchema })
+  async stopSharing(@Current() current: CurrentSession, @Param("id", IdPipe) id: string): Promise<{ project: Project | null }> {
+    return { project: await this.projects.stopSharing(current, id) };
+  }
+
   @Delete(":id")
   @HttpCode(204)
-  @ApiOperation({ summary: "Deletes a project. Its to-dos stay, or go with `?todos=delete`" })
+  @ApiOperation({ summary: "Deletes a project. Its to-dos stay, or go with `?todos=delete`. Those of a shared one always go" })
   @ApiNoContentResponse()
   remove(
     @Current() current: CurrentSession,

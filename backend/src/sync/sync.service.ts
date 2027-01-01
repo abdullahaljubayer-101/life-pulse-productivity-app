@@ -20,7 +20,7 @@ import type { Database } from "../ports/database.ts";
 import { DATABASE } from "../ports/tokens.ts";
 import type { User } from "../ports/user-repository.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
-import { applyChange } from "./apply-change.ts";
+import { aboutOf, applyChange } from "./apply-change.ts";
 import { readCursor } from "./sync-cursor.ts";
 import { whatIsNew } from "./what-is-new.ts";
 
@@ -84,7 +84,7 @@ export class SyncService {
     const now = new Date();
     const at = new Date(Math.min(new Date(change.at).getTime() + clockError, now.getTime()));
     try {
-      await this.changes.at(user, { at, timeZone, isLate: true }, async (moment) => {
+      await this.changes.at(user, { at, timeZone, isLate: true }, aboutOf(change), async (moment) => {
         // First of all, because an old phone can send something again that has counted long ago.
         if (!(await moment.own.sync.remember(user.id, id, now))) return;
         if (now.getTime() - at.getTime() > longestWait) throw isTooOld;

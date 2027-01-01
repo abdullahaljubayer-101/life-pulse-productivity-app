@@ -24,6 +24,10 @@ export const aTodo = (fields: Partial<Todo> = {}): Todo => ({
   completedAt: null,
   createdAt: "2026-12-01T00:00:00.000Z",
   isSample: false,
+  group: null,
+  assignee: null,
+  completedBy: null,
+  canDelete: true,
   ...fields,
 });
 export const aStep = (title: string, isDone = false): Step => ({ id: newId(), title, isDone });
@@ -36,6 +40,10 @@ export const aProject = (fields: Partial<Project> = {}): Project => ({
   doneCount: 0,
   createdAt: "2026-12-01T00:00:00.000Z",
   isSample: false,
+  group: null,
+  sharedBy: null,
+  canDelete: true,
+  canStopSharing: false,
   ...fields,
 });
 /** `days` are the ones with something on them. */

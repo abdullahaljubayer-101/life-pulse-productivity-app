@@ -71,6 +71,11 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
       return row ? toProject(row) : null;
     },
 
+    async findIn(ownerIds, id) {
+      const row = await selectOf(ownerIds).where("projects.id", "=", id).executeTakeFirst();
+      return row ? toProject(row) : null;
+    },
+
     async list(ownerIds) {
       return (await selectOf(ownerIds).execute()).map(toProject);
     },
@@ -107,15 +112,19 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
       return numUpdatedRows > 0n;
     },
 
-    async move(ownerId, id, newOwnerId) {
+    async move(ownerId, id, newOwnerId, sharedBy) {
       const { numUpdatedRows } = await db
         .updateTable("projects")
-        .set({ owner_id: newOwnerId })
+        .set({ owner_id: newOwnerId, shared_by: sharedBy })
         .where("id", "=", id)
         .where("owner_id", "=", ownerId)
         .executeTakeFirst();
       if (numUpdatedRows === 0n) return false;
-      await db.updateTable("todos").set({ owner_id: newOwnerId }).where("project_id", "=", id).execute();
+      await db
+        .updateTable("todos")
+        .set({ owner_id: newOwnerId, added_by: sharedBy, assignee_id: null, completed_by: null, category_id: null })
+        .where("project_id", "=", id)
+        .execute();
       return true;
     },
 

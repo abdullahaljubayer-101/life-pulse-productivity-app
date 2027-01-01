@@ -88,21 +88,21 @@ export class MoneyService {
 
   async add(current: CurrentSession, { id = randomUUID(), ...input }: NewEntry): Promise<Entry> {
     // The id is there when the answer to the first try got lost, so the app sends it again.
-    await this.changes.now(current.user, async (moment) => (await addEntry(moment, id, input)) || changeEntry(moment, id, input));
+    await this.changes.now(current.user, {}, async (moment) => (await addEntry(moment, id, input)) || changeEntry(moment, id, input));
     return this.show(current, id);
   }
 
   async change(current: CurrentSession, id: string, input: ChangeEntry): Promise<Entry> {
-    await this.changes.now(current.user, (moment) => changeEntry(moment, id, input));
+    await this.changes.now(current.user, {}, (moment) => changeEntry(moment, id, input));
     return this.show(current, id);
   }
 
   async remove({ user }: CurrentSession, id: string): Promise<void> {
-    if (!(await this.changes.now(user, (moment) => removeEntry(moment, id)))) throw noEntry();
+    if (!(await this.changes.now(user, {}, (moment) => removeEntry(moment, id)))) throw noEntry();
   }
 
   async setBudget({ user }: CurrentSession, month: Month, input: SetBudget): Promise<Budget> {
-    await this.changes.now(user, (moment) => setBudget(moment, month, input));
+    await this.changes.now(user, {}, (moment) => setBudget(moment, month, input));
     return { month, ...input };
   }
 }
