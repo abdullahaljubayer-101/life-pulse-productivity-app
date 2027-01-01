@@ -5,6 +5,7 @@ import { AppError } from "../common/errors/app-error.ts";
 import { emails } from "../emails/email-contents.ts";
 import { Mailer } from "../emails/mailer.ts";
 import { FilesService } from "../files/files.service.ts";
+import { GroupsService } from "../groups/groups.service.ts";
 import { Limiter } from "../limits/limiter.ts";
 import { limits } from "../limits/limits.ts";
 import { toEntry } from "../money/entry-answers.ts";
@@ -26,6 +27,7 @@ export class ProfileService {
     @Inject(DATABASE) private readonly database: Database,
     @Inject(BACKGROUND_TASKS) private readonly background: BackgroundTasks,
     private readonly files: FilesService,
+    private readonly groups: GroupsService,
     private readonly limiter: Limiter,
     private readonly mailer: Mailer,
     private readonly passwords: PasswordsService,
@@ -127,7 +129,7 @@ export class ProfileService {
   /** Removes everything in Life Pulse. The login stays, because my other apps use it too. */
   async delete(user: User, password: string): Promise<void> {
     await this.passwords.requirePassword(user, password);
-    await this.database.repositories.users.remove(user.id);
+    await this.groups.removeAccount(user);
     this.files.cleanUpSoon();
     this.background.run("tell about a deleted account", () => this.mailer.send(user.email, emails.accountDeleted()));
   }

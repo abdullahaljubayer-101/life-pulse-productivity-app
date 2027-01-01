@@ -1,0 +1,8 @@
+import { Module } from "@nestjs/common";
+import { GroupsController } from "./groups.controller.ts";
+import { GroupsService } from "./groups.service.ts";
+import { InvitesController } from "./invites.controller.ts";
+import { InvitesService } from "./invites.service.ts";
+
+@Module({ controllers: [GroupsController, InvitesController], providers: [GroupsService, InvitesService], exports: [GroupsService] })
+export class GroupsModule {}

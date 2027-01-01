@@ -20,8 +20,8 @@ The live reference is made from the code, at `/api/docs`. This page is the plan 
 | Add, change, assign and finish group to-dos | no | | | yes | yes |
 | Delete a group to-do | no | | | own ones | yes |
 | Start or join a call | no | | | yes | yes |
-| Invite people | no | | | yes | yes |
-| Take back an invite, remove a member, rename or delete the group | no | | | no | yes |
+| Share the invite link | no | | | yes | yes |
+| End the invite link, remove a member or let one come back, rename or delete the group | no | | | no | yes |
 | Leave the group | no | | | yes | after giving it to somebody else |
 | Buy Pro (test mode) | no | yes | yes | | |
 
@@ -45,7 +45,8 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Categories | `GET, POST /categories`, `PATCH, DELETE /categories/:id`, for to-dos, spending and income |
 | Overview | `GET /calendar?from=&to=` (62 days at most), `GET /search?text=`, `GET /home` |
 | Phone without internet | `POST /sync` (sends what has waited, and gets everything that is new) |
-| Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/join`, `POST /groups/:id/leave`, `POST, DELETE /groups/:id/invites`, `PATCH, DELETE /groups/:id/members/:userId` |
+| Groups | `GET, POST /groups`, `GET, PATCH, DELETE /groups/:id`, `POST /groups/:id/leave`, `DELETE /groups/:id/members/:memberId` (remove somebody), `DELETE /groups/:id/removed/:memberId` (let them come back), `PUT, DELETE /groups/:id/invite` |
+| Invite links | `GET /invites/:code` (without a login: only the name and the number of people), `POST /invites/join` |
 | Chat | `GET, POST /groups/:id/messages`, `PATCH, DELETE /groups/:id/messages/:messageId`, `PUT, DELETE /groups/:id/messages/:messageId/reactions/:emoji`, `PUT /groups/:id/read`, `POST /groups/:id/channel`, `POST /groups/:id/typing`, `POST /groups/:id/seen` |
 | Photos | `POST /files`, `GET /files/:id/link` |
 | Calls | `POST /groups/:id/calls`, `POST /calls/:id/join`, `POST /calls/:id/leave`, `POST /webhooks/livekit` |
@@ -53,7 +54,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 | Payments | `POST /payments`, `GET /payments`, `GET /payments/:id`, `GET /payments/:id/receipt`, `POST /webhooks/sslcommerz`, `GET /pro`, `GET /reports/:month` |
 | System | `GET /health`, `GET /tasks/nightly`, later `GET /version` |
 
-Today the routes for accounts, the profile, the demo, to-dos, projects, habits, money, categories, the overview, the phone without internet and the system exist, and `/api/docs` shows them. The rest comes with its phase.
+Today the routes for accounts, the profile, the demo, to-dos, projects, habits, money, categories, the overview, the phone without internet, groups, invite links and the system exist, and `/api/docs` shows them. The rest comes with its phase.
 
 - `PUT /todos/:id/done` and `DELETE` of it set a state and do not switch it. So the same request twice does no harm. The same holds for `PUT /habits/:id/days/:day`.
 - `POST` of a new to-do, project, habit, money entry or category takes an `id`, which the app chooses once for each form. When the same person sends the same id again, for example because the answer got lost, nothing is added a second time. The thing gets what stands in the form now, and this does not count as a new thing of the day. For an id of somebody else, the answer is the same as for something that is not there. Without an `id`, the API chooses one, for phone apps from before.
@@ -62,5 +63,7 @@ Today the routes for accounts, the profile, the demo, to-dos, projects, habits, 
 - Amounts are whole numbers of the smallest unit, like poisha.
 - `POST /sync` takes at most 100 changes, and answers with one result for each: `saved`, `refused` with the reason in words, or `failed` when the API has a problem. One that is refused does not stop the others. Later changes of a thing that was refused get no result, because they have to wait with it. Each change has a random number, so one that is sent twice counts once. It counts for the moment when it was made, up to 60 days back, and the API corrects a clock that is wrong.
 - The same answer has every row that is new since the `cursor` of the last one, and the keys of what is gone. `isWhole` means that the phone starts from the beginning. `hasMore` means that it should ask again.
+- A group is not there for anybody who is not a member, whatever the request is. What changes the members of a group comes one after the other, so ten people can join at the same moment and the group never gets an eleventh.
+- An owner who leaves names the next owner. Guests of a demo and sample people can never be it. When nobody else is left, the group is deleted.
 - Webhooks and tasks have no session. They are checked by their signature or secret, and a payment is always checked again at the gateway.
 - `POST /files` takes the photo itself. A Vercel function accepts 4.5 MB, so the apps make photos smaller first, and the API takes at most 3 MB.
