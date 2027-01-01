@@ -1,6 +1,6 @@
 import { newestParts, requireBudgetMonth, requireEntryDay, requireRoomForEntry, type ChangeEntry, type EntryKind, type Month, type NewEntry, type SetBudget } from "@life-pulse/shared";
 import { fieldError } from "../common/errors/app-error.ts";
-import type { Moment } from "../changes/moment.ts";
+import { touchedParts, type Moment } from "../changes/moment.ts";
 
 // Each function is `false` when the entry is not here any more, and has then done nothing.
 
@@ -19,7 +19,7 @@ export async function changeEntry(moment: Moment, id: string, input: ChangeEntry
   const { own, user, at, today } = moment;
   const before = await own.money.find(user.id, id);
   if (!before) return false;
-  const { change, times } = newestParts(before.fieldTimes, input, at.toISOString());
+  const { change, times } = newestParts(before.fieldTimes, touchedParts(moment, { ...before }, input), at.toISOString());
   // An entry keeps its day when only something else changes, also when the time zone is another one now.
   if (change.day !== undefined && change.day !== before.day) requireEntryDay(change.day, today);
   const kind = change.kind ?? before.kind;

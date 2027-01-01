@@ -1,4 +1,4 @@
-import { deleteProjectOptions, nothingSchema, projectSchema, type Project } from "@life-pulse/shared";
+import { changedParts, deleteProjectOptions, nothingSchema, projectSchema, type NewProject, type Project } from "@life-pulse/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -18,16 +18,22 @@ export function EditProjectPage() {
 }
 
 function Edit({ project }: { project: Project }) {
-  const { id, name } = project;
+  // As it was when this page opened, so that only the person's own changes are sent.
+  const [first] = useState(project);
+  const { id, name } = first;
   const navigate = useNavigate();
   const refresh = useRefreshPlans();
+  const save = async (input: NewProject) => {
+    const change = changedParts<NewProject>({ name, deadline: first.deadline }, input);
+    return Object.keys(change).length > 0 ? sendToApi("PATCH", `/projects/${id}`, projectSchema, change) : first;
+  };
   return (
     <>
       <PageHeader title="Edit project" color="projects" back={{ to: `/projects/${id}`, name }} />
       <ProjectForm
-        first={project}
+        first={first}
         button="Save"
-        send={(input) => sendToApi("PATCH", `/projects/${id}`, projectSchema, input)}
+        send={save}
         onDone={async () => {
           await refresh();
           await navigate(`/projects/${id}`, { replace: true });

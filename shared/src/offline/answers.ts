@@ -68,14 +68,15 @@ export function projectAnswer(data: PlanData, id: string): { project: Project; t
 
 export function categoriesAnswer({ categories }: PlanData): Categories {
   const answer: Categories = { categories: [], money: [] };
-  for (const { id, name, kind } of [...categories.values()].sort((a, b) => byName.compare(a.name, b.name))) {
+  for (const { id, name, kind } of [...categories.values()].sort(byName)) {
     if (kind === "todo") answer.categories.push({ id, name });
     else answer.money.push({ id, name, kind });
   }
   return answer;
 }
-/** The order of the lists of categories. */
-export const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const alphabet = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+/** The order of the lists of categories. Spending and income can have the same name. */
+export const byName = (a: { id: string; name: string }, b: { id: string; name: string }): number => alphabet.compare(a.name, b.name) || compare(a.id, b.id);
 
 const daysOf = ({ habitDays }: PlanData, id: string): HabitDayRow[] => [...(habitDays.get(id)?.values() ?? [])].sort((a, b) => compare(a.day, b.day));
 

@@ -5,6 +5,7 @@ import {
   hasToWait,
   longestWaitInDays,
   missingWithout,
+  tooOld,
   type Change,
   type ChangeResult,
   type SyncAnswer,
@@ -25,8 +26,10 @@ import { whatIsNew } from "./what-is-new.ts";
 
 const longestWait = longestWaitInDays * 24 * 60 * 60 * 1000;
 
-/** Stops the transaction of a change that has done nothing, so that nothing is remembered of it. */
+// These stop the transaction of a change, so that nothing is remembered of it.
 const nothingToDo = new Error("Nothing to do");
+const isTooOld = new Error("Too old");
+const tooOldText = `This has waited for more than ${longestWaitInDays} days, so it cannot be sent any more. Please look if it is there. If not, enter it again.`;
 
 /**
  * For the phone without internet. It sends its changes in the order in which they were made, and gets everything that it
@@ -79,17 +82,17 @@ export class SyncService {
     const now = new Date();
     const at = new Date(Math.min(new Date(change.at).getTime() + clockError, now.getTime()));
     try {
-      if (now.getTime() - at.getTime() > longestWait) {
-        throw new AppError("not_allowed", `This has waited for more than ${longestWaitInDays} days. Please check if it is still right.`);
-      }
       await this.changes.at(user, { at, timeZone, isLate: true }, async (moment) => {
+        // First of all, because an old phone can send something again that has counted long ago.
         if (!(await moment.own.sync.remember(user.id, id, now))) return;
+        if (now.getTime() - at.getTime() > longestWait) throw isTooOld;
         await this.limiter.takeIn(moment.own, lateChangesOf(user), user.id);
         if (!(await applyChange(moment, change))) throw nothingToDo;
       });
       return { id, result: "saved" };
     } catch (error) {
       if (error === nothingToDo) return { id, result: "saved" };
+      if (error === isTooOld) return { id, result: "refused", code: tooOld, message: tooOldText };
       const isRule = error instanceof ApiError || (error instanceof AppError && error.status < 500);
       if (isRule) return { id, result: "refused", code: error.code, message: error.message };
       this.logger.error({ message: "A change of a phone failed", kind: change.kind, error: describeError(error) });

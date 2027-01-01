@@ -74,5 +74,9 @@ export function hasToWait(missing: Set<string>, change: Pick<Change, "kind" | "r
   return true;
 }
 
-/** A change can wait this long on a phone. An older one is not sent any more, and the person decides about it. */
+/**
+ * A change can wait this long on a phone. The API refuses an older one with this code, because it cannot know for ever
+ * what it has saved already.
+ */
+export const tooOld = "too_old";
 export const longestWaitInDays = 60;

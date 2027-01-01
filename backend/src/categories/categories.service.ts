@@ -19,7 +19,7 @@ export class CategoriesService {
   async list({ user }: CurrentSession): Promise<Categories> {
     const all = await this.database.repositories.categories.list(user.id);
     const answer: Categories = { categories: [], money: [] };
-    for (const { id, name, kind } of all.sort((a, b) => byName.compare(a.name, b.name))) {
+    for (const { id, name, kind } of all.sort(byName)) {
       if (kind === "todo") answer.categories.push({ id, name });
       else answer.money.push({ id, name, kind });
     }

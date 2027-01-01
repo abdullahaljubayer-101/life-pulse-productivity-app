@@ -1,4 +1,4 @@
-import type { Day } from "@life-pulse/shared";
+import { changedParts, type Day } from "@life-pulse/shared";
 import type { Repositories } from "../ports/database.ts";
 import type { User } from "../ports/user-repository.ts";
 
@@ -18,3 +18,10 @@ export interface Moment {
   /** Throws when the person has added too much today. */
   countNewThing: () => Promise<void>;
 }
+
+/**
+ * What somebody really changes. A form can send everything that stands in it, also what was not touched. Such a part
+ * must not look newer than a change of it that is still on a phone without internet.
+ */
+export const touchedParts = <Input extends object>({ isLate }: Moment, before: Partial<Record<keyof Input, unknown>>, input: Input): Partial<Input> =>
+  isLate ? input : changedParts(before as Input, input);

@@ -12,7 +12,7 @@ import {
   type NewTodo,
 } from "@life-pulse/shared";
 import { fieldError } from "../common/errors/app-error.ts";
-import type { Moment } from "../changes/moment.ts";
+import { touchedParts, type Moment } from "../changes/moment.ts";
 
 // Each function is `false` when the to-do is not here any more, and has then done nothing.
 
@@ -48,7 +48,9 @@ export async function changeTodo(moment: Moment, id: string, input: ChangeTodo):
   const { own, user, at } = moment;
   const todo = await own.todos.findToChange(user.id, id);
   if (!todo) return false;
-  const { change, times } = newestParts(todo.fieldTimes, input, at.toISOString());
+  // A rule to repeat and the steps come in another form than they are saved, and the apps only send new ones.
+  const known = { ...todo, repeat: undefined, steps: undefined };
+  const { change, times } = newestParts(todo.fieldTimes, touchedParts(moment, known, input), at.toISOString());
   const { projectId, categoryId, steps, dueDay, dueTime, repeat, reminderMinutes, ...words } = change;
   return own.todos.change(user.id, id, {
     ...words,

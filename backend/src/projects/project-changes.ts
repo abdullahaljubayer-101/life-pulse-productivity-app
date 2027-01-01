@@ -1,5 +1,5 @@
 import { newestParts, requireRoomForProject, type ChangeProject, type NewProject } from "@life-pulse/shared";
-import type { Moment } from "../changes/moment.ts";
+import { touchedParts, type Moment } from "../changes/moment.ts";
 
 // Each function is `false` when the project is not here any more, and has then done nothing.
 
@@ -12,10 +12,11 @@ export async function addProject({ own, user, at, countNewThing }: Moment, id: s
   return own.projects.add([{ id, ownerId: user.id, name, deadline, ...isNew }]);
 }
 
-export async function changeProject({ own, user, at }: Moment, id: string, input: ChangeProject): Promise<boolean> {
+export async function changeProject(moment: Moment, id: string, input: ChangeProject): Promise<boolean> {
+  const { own, user, at } = moment;
   const project = await own.projects.find(user.id, id);
   if (!project) return false;
-  const { change, times } = newestParts(project.fieldTimes, input, at.toISOString());
+  const { change, times } = newestParts(project.fieldTimes, touchedParts(moment, { ...project, isFinished: project.finishedAt !== null }, input), at.toISOString());
   const { isFinished, ...parts } = change;
   return own.projects.change(user.id, id, {
     ...parts,

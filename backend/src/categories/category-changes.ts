@@ -16,9 +16,10 @@ export async function addCategory({ own, user, at, countNewThing }: Moment, id: 
   return true;
 }
 
-export async function renameCategory({ own, user, at }: Moment, id: string, name: string): Promise<boolean> {
+export async function renameCategory({ own, user, at, isLate }: Moment, id: string, name: string): Promise<boolean> {
   const category = await own.categories.find(user.id, id);
   if (!category) return false;
+  if (!isLate && name === category.name) return true;
   const moment = at.toISOString();
   if (!isNewest(category.fieldTimes, "name", moment)) return true;
   if (!(await own.categories.rename(user.id, id, name, { name: moment }))) throw nameIsTaken();

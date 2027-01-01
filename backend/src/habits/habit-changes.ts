@@ -12,7 +12,7 @@ import {
   type HabitTap,
   type NewHabit,
 } from "@life-pulse/shared";
-import type { Moment } from "../changes/moment.ts";
+import { touchedParts, type Moment } from "../changes/moment.ts";
 import type { HabitWithDays } from "../ports/habit-repository.ts";
 
 // Each function is `false` when the habit is not here any more, and has then done nothing.
@@ -33,7 +33,7 @@ export async function changeHabit(moment: Moment, id: string, input: ChangeHabit
   const { own, user, at, today } = moment;
   const habit = await findToChange(moment, id);
   if (!habit) return false;
-  const { change, times } = newestParts(habit.fieldTimes, input, at.toISOString());
+  const { change, times } = newestParts(habit.fieldTimes, touchedParts(moment, { ...habit, isStopped: habit.stoppedAt !== null }, input), at.toISOString());
   const { isStopped, ...parts } = change;
   const hasNewGoal = parts.goal !== undefined && parts.goal !== habit.goal;
   const startsAgain = isStopped === false && habit.stoppedAt !== null;

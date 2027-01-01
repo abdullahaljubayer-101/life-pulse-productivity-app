@@ -242,6 +242,16 @@ describe("projects", () => {
     expect(plans.todos.map(({ title }) => title)).toEqual(left);
   });
 
+  it("send only what was changed, so nothing from another device is taken back", async () => {
+    const trip = aProject();
+    const { api } = await open(`/projects/${trip.id}/edit`, { projects: [trip] });
+    await heading("Edit project");
+    type("Deadline (you can leave it empty)", "2027-03-01");
+    press("Save");
+    await heading("Cox's Bazar trip");
+    expect(api.sent.filter(({ route }) => route.startsWith("PATCH")).map(({ body }) => body)).toEqual([{ deadline: "2027-03-01" }]);
+  });
+
   it("are finished and opened again", async () => {
     const trip = aProject();
     await open(`/projects/${trip.id}`, { projects: [trip] });

@@ -147,6 +147,36 @@ describe("the same thing changed on the phone and on the website", () => {
     expect(phone.saved.todos.get(id)).toMatchObject({ title: "From the website", dueDay: "2027-02-02" });
   });
 
+  it("does not take a part for changed that a form only sends along", async () => {
+    // The forms of older apps, and of a website that is still open, send everything that stands in them.
+    const [project, category, todo, walk, entry] = [
+      await addOnWeb("/projects", { name: "Trip" }),
+      await addOnWeb("/categories", { name: "Travel" }),
+      await addOnWeb("/todos", { title: "Tickets", dueDay: today }),
+      await addOnWeb("/habits", { name: "Walk" }),
+      await addOnWeb("/money/entries", { kind: "spending", amount: 500, currency: "BDT", day: today }),
+    ];
+    await phone.sync();
+    wait(minute);
+    phone.do("project.change", { name: "Long trip" }, project);
+    phone.do("category.rename", { name: "Journeys" }, category);
+    phone.do("todo.change", { title: "Train tickets" }, todo);
+    phone.do("habit.change", { name: "Long walk" }, walk);
+    phone.do("entry.change", { amount: 700 }, entry);
+    wait(minute);
+    await web.send("patch", `/projects/${project}`, { name: "Trip", deadline: "2027-02-20", isFinished: false });
+    await web.send("patch", `/categories/${category}`, { name: "Travel" });
+    await web.send("patch", `/todos/${todo}`, { title: "Tickets", notes: "New", dueDay: today, priority: "normal", projectId: null });
+    await web.send("patch", `/habits/${walk}`, { name: "Walk", goal: 3, unit: "", reminderTime: null, isStopped: false });
+    await web.send("patch", `/money/entries/${entry}`, { kind: "spending", amount: 500, note: "Tea", day: today, currency: "BDT", categoryId: null });
+    expect(await phone.sync()).toEqual(saved(5));
+    expect(phone.saved.projects.get(project)).toMatchObject({ name: "Long trip", deadline: "2027-02-20" });
+    expect(phone.saved.categories.get(category)).toMatchObject({ name: "Journeys" });
+    expect(phone.saved.todos.get(todo)).toMatchObject({ title: "Train tickets", notes: "New", dueDay: today });
+    expect(phone.saved.habits.get(walk)).toMatchObject({ name: "Long walk", goal: 3 });
+    expect(phone.saved.entries.get(entry)).toMatchObject({ amount: 700, note: "Tea" });
+  });
+
   it("works in the same way for everything else", async () => {
     const project = await addOnWeb("/projects", { name: "Trip" });
     const walk = await addOnWeb("/habits", { name: "Walk" });
@@ -334,8 +364,22 @@ describe("a change that comes late", () => {
     // By now, the login has ended too.
     await signedIn(app, auth, "tisha", phone.device);
     const [old, inTime] = await phone.sync();
-    expect(old).toMatchObject({ result: "refused", message: "This has waited for more than 60 days. Please check if it is still right." });
+    expect(old).toMatchObject({ result: "refused", code: "too_old", message: expect.stringContaining("more than 60 days") as unknown });
     expect(inTime).toMatchObject({ result: "saved" });
+  });
+
+  it("is answered as saved after 60 days too, when it has counted before", async () => {
+    const walk = phone.do("habit.add", { name: "Walk", goal: 5 });
+    phone.do("habit.tap", { day: today, add: 1 }, walk);
+    // A backup of the phone is made now, and comes back after two months.
+    const backup = [...phone.waiting];
+    await phone.sync();
+    wait(65 * day);
+    await signedIn(app, auth, "tisha", phone.device);
+    expect((await phone.ask(backup)).body).toMatchObject({ results: saved(2) });
+    const other = new OfflinePhone(await signedIn(app, auth, "tisha", openPhone(app)));
+    await other.sync();
+    expect([...other.saved.habitDays.get(walk)!.values()]).toMatchObject([{ day: today, count: 1 }]);
   });
 
   it("has the right time also when the clock of the phone is wrong", async () => {
