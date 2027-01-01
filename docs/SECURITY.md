@@ -51,6 +51,7 @@ All emails together are 150 a day. A report of a message is one of them, so ther
 ## Sessions
 
 - The database has only the hash of a token. A session ends after 30 quiet days, and each person has 20 at most.
+- A guest of a demo has a second cookie of the same kind, and the two never mix. The header `X-Session` only says which one counts, and gives no right.
 - The web app keeps the token in a cookie that JavaScript cannot read. The phone app keeps it in the secure store. One kind does not work the other way.
 - Everything that changes something needs a header that another site cannot send, and the browser has to say that the request comes from this site.
 - Every route is closed until it is marked as public. So a forgotten line closes a door and does not open one.

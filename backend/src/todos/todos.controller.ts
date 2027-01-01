@@ -12,12 +12,13 @@ import {
 } from "@life-pulse/shared";
 import type { z } from "zod";
 import { IdPipe } from "../common/request/id.pipe.ts";
-import { Current } from "../sessions/session.guard.ts";
+import { Current, GuestsToo } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { TodosService } from "./todos.service.ts";
 
 @ApiTags("To-dos")
 @Controller("todos")
+@GuestsToo()
 export class TodosController {
   constructor(private readonly todos: TodosService) {}
 

@@ -30,6 +30,16 @@ export function createUserRepository(db: Kysely<Tables>): UserRepository {
       await db.insertInto("users").values(people.map(toRow)).onConflict((conflict) => conflict.column("id").doNothing()).execute();
     },
 
+    async countGuests(visitId) {
+      const { count } = await db
+        .selectFrom("users")
+        .select(({ fn }) => fn.countAll<string>().as("count"))
+        .where("visit_id", "=", visitId)
+        .where("kind", "=", "guest")
+        .executeTakeFirstOrThrow();
+      return Number(count);
+    },
+
     async findBySubject(authSubject) {
       const row = await db.selectFrom("users").selectAll().where("auth_subject", "=", authSubject).executeTakeFirst();
       return row ? toUser(row) : null;

@@ -6,7 +6,7 @@ import { notHere } from "../common/request/id.pipe.ts";
 import { FilesService } from "../files/files.service.ts";
 import { LiveService } from "../live/live.service.ts";
 import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf } from "../limits/limits.ts";
+import { countedFor, limits, newThingsOf } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
 import type { Member, OwnGroup } from "../ports/group-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
@@ -40,11 +40,12 @@ export class GroupsService {
     const { groups } = this.database.repositories;
     const group = await groups.findOwn(user.id, id);
     if (!group) throw noGroup();
-    const invite = await groups.findInvite(id);
+    const mayInvite = canInvite(group) && user.kind !== "guest";
+    const invite = mayInvite ? await groups.findInvite(id) : null;
     return {
       group: toGroup(group, await groups.listMembers([id])),
       invite: invite && invite.expiresAt > new Date() ? { code: invite.code, expiresAt: invite.expiresAt.toISOString() } : null,
-      canInvite: canInvite(group),
+      canInvite: mayInvite,
       removed: group.role === "owner" ? (await groups.listRemovals(id)).map(({ userId, name }) => ({ id: userId, name })) : [],
     };
   }
@@ -58,7 +59,7 @@ export class GroupsService {
       if (await own.groups.findOwn(user.id, id)) return;
       // An id of somebody else gives the same answer as one that is not there.
       if (await own.groups.find(id)) throw noGroup();
-      await this.limiter.takeIn(own, newThingsOf(user), user.id);
+      await this.limiter.takeIn(own, newThingsOf(user), countedFor(user));
       requireRoomForGroup(countOwn(await own.groups.listOwn(user.id)), user.kind === "demo");
       const now = new Date();
       const group = { id, name, visitId: user.visitId, isSample: false, channelKey: newChannelKey(), createdAt: now };
@@ -132,16 +133,23 @@ export class GroupsService {
     return { isDeleted };
   }
 
-  /** Leaves every group and removes the account. Of each group, whoever joined first becomes the owner. */
+  /**
+   * Of each group, whoever joined first becomes the owner. It is one group after the other, because a transaction with
+   * several could wait for another one that waits for it.
+   */
+  async leaveAll(user: User): Promise<void> {
+    for (const { id } of await this.database.repositories.groups.listOwn(user.id)) {
+      const left = await this.database.change(id, async (own) => ((await own.groups.findOwn(user.id, id)) ? this.leaveIn(own, user, id, ([oldest]) => oldest!) : null));
+      if (left) this.live.tellMoved(left.group);
+    }
+  }
+
+  /** Leaves every group and removes the account. */
   async removeAccount(user: User): Promise<void> {
-    const { groups, messages } = this.database.repositories;
+    const { messages } = this.database.repositories;
     let isGone = false;
     while (!isGone) {
-      // One group after the other, because a transaction with several could wait for another one that waits for it.
-      for (const { id } of await groups.listOwn(user.id)) {
-        const left = await this.database.change(id, async (own) => ((await own.groups.findOwn(user.id, id)) ? this.leaveIn(own, user, id, ([oldest]) => oldest!) : null));
-        if (left) this.live.tellMoved(left.group);
-      }
+      await this.leaveAll(user);
       // Everywhere, also in groups that they have left before.
       for (const groupId of await messages.listGroupsWith(user.id)) {
         await this.database.change(groupId, (own) => own.messages.forgetPerson(groupId, user.id, new Date()));

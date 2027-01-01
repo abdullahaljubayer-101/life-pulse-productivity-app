@@ -28,6 +28,9 @@ export function useProfile(): Profile {
   return profile;
 }
 
+/** A guest of a demo only sees one group. */
+export const useIsGuest = (): boolean => useProfile().demo?.isGuest ?? false;
+
 /** What a page can hand to the next one. */
 export interface PageState {
   /** Shown once at the top. */

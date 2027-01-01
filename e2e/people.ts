@@ -3,9 +3,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { expect, type APIRequestContext } from "@playwright/test";
 
 /** Who uses the browser. Made once for each run by people.setup.ts, for tests that change nothing about them. */
-export const savedAs = { visitor: "results/visitor.json", person: "results/person.json" };
+export const savedAs = { visitor: "results/visitor.json", person: "results/person.json", guest: "results/guest.json" };
 /** A group of the person, with a link, one more member and one shared project. */
 export const savedGroup = "results/group.json";
+/** The group of a demo where the guest is. */
+export const savedDemoGroup = "results/demo-group.json";
 
 export const password = "right password 1";
 export const newEmail = () => `e2e-${randomUUID().slice(0, 8)}@example.com`;

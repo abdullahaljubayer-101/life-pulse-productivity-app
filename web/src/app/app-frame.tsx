@@ -1,16 +1,14 @@
 import { allUnread, sections, unreadLabel } from "@life-pulse/shared";
 import { useQuery } from "@tanstack/react-query";
 import { House, Plus, Search, type LucideIcon } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { Logo } from "../components/logo.tsx";
-import { ProblemBar } from "../components/problem-bar.tsx";
 import { sectionIcons } from "../components/section-icons.ts";
 import { Unread } from "../components/unread.tsx";
 import { chatsQuery } from "../features/plans/plans.ts";
-import { DemoBar } from "../features/session/demo-bar.tsx";
 import { MyAvatar } from "../features/session/my-avatar.tsx";
 import { useProfile } from "../features/session/use-session.ts";
+import { Frame } from "./frame.tsx";
 
 interface Place {
   to: string;
@@ -23,41 +21,7 @@ const search: Place = { to: "/search", name: "Search", icon: Search };
 const place = (key: keyof typeof sections): Place => ({ to: `/${key}`, name: sections[key].name, icon: sectionIcons[key] });
 
 /** Everything after the start page: a side menu on a computer, and the same bottom bar as in the phone app below that. */
-export function AppFrame() {
-  const { pathname } = useLocation();
-  const content = useRef<HTMLElement>(null);
-  const shownPath = useRef(pathname);
-  // A chat is as high as the window. Its messages scroll, and the field stays where it is.
-  const isChat = useMatch("/groups/:id/chat") !== null;
-
-  // The browser does not notice that the page has changed. Moving the focus lets a screen reader read the new one.
-  // It happens before the page is shown, so it never takes an input away from somebody who types already. A page like
-  // the search has put the focus into its input by then, and keeps it.
-  useLayoutEffect(() => {
-    if (shownPath.current === pathname) return;
-    shownPath.current = pathname;
-    if (!content.current?.contains(document.activeElement)) content.current?.focus({ preventScroll: true });
-  }, [pathname]);
-
-  return (
-    <div className={`mx-auto flex max-w-7xl ${isChat ? "h-dvh" : "min-h-dvh"}`}>
-      <a
-        href="#content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-20 focus:rounded-full focus:bg-text focus:px-5 focus:py-3 focus:text-background"
-      >
-        Skip to the content
-      </a>
-      <SideMenu />
-      <main ref={content} id="content" tabIndex={-1} className={`outline-none flex min-w-0 grow flex-col p-4 md:gap-4 md:py-6 md:pr-6 ${isChat ? "pb-0" : "gap-4 pb-28"} md:pb-6`}>
-        <DemoBar />
-        <Outlet />
-      </main>
-      <ProblemBar />
-      {!isChat && <BottomBar />}
-      <ScrollRestoration />
-    </div>
-  );
-}
+export const AppFrame = () => <Frame menu={<SideMenu />} bar={<BottomBar />} />;
 
 function SideMenu() {
   const { name } = useProfile();

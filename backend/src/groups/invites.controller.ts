@@ -8,7 +8,7 @@ import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { InvitesService } from "./invites.service.ts";
 
 /** A code has more than a million times a billion possibilities, and this is for somebody who tries all the same. */
-const tries = { name: "invite-tries:network", max: 300, seconds: 60 * 60, reason: "Too many tries from your network." };
+export const inviteTries = { name: "invite-tries:network", max: 300, seconds: 60 * 60, reason: "Too many tries from your network." };
 
 @ApiTags("Groups")
 @Controller("invites")
@@ -17,7 +17,7 @@ export class InvitesController {
 
   @Get(":code")
   @Public()
-  @RateLimit(tries)
+  @RateLimit(inviteTries)
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "What a link opens: only the name of the group, and how many people are in it" })
   @ApiOkResponse({ standardSchema: invitePreviewSchema })
@@ -27,7 +27,7 @@ export class InvitesController {
 
   @Post("join")
   @HttpCode(200)
-  @RateLimit(tries)
+  @RateLimit(inviteTries)
   @ApiOperation({ summary: "Joins a group with its code" })
   @ApiOkResponse({ standardSchema: groupPageSchema })
   join(@Current() { user }: CurrentSession, @Body({ schema: joinGroupSchema }) { code }: z.infer<typeof joinGroupSchema>): Promise<GroupPage> {

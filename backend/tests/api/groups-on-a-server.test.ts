@@ -1,13 +1,13 @@
 import type { Server } from "node:http";
 import type { INestApplication } from "@nestjs/common";
-import { groupPageSchema, groupRoom, groupsSchema, inviteSchema, projectPageSchema, projectSchema, projectsSchema, todoSchema } from "@life-pulse/shared";
+import { groupPageSchema, groupRoom, groupsSchema, inviteSchema, mostGuests, projectPageSchema, projectSchema, projectsSchema, todoSchema } from "@life-pulse/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createKyselyForPool, createPool } from "../../src/adapters/postgres/connection.ts";
 import { createPostgresDatabase } from "../../src/adapters/postgres/database.ts";
 import { migrateToLatest } from "../../src/adapters/postgres/migrator.ts";
 import { createPreparedDatabase, testServerUrl } from "../helpers/databases.ts";
-import type { Device } from "../helpers/devices.ts";
+import { openBrowser, openGuestTab, type Device } from "../helpers/devices.ts";
 import { signedIn } from "../helpers/signed-in.ts";
 import { startApp } from "../helpers/start-app.ts";
 
@@ -49,6 +49,14 @@ describe.skipIf(!testServerUrl)("people who do something in a group at the same 
     await owner.send("delete", `/groups/${id}/invite`);
     const links = await Promise.all([owner, member, owner].map((device) => device.send("put", `/groups/${id}/invite`)));
     expect(new Set(links.map(({ body }) => inviteSchema.parse(body).code)).size).toBe(1);
+  });
+
+  it("never bring more guests into a demo than there is room for, whichever group they come to", async () => {
+    const nadia = openBrowser(app);
+    await nadia.send("post", "/demo", {});
+    const codes = [(await make(nadia)).code, (await make(nadia)).code];
+    const answers = await Promise.all(Array.from({ length: 12 }, (_, place) => openGuestTab(app, openBrowser(app)).send("post", "/demo/join", { code: codes[place % 2], name: "Sam" })));
+    expect([count(answers.map(({ status }) => status), 200), count(answers.map(({ status }) => status), 403)]).toEqual([mostGuests, 12 - mostGuests]);
   });
 
   it("always leave a group with exactly one owner, or none at all", async () => {

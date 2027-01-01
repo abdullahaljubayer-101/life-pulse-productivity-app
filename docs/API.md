@@ -27,7 +27,7 @@ The live reference is made from the code, at `/api/docs`. This page is the plan 
 | Leave the group | no | | | yes | after giving it to somebody else |
 | Buy Pro (test mode) | no | yes | yes | | |
 
-A guest of a demo visit has the rights of a group member in that one group, and nothing else.
+A guest of a demo visit reads and writes in the chat of that one group, and adds, changes and ticks the to-dos of its shared projects. Every other route answers `demo_limited`: a route is closed for guests until it says otherwise, and a test goes through all of them. The web app sends `X-Session: guest` for a guest, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 There are no admin pages. Nobody, not even I, can read the to-dos, money or messages of people in the app.
 
@@ -39,7 +39,7 @@ All start with `/api`. Lists have pages, and everything that changes data has a 
 |---|---|
 | Accounts | `POST /auth/sign-up`, `/auth/sign-up/confirm`, `/auth/sign-in`, `/auth/forgot`, `/auth/reset`, `/auth/sign-out`, `/auth/sign-out-everywhere` |
 | Profile | `GET /session` (who is logged in, or nobody), `GET, PATCH /me`, `PUT, DELETE /me/photo`, `PUT /me/password`, `GET /me/export`, `POST /me/delete`, `GET, POST, DELETE /me/sample-data` |
-| Demo | `POST /demo`, `GET /demo/emails`, later `POST /demo/join/:code`. Leaving the demo is `POST /auth/sign-out` |
+| Demo | `POST /demo`, `GET /demo/emails`, `POST /demo/join` (with the code and a name, makes a guest). Leaving the demo is `POST /auth/sign-out`, for a guest too |
 | To-dos | `GET, POST /todos`, `GET, PATCH, DELETE /todos/:id`, `PUT, DELETE /todos/:id/done`, `PATCH /todos/:id/steps/:stepId`. All steps are part of the to-do and are changed with it |
 | Projects | `GET, POST /projects`, `GET, PATCH, DELETE /projects/:id`. `DELETE` takes `?todos=keep` or `?todos=delete`. `PUT /projects/:id/group` shares a project with a group, and `DELETE` of it gives the project back |
 | Habits | `GET, POST /habits`, `GET, PATCH, DELETE /habits/:id`, `PUT /habits/:id/days/:day` (done or not), `POST /habits/:id/days/:day/taps` (one more or one less) |

@@ -22,14 +22,14 @@ export function TodoPage() {
 }
 
 function OneTodo({ todo }: { todo: Todo }) {
-  const { id, title, completedAt, repeat, group, canDelete } = todo;
+  const { id, title, completedAt, repeat, project, group, canDelete } = todo;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refresh = useRefreshPlans();
   const tick = useTick(id);
   const isDone = completedAt !== null;
 
-  const back = useBack({ to: "/todos", name: "To-dos" });
+  const back = useBack(group && project ? { to: `/projects/${project.id}`, name: project.name } : { to: "/todos", name: "To-dos" });
   // The to-do can change while the page is open. The inputs stay as they were when it was opened.
   const [first] = useState(() => todoFormOf(todo));
   const save = (input: ChangeTodo) => {

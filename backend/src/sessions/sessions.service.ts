@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { AppError } from "../common/errors/app-error.ts";
 import { hashToken, newToken } from "../common/secrets.ts";
 import { FilesService } from "../files/files.service.ts";
+import { LiveService } from "../live/live.service.ts";
 import type { Database } from "../ports/database.ts";
 import type { Session } from "../ports/session-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
@@ -30,6 +31,7 @@ export class SessionsService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     private readonly files: FilesService,
+    private readonly live: LiveService,
   ) {}
 
   /** `endsAt` gives a fixed end, for a demo visit. */
@@ -53,21 +55,26 @@ export class SessionsService {
 
   /**
    * Gives a used session its full time again, once a day, because writing with each request would be a waste.
-   * Returns the new end, or `null` when nothing has changed. A demo visit keeps its fixed end.
+   * Returns the new end, or `null` when nothing has changed. In a demo visit, the end is fixed.
    */
   async prolong({ session, user }: CurrentSession): Promise<Date | null> {
     const now = new Date();
-    if (user.kind === "demo" || now.getTime() - session.lastUsedAt.getTime() < day) return null;
+    if (user.visitId || now.getTime() - session.lastUsedAt.getTime() < day) return null;
     const expiresAt = new Date(now.getTime() + quietTime);
     await this.database.repositories.sessions.prolong(session.tokenHash, { lastUsedAt: now, expiresAt });
     return expiresAt;
   }
 
-  /** Signs out on this device. A demo visit ends with it, so its place is free for the next visitor at once. */
+  /**
+   * Signs out on this device. A demo visit ends with it, for its guests too, so its place is free for the next visitor at
+   * once. A guest who goes only ends their own session.
+   */
   async leave({ session, user }: CurrentSession): Promise<void> {
-    const { sessions, visits } = this.database.repositories;
-    if (!user.visitId) return sessions.remove(session.tokenHash);
+    const { sessions, visits, groups } = this.database.repositories;
+    if (!user.visitId || user.kind === "guest") return sessions.remove(session.tokenHash);
+    const groupsOfVisit = await groups.listOfVisit(user.visitId);
     await visits.remove(user.visitId);
+    for (const group of groupsOfVisit) this.live.tellMoved(group);
     this.files.cleanUpSoon();
   }
 

@@ -2,9 +2,13 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
   emailPreviewsSchema,
+  groupTexts,
+  joinDemoSchema,
+  joinedDemoSchema,
   signedInSchema,
   startDemoSchema,
   type EmailPreview,
+  type JoinedDemo,
   type SignedIn,
 } from "@life-pulse/shared";
 import type { Request, Response } from "express";
@@ -14,7 +18,11 @@ import { clientNetwork } from "../common/request/client-network.ts";
 import { SETTINGS } from "../config/config.module.ts";
 import type { Settings } from "../config/settings.ts";
 import { emails } from "../emails/email-contents.ts";
-import { CurrentIfAny, SessionIfAny } from "../sessions/session.guard.ts";
+import { inviteTries } from "../groups/invites.controller.ts";
+import { GroupsService } from "../groups/groups.service.ts";
+import { InvitesService } from "../groups/invites.service.ts";
+import { RateLimit } from "../limits/rate-limit.guard.ts";
+import { CurrentIfAny, GuestsToo, SessionIfAny } from "../sessions/session.guard.ts";
 import { SessionTransport } from "../sessions/session-transport.ts";
 import { SessionsService, type CurrentSession } from "../sessions/sessions.service.ts";
 import { DemoService } from "./demo.service.ts";
@@ -27,6 +35,8 @@ export class DemoController {
   constructor(
     @Inject(SETTINGS) private readonly settings: Settings,
     private readonly demo: DemoService,
+    private readonly invites: InvitesService,
+    private readonly groups: GroupsService,
     private readonly sessions: SessionsService,
     private readonly transport: SessionTransport,
   ) {}
@@ -49,6 +59,30 @@ export class DemoController {
 
     const { nadia, endsAt } = await this.demo.start(clientNetwork(request, this.settings.isOnVercel), timeZone);
     return answer(this.transport.give(request, response, await this.sessions.open(nadia, client, endsAt)));
+  }
+
+  @Post("join")
+  @SessionIfAny()
+  @GuestsToo()
+  @HttpCode(200)
+  @RateLimit(inviteTries)
+  @ApiOperation({ summary: "Joins a group of a demo visit as a guest, without an account. Only in a browser" })
+  @ApiOkResponse({ standardSchema: joinedDemoSchema })
+  async join(
+    @CurrentIfAny() before: CurrentSession | null,
+    @Body({ schema: joinDemoSchema }) input: z.infer<typeof joinDemoSchema>,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<JoinedDemo> {
+    // Without this, the new session would take the place of the main person in this browser.
+    if (!this.transport.isFromGuest(request)) throw new AppError("not_allowed", groupTexts.demoInBrowser);
+    const { guest, groupId, endsAt } = await this.invites.joinAsGuest(input, before?.user ?? null);
+    if (guest.id !== before?.user.id) {
+      this.transport.give(request, response, await this.sessions.open(guest, "web", endsAt));
+      if (before) await this.groups.leaveAll(before.user);
+      if (before) await this.sessions.leave(before);
+    }
+    return { groupId };
   }
 
   @Get("emails")

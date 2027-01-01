@@ -17,7 +17,8 @@ import {
 } from "@life-pulse/shared";
 import type { Request, Response } from "express";
 import type { z } from "zod";
-import { Current, OnlyRealAccounts, Public } from "../sessions/session.guard.ts";
+import { GroupsService } from "../groups/groups.service.ts";
+import { Current, GuestsToo, OnlyRealAccounts, Public } from "../sessions/session.guard.ts";
 import { SessionTransport } from "../sessions/session-transport.ts";
 import { SessionsService, type CurrentSession } from "../sessions/sessions.service.ts";
 import { FrontDoor } from "./front-door.ts";
@@ -35,6 +36,7 @@ export class AuthController {
     private readonly passwords: PasswordsService,
     private readonly sessions: SessionsService,
     private readonly transport: SessionTransport,
+    private readonly groups: GroupsService,
   ) {}
 
   @Post("sign-up")
@@ -101,14 +103,17 @@ export class AuthController {
   }
 
   @Post("sign-out")
+  @GuestsToo()
   @HttpCode(200)
-  @ApiOperation({ summary: "Ends this session. For a demo visitor, it ends the visit" })
+  @ApiOperation({ summary: "Ends this session. For a demo visitor, it ends the visit. A guest of a demo leaves the group" })
   @ApiOkResponse({ standardSchema: doneSchema })
   async signOut(
     @Current() current: CurrentSession,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<Done> {
+    // The others in the chat see that a guest has gone.
+    if (current.user.kind === "guest") await this.groups.leaveAll(current.user);
     await this.sessions.leave(current);
     this.transport.forget(request, response);
     return { done: true };

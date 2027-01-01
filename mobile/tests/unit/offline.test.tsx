@@ -400,7 +400,7 @@ describe(`a login that has ended by itself on ${Platform.OS}`, () => {
 });
 
 describe(`the end of a demo on ${Platform.OS}`, () => {
-  const ending = (milliseconds: number): Profile => ({ ...nadia, demo: { endsAt: new Date(Date.now() + milliseconds).toISOString() } });
+  const ending = (milliseconds: number): Profile => ({ ...nadia, demo: { endsAt: new Date(Date.now() + milliseconds).toISOString(), isGuest: false } });
   const over = "Your demo is over and its data is deleted. You can start a new one.";
 
   it("removes everything also without internet, and while somebody looks at it", async () => {

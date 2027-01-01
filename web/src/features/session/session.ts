@@ -24,8 +24,10 @@ export const sessionQuery = queryOptions({
 /** A demo ends by itself, so a visitor needs to hear why the page has changed. */
 const ended = (before: Session | undefined): Session => ({
   profile: null,
-  farewell: before?.farewell ?? (before?.profile?.demo ? accountTexts.demoOver : null),
+  farewell: before?.farewell ?? farewellOf(before?.profile?.demo),
 });
+
+const farewellOf = (demo: Profile["demo"] | undefined): string | null => (demo ? (demo.isGuest ? accountTexts.guestOver : accountTexts.demoOver) : null);
 
 /** Forgets everything that belongs to the person before. */
 export function endSession(queryClient: QueryClient, farewell?: string): void {

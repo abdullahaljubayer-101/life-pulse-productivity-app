@@ -72,7 +72,7 @@ describe(`the reminders on ${Platform.OS}`, () => {
   });
 
   it("do not come after the end of a demo, because their to-do is gone then", async () => {
-    const api = fakeApi({ ...nadia, demo: { endsAt: new Date(at("18:00")).toISOString() } });
+    const api = fakeApi({ ...nadia, demo: { endsAt: new Date(at("18:00")).toISOString(), isGuest: false } });
     api.plans.todos = [walk(), walk({ title: "Too late", dueTime: "18:30" })];
     await openApp("/todos");
     await waitFor(() => expect(planned()).toEqual([{ title: "Walk", at: at("17:50") }]));

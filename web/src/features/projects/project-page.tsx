@@ -15,7 +15,7 @@ import { StateMessage } from "../../components/state-message.tsx";
 import { projectQuery, useRefreshPlans } from "../plans/plans.ts";
 import { useBack } from "../plans/use-back.ts";
 import { useCalmTodos, usePlans } from "../plans/use-plans.ts";
-import { useProfile } from "../session/use-session.ts";
+import { useIsGuest, useProfile } from "../session/use-session.ts";
 import { TodoList } from "../todos/todo-list.tsx";
 import { SharePart } from "./share-part.tsx";
 
@@ -28,6 +28,7 @@ export function ProjectPage() {
 function OneProject({ project, todos }: { project: Project; todos: Todo[] }) {
   const { id, name, deadline, finishedAt, group } = project;
   const { timeZone, id: myId } = useProfile();
+  const isGuest = useIsGuest();
   const today = dayIn(timeZone, new Date());
   const refresh = useRefreshPlans();
   const finish = useMutation({
@@ -64,22 +65,28 @@ function OneProject({ project, todos }: { project: Project; todos: Todo[] }) {
           <Plus aria-hidden size={20} />
           Add a to-do
         </ButtonLink>
-        <ButtonLink to={`/projects/${id}/edit`} look="quiet">
-          <Pencil aria-hidden size={18} />
-          Edit
-        </ButtonLink>
-        <Button look="quiet" disabled={finish.isPending} onClick={() => finish.mutate({ isFinished: !isFinished })}>
-          {isFinished ? "Open it again" : "Finish the project"}
-        </Button>
+        {!isGuest && (
+          <>
+            <ButtonLink to={`/projects/${id}/edit`} look="quiet">
+              <Pencil aria-hidden size={18} />
+              Edit
+            </ButtonLink>
+            <Button look="quiet" disabled={finish.isPending} onClick={() => finish.mutate({ isFinished: !isFinished })}>
+              {isFinished ? "Open it again" : "Finish the project"}
+            </Button>
+          </>
+        )}
       </div>
       {finish.error && <ErrorText>{finish.error.message}</ErrorText>}
       <div className="flex flex-col gap-6 px-1">
         <TodoList name="Next" todos={next} now={todos} isInProject />
         <TodoList name="Done" todos={done} now={todos} isInProject />
       </div>
-      <div className="flex max-w-2xl flex-col px-1">
-        <SharePart key={group?.id} project={project} />
-      </div>
+      {!isGuest && (
+        <div className="flex max-w-2xl flex-col px-1">
+          <SharePart key={group?.id} project={project} />
+        </div>
+      )}
       {todos.length === 0 && <StateMessage icon={ListPlus} title="No to-dos yet" text={planTexts.noTodosInProject} />}
     </>
   );

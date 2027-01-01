@@ -21,6 +21,8 @@ export function createMemoryUserRepository(run: RunStep): UserRepository {
     find,
     findToChange: find,
 
+    countGuests: (visitId) => run(({ users }) => [...users.values()].filter((user) => user.kind === "guest" && user.visitId === visitId).length),
+
     findBySubject: (authSubject) =>
       run(({ users }) => structuredClone([...users.values()].find((user) => user.authSubject === authSubject) ?? null)),
 

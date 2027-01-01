@@ -4,7 +4,7 @@ import { blocksSchema, reportedSchema, type Blocked, type Reported } from "@life
 import { IdPipe } from "../common/request/id.pipe.ts";
 import { CurrentGroup, GroupRoleGuard } from "../groups/group-role.guard.ts";
 import type { OwnGroup } from "../ports/group-repository.ts";
-import { Current } from "../sessions/session.guard.ts";
+import { Current, GuestsToo } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { BlocksService } from "./blocks.service.ts";
 import { ReportsService } from "./reports.service.ts";
@@ -32,6 +32,7 @@ export class ModerationController {
   }
 
   @Post("groups/:id/messages/:messageId/report")
+  @GuestsToo()
   @HttpCode(200)
   @UseGuards(GroupRoleGuard)
   @ApiOperation({ summary: "Sends a copy of a message to the person who runs Life Pulse, once. The demo only shows this email" })

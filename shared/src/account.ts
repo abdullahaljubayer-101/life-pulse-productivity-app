@@ -86,8 +86,8 @@ export const profileSchema = z.object({
   currency: z.enum(currencyCodes),
   theme: z.enum(themes),
   createdAt: z.iso.datetime(),
-  /** Only for a demo visit. */
-  demo: z.object({ endsAt: z.iso.datetime() }).nullable(),
+  /** Only for a demo visit. A guest has come with an invite link and sees one group. */
+  demo: z.object({ endsAt: z.iso.datetime(), isGuest: z.boolean().default(false) }).nullable(),
 });
 
 export const timeZoneSchema = z.string().max(60).refine(isTimeZone, "Please choose a time zone from the list.");

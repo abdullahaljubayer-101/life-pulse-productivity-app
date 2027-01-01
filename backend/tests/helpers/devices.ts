@@ -30,11 +30,18 @@ export interface Device {
   who(): Promise<string | null>;
 }
 
+export interface Browser extends Device {
+  cookies: Map<string, string>;
+}
+
+/** Another tab, for the guest of a demo. All tabs have the same cookies. */
+export const openGuestTab = (app: App, { cookies }: Browser): Browser => openBrowser(app, undefined, { cookies, tab: "guest" });
+
 /** The network counts only when the app runs with `isOnVercel`. */
-export function openBrowser(app: App, network = "203.0.113.1"): Device & { cookies: Map<string, string> } {
-  const cookies = new Map<string, string>();
+export function openBrowser(app: App, network = "203.0.113.1", { cookies = new Map<string, string>(), tab }: { cookies?: Map<string, string>; tab?: string } = {}): Browser {
   const headers = () => ({
     "X-Life-Pulse": "1",
+    ...(tab && { "X-Session": tab }),
     "x-real-ip": network,
     Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
   });

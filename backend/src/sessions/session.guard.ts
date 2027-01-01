@@ -16,6 +16,9 @@ export const SessionIfAny = Reflector.createDecorator<void, true>({ transform: (
 /** For a route that needs a login of its own. Takes the sentence that a demo visitor sees. */
 export const OnlyRealAccounts = Reflector.createDecorator<string>();
 
+/** For a route that a guest of a demo may use too. A guest is only here for one group, so every other route is closed. */
+export const GuestsToo = Reflector.createDecorator<void, true>({ transform: () => true });
+
 /** Who sends the request: `profile(@Current() { user }: CurrentSession)` */
 export const Current = createParamDecorator((_data: unknown, context: ExecutionContext): CurrentSession => {
   const { current } = context.switchToHttp().getRequest<SignedInRequest>();
@@ -51,6 +54,10 @@ export class SessionGuard implements CanActivate {
 
     const reason = this.reflector.getAllAndOverride(OnlyRealAccounts, targets);
     if (reason !== undefined && current.user.kind === "demo") throw new AppError("demo_limited", reason);
+
+    if (current.user.kind === "guest" && !this.reflector.getAllAndOverride(GuestsToo, targets)) {
+      throw new AppError("demo_limited", "As a guest, you can only use this one group. For everything else, please make an account.");
+    }
 
     const expiresAt = await this.sessions.prolong(current);
     if (expiresAt) this.transport.prolong(request, http.getResponse<Response>(), expiresAt);

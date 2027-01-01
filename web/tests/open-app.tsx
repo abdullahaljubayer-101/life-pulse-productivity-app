@@ -5,8 +5,9 @@ import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { expect, vi } from "vitest";
 import { fakePlans } from "../../shared/tests/fake-plans.ts";
+import { guestPages, isGuestTab } from "../src/api/client.ts";
 import { createQueryClient } from "../src/api/query-client.ts";
-import { routes } from "../src/app/routes.tsx";
+import { guestRoutes, routes } from "../src/app/routes.tsx";
 
 // The first page of a test loads its code too, and that takes a moment on a busy computer.
 configure({ asyncUtilTimeout: 5000 });
@@ -22,7 +23,8 @@ export const tisha: Profile = {
   createdAt: "2026-12-30T12:00:00.000Z",
   demo: null,
 };
-export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: "2026-12-31T12:40:00.000Z" } };
+export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: "2026-12-31T12:40:00.000Z", isGuest: false } };
+export const guest: Profile = { ...tisha, name: "Sam", email: "guest@example.com", demo: { endsAt: "2026-12-31T12:40:00.000Z", isGuest: true } };
 
 export type Answer = (body: unknown) => Response | Promise<Response>;
 
@@ -80,7 +82,9 @@ export function startApp(path: string) {
   vi.stubGlobal("scrollTo", vi.fn());
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ ...queryClient.getDefaultOptions(), queries: { ...queryClient.getDefaultOptions().queries, retry: false } });
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  // Like main.tsx: the address says whose tab it is.
+  window.history.replaceState(null, "", path);
+  const router = isGuestTab() ? createMemoryRouter(guestRoutes, { initialEntries: [path], basename: guestPages }) : createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

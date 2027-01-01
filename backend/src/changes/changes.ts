@@ -3,7 +3,7 @@ import { dayIn } from "@life-pulse/shared";
 import { AppError } from "../common/errors/app-error.ts";
 import { LiveService } from "../live/live.service.ts";
 import { Limiter } from "../limits/limiter.ts";
-import { limits, newThingsOf } from "../limits/limits.ts";
+import { countedFor, limits, newThingsOf } from "../limits/limits.ts";
 import type { Database, Repositories } from "../ports/database.ts";
 import type { OwnGroup } from "../ports/group-repository.ts";
 import { DATABASE } from "../ports/tokens.ts";
@@ -64,7 +64,7 @@ export class Changes {
       const before = await Promise.all(touched.map(({ id }) => own.messages.stateOf(id)));
       const cards = about.todoId ? { todoId: about.todoId } : about.projectId ? { projectId: about.projectId } : null;
       if (cards) for (const { id } of groups.filter((group) => turns.includes(group.id))) await own.messages.touchCards(id, cards);
-      const countNewThing = () => this.limiter.takeIn(own, newThingsOf(user), user.id);
+      const countNewThing = () => this.limiter.takeIn(own, newThingsOf(user), countedFor(user));
       const done = await work({ own, user, ownerId, groups, at, today: dayIn(timeZone, at), isLate, countNewThing });
       for (const [place, { id }] of touched.entries()) if ((await own.messages.stateOf(id)).change > before[place]!.change) news.add(id);
       return done;

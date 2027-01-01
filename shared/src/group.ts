@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nameSchema, timeZoneSchema } from "./account.ts";
 import { textSchema } from "./inputs.ts";
 import { newIdSchema } from "./new-id.ts";
 import { refused } from "./refused.ts";
@@ -40,6 +41,11 @@ export const inviteCodeSchema = z
   .transform((text) => text.replace(/^.*\/join\//, "").toUpperCase().replace(/[^A-Z0-9]/g, ""))
   .pipe(z.string().regex(new RegExp(`^[${codeLetters}]{${inviteCodeLength}}$`), wrongCode));
 export const joinGroupSchema = z.object({ code: inviteCodeSchema });
+/** For a group of a demo visit. A guest needs no account, only a name. */
+export const joinDemoSchema = z.object({ code: inviteCodeSchema, name: nameSchema, timeZone: timeZoneSchema.optional() });
+export const joinedDemoSchema = z.object({ groupId: z.uuid() });
+/** Guests of one demo visit, also the ones who have left again. */
+export const mostGuests = 5;
 export const inviteAddress = (site: string, code: string): string => `${site}/join/${showInviteCode(code)}`;
 
 /** `guest` has come with the link of a demo, and `sample` people only send ready-made answers. */
@@ -128,5 +134,6 @@ export type Group = z.infer<typeof groupSchema>;
 export type GroupPage = z.infer<typeof groupPageSchema>;
 export type Invite = z.infer<typeof inviteSchema>;
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
+export type JoinedDemo = z.infer<typeof joinedDemoSchema>;
 export type NewGroup = z.infer<typeof newGroupSchema>;
 export type LeftGroup = z.infer<typeof leftGroupSchema>;

@@ -1,12 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { appVersionHeader, deviceHeader } from "@life-pulse/shared";
+import { appVersionHeader, deviceHeader, tabHeader } from "@life-pulse/shared";
 import type { CookieOptions, Request, Response } from "express";
 import { SETTINGS } from "../config/config.module.ts";
 import type { Settings } from "../config/settings.ts";
 import type { Session } from "../ports/session-repository.ts";
 import type { OpenSession } from "./sessions.service.ts";
 
-const cookieNames = { session: "session", device: "device" };
+const cookieNames = { session: "session", guest: "guest", device: "device" };
 const year = 365 * 24 * 60 * 60_000;
 
 /**
@@ -15,6 +15,8 @@ const year = 365 * 24 * 60 * 60_000;
  *
  * The two ways never mix. A cookie from the phone or a bearer token from a browser is ignored, so a stolen token of one
  * kind does not open the other door.
+ *
+ * A browser has two cookies for a session, so a guest of a demo in one tab does not log out the person in another one.
  */
 @Injectable()
 export class SessionTransport {
@@ -25,15 +27,20 @@ export class SessionTransport {
     return request.header(appVersionHeader) === undefined ? "web" : "phone";
   }
 
+  /** The tab of a guest says so itself. */
+  isFromGuest(request: Request): boolean {
+    return this.clientOf(request) === "web" && request.header(tabHeader) === "guest";
+  }
+
   readToken(request: Request): string | null {
-    if (this.clientOf(request) === "web") return this.readCookie(request, cookieNames.session);
+    if (this.clientOf(request) === "web") return this.readCookie(request, this.sessionCookie(request));
     return /^Bearer ([\w-]{20,100})$/.exec(request.header("Authorization") ?? "")?.[1] ?? null;
   }
 
   /** Returns the token for the answer. For the web app that is `null`, because it is in the cookie. */
   give(request: Request, response: Response, { token, expiresAt }: OpenSession): string | null {
     if (this.clientOf(request) === "phone") return token;
-    response.cookie(this.fullName(cookieNames.session), token, { ...this.cookieOptions, expires: expiresAt });
+    response.cookie(this.fullName(this.sessionCookie(request)), token, { ...this.cookieOptions, expires: expiresAt });
     return null;
   }
 
@@ -44,7 +51,7 @@ export class SessionTransport {
   }
 
   forget(request: Request, response: Response): void {
-    if (this.clientOf(request) === "web") response.clearCookie(this.fullName(cookieNames.session), this.cookieOptions);
+    if (this.clientOf(request) === "web") response.clearCookie(this.fullName(this.sessionCookie(request)), this.cookieOptions);
   }
 
   readDeviceToken(request: Request): string | null {
@@ -56,6 +63,10 @@ export class SessionTransport {
     if (this.clientOf(request) === "phone") return token;
     response.cookie(this.fullName(cookieNames.device), token, { ...this.cookieOptions, maxAge: year });
     return null;
+  }
+
+  private sessionCookie(request: Request): string {
+    return this.isFromGuest(request) ? cookieNames.guest : cookieNames.session;
   }
 
   /**

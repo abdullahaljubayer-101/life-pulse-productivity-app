@@ -6,18 +6,19 @@ import { Button } from "../../components/button.tsx";
 import { ErrorText } from "../../components/error-text.tsx";
 import { useLeave, useProfile } from "./use-session.ts";
 
-/** Ends the session on this device. For a demo visitor, the visit ends with it. */
+/** Ends the session on this device. For a demo visitor, the visit ends with it. A guest leaves the group. */
 export function LogOutButton({ look = "outline" }: { look?: ButtonLook }) {
   const { demo } = useProfile();
   const leave = useLeave();
+  const [name, farewell] = demo?.isGuest ? ["Leave", accountTexts.guestLeft] : demo ? ["Leave the demo", accountTexts.leftDemo] : ["Log out", accountTexts.loggedOut];
   const logOut = useMutation({
     mutationFn: () => sendToApi("POST", "/auth/sign-out", doneSchema),
-    onSuccess: () => leave(demo ? accountTexts.leftDemo : accountTexts.loggedOut),
+    onSuccess: () => leave(farewell),
   });
   return (
     <>
       <Button look={look} disabled={logOut.isPending} onClick={() => logOut.mutate()}>
-        {demo ? "Leave the demo" : "Log out"}
+        {name}
       </Button>
       {logOut.error && <ErrorText>{logOut.error.message}</ErrorText>}
     </>

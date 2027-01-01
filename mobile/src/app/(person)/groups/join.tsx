@@ -1,8 +1,8 @@
-import { groupPageSchema, groupTexts, invitePreviewSchema, joinGroupSchema, type InvitePreview } from "@life-pulse/shared";
+import { groupPageSchema, groupTexts, inviteAddress, invitePreviewSchema, joinGroupSchema, siteUrl, type InvitePreview } from "@life-pulse/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { getFromApi, sendToApi } from "../../../api/client.ts";
 import { AppText } from "../../../components/app-text.tsx";
 import { Button } from "../../../components/button.tsx";
@@ -52,9 +52,18 @@ function Invitation({ code, invite, onBack }: { code: string; invite: InvitePrev
         {invite.name}
       </AppText>
       <AppText>{groupTexts.invited(invite.memberCount)}</AppText>
-      <AppText color="quiet">{groupTexts.seenByMembers}</AppText>
-      {join.error && <ErrorText>{join.error.message}</ErrorText>}
-      <Button title={join.isPending ? "One moment" : `Join as ${name}`} disabled={join.isPending || join.isSuccess} onPress={() => join.mutate()} />
+      {invite.isDemo ? (
+        <>
+          <AppText color="quiet">{groupTexts.demoInBrowser}</AppText>
+          <Button title="Open in the browser" onPress={() => void Linking.openURL(inviteAddress(siteUrl, code))} />
+        </>
+      ) : (
+        <>
+          <AppText color="quiet">{groupTexts.seenByMembers}</AppText>
+          {join.error && <ErrorText>{join.error.message}</ErrorText>}
+          <Button title={join.isPending ? "One moment" : `Join as ${name}`} disabled={join.isPending || join.isSuccess} onPress={() => join.mutate()} />
+        </>
+      )}
       <Button title="Enter another code" look="quiet" disabled={join.isPending} onPress={onBack} />
     </View>
   );

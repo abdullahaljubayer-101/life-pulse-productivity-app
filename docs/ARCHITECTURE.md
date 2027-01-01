@@ -131,6 +131,7 @@ A visitor can open the invite link of the demo in a second tab and chat with the
 2. Pages under `/guest/` send the header `X-Session: guest` with each request. It only says which of the two cookies `SessionGuard` has to read. It holds no secret and gives no right: without the cookie, the answer is 401.
 3. Both cookies are `HttpOnly`, and both have the same checks against other sites.
 4. Signing out in one tab ends only that session.
+5. The guest sees the same pages as everybody, but only the ones of a group, and without a menu. Going from one person to the other loads the app again, so nothing of the one is left for the other.
 
 A browser has room for one guest. The same link opens the same guest again, and a link of another visit takes its place. A third person needs a private window or another device.
 

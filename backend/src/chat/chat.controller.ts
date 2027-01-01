@@ -33,7 +33,7 @@ import { Network } from "../common/request/network.pipe.ts";
 import { CurrentGroup, GroupRoleGuard } from "../groups/group-role.guard.ts";
 import { LiveService } from "../live/live.service.ts";
 import type { OwnGroup } from "../ports/group-repository.ts";
-import { Current } from "../sessions/session.guard.ts";
+import { Current, GuestsToo } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { ChatService } from "./chat.service.ts";
 
@@ -42,6 +42,7 @@ const messagesQuery = z.object({ before: number.optional(), since: number.option
 
 @ApiTags("Chat")
 @Controller()
+@GuestsToo()
 export class ChatController {
   constructor(
     private readonly chat: ChatService,

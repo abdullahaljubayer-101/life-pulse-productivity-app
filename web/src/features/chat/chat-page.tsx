@@ -12,7 +12,7 @@ import { Loading } from "../../components/loading.tsx";
 import { StateMessage } from "../../components/state-message.tsx";
 import { groupQuery } from "../plans/plans.ts";
 import { useHere } from "../plans/use-back.ts";
-import { useProfile } from "../session/use-session.ts";
+import { useIsGuest, useProfile } from "../session/use-session.ts";
 import { Composer, type Writing } from "./composer.tsx";
 import { MessageLine, WaitingLine } from "./message-line.tsx";
 import { useChat } from "./use-chat.ts";
@@ -26,6 +26,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
   const { id, name, members } = group;
   usePageTitle(name);
   const { id: myId, timeZone } = useProfile();
+  const isGuest = useIsGuest();
   const { room, state, markRead, tryAgain } = useChat(group);
   const [writing, setWriting] = useState<Writing>({ kind: "new" });
   const [openId, setOpenId] = useState<string | null>(null);
@@ -39,7 +40,7 @@ function Chat({ page: { group } }: { page: GroupPage }) {
   if (state.isOver) {
     return (
       <StateMessage icon={Users} title="This chat is over for you" text={chatTexts.over} isNews>
-        <ButtonLink to="/groups">Go to my groups</ButtonLink>
+        {!isGuest && <ButtonLink to="/groups">Go to my groups</ButtonLink>}
       </StateMessage>
     );
   }
@@ -52,10 +53,12 @@ function Chat({ page: { group } }: { page: GroupPage }) {
   return (
     <section aria-label={`Chat of ${name}`} className="-mx-4 flex min-h-0 grow flex-col first:-mt-4 md:mx-0 md:first:mt-0">
       <header className="flex items-center gap-1 rounded-b-block bg-groups p-3 pl-2 text-on-block md:rounded-block">
-        <Link to="/groups" aria-label="Groups" className="flex size-11 shrink-0 items-center justify-center rounded-full">
-          <ArrowLeft aria-hidden size={22} />
-        </Link>
-        <Link to={`/groups/${id}`} state={here} className="flex min-h-11 min-w-0 grow items-center justify-between gap-3 rounded-full pr-3">
+        {!isGuest && (
+          <Link to="/groups" aria-label="Groups" className="flex size-11 shrink-0 items-center justify-center rounded-full">
+            <ArrowLeft aria-hidden size={22} />
+          </Link>
+        )}
+        <Link to={`/groups/${id}`} state={here} className="flex min-h-11 min-w-0 grow items-center justify-between gap-3 rounded-full pr-3 first:pl-3">
           <span className="flex min-w-0 flex-col">
             <h1 className="truncate text-lg/6 font-semibold">{name}</h1>
             <span className="text-sm">{presenceText(group, state.online)}</span>

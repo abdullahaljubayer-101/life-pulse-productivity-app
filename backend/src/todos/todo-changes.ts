@@ -23,8 +23,10 @@ import type { StoredTodo } from "../ports/todo-repository.ts";
 export async function addTodo(moment: Moment, id: string, input: Omit<NewTodo, "id">): Promise<boolean> {
   const { own, user, at, ownerId, countNewThing } = moment;
   if (await own.todos.find(ownerId, id)) return false;
-  await countNewThing();
   const isInGroup = isShared(moment);
+  // A guest of a demo has nothing of their own.
+  if (user.kind === "guest" && !isInGroup) throw fieldError("projectId", "Please choose a project of this group.");
+  await countNewThing();
   const count = await own.todos.count(ownerId);
   if (isInGroup) requireRoomForSharedTodos(count.all);
   else requireRoomForTodo(count);

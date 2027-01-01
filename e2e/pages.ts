@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { savedGroup, type savedAs } from "./people.ts";
+import { savedDemoGroup, savedGroup, type savedAs } from "./people.ts";
 
 interface PageToCheck {
   path: string;
@@ -35,7 +35,7 @@ const openHabit = async (page: Page, name: string) => {
 };
 
 /** The link and the address are only known after the person with the group was made. */
-const readGroup = () => JSON.parse(readFileSync(savedGroup, "utf8")) as { id: string; code: string };
+const readGroup = (file = savedGroup) => JSON.parse(readFileSync(file, "utf8")) as { id: string; code: string };
 const openGroup = async (page: Page) => {
   await page.goto(`/groups/${readGroup().id}`);
   await page.getByRole("heading", { name: "Members" }).waitFor();
@@ -51,6 +51,11 @@ const openChat = async (page: Page) => {
   await page.getByText("Seen by Rafi").waitFor();
   // The photo is there, and not only its place.
   await expect(page.getByAltText("Photo of Rafi")).toHaveJSProperty("complete", true);
+};
+/** A guest has pages of their own, and no menu. */
+const openAsGuest = async (page: Page, end: string, text: string) => {
+  await page.goto(`/guest/groups/${readGroup(savedDemoGroup).id}${end}`);
+  await page.getByText(text).first().waitFor();
 };
 const openMessage = async (page: Page, text: string) => {
   await openChat(page);
@@ -248,6 +253,26 @@ export const pages: Record<string, PageToCheck> = {
       await page.getByLabel("Who does it?").waitFor();
     },
   },
+  "join-demo": {
+    path: "/",
+    as: "person",
+    prepare: async (page) => {
+      await page.goto(`/join/${readGroup(savedDemoGroup).code}`);
+      await page.getByRole("button", { name: "Join as a guest" }).waitFor();
+    },
+  },
+  "guest-chat": { path: "/", as: "guest", prepare: (page) => openAsGuest(page, "/chat", "Who can bring a blanket?") },
+  "guest-group": { path: "/", as: "guest", prepare: (page) => openAsGuest(page, "", "What we bring") },
+  "guest-project": {
+    path: "/",
+    as: "guest",
+    prepare: async (page) => {
+      await openAsGuest(page, "", "What we bring");
+      await page.getByRole("link", { name: /^What we bring/ }).click();
+      await page.getByText("Tea and cups").waitFor();
+    },
+  },
+  "guest-over": { path: "/guest/groups/0b8f7c0e-2f0a-4c11-9a51-7d1f6f1f0a11", prepare: (page) => page.getByText("Your visit is over").waitFor() },
   money: { path: "/money", as: "visitor", prepare: (page) => page.getByText("Where it went").waitFor() },
   "money-account": {
     path: "/money",

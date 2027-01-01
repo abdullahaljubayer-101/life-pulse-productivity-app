@@ -5,7 +5,7 @@ import type { ButtonLook } from "../../components/button-look.ts";
 import { Button } from "../../components/button.tsx";
 import { EmailCard } from "../../components/email-card.tsx";
 import { ErrorText } from "../../components/error-text.tsx";
-import { useProfile } from "../session/use-session.ts";
+import { useIsGuest, useProfile } from "../session/use-session.ts";
 import { useBlocking } from "./use-blocks.ts";
 
 interface MessageActionsProps {
@@ -25,6 +25,8 @@ interface MessageActionsProps {
 export function MessageActions({ message, isMine, name, room, onClose, onAnswer, onEdit, onBlock, canDelete }: MessageActionsProps) {
   const { id, author, reactions } = message;
   const { id: myId } = useProfile();
+  // A guest is here for a day at most, and has no settings to take it back.
+  const canBlock = !useIsGuest();
   const [asked, setAsked] = useState<"delete" | "block" | "report" | null>(null);
   const react = useMutation({
     mutationFn: ({ emoji, isOn }: { emoji: (typeof reactionEmojis)[number]; isOn: boolean }) => room.react(id, emoji, isOn),
@@ -57,9 +59,11 @@ export function MessageActions({ message, isMine, name, room, onClose, onAnswer,
               <Button autoFocus onClick={onClose}>
                 Close
               </Button>
-              <Button look="outline" onClick={() => ask("block")}>
-                Block {name}
-              </Button>
+              {canBlock && (
+                <Button look="outline" onClick={() => ask("block")}>
+                  Block {name}
+                </Button>
+              )}
             </div>
           </>
         ) : (
@@ -98,9 +102,11 @@ export function MessageActions({ message, isMine, name, room, onClose, onAnswer,
                 <Button look="outline" onClick={() => ask("report")}>
                   Report
                 </Button>
-                <Button look="outline" onClick={() => ask("block")}>
-                  Block {name}
-                </Button>
+                {canBlock && (
+                  <Button look="outline" onClick={() => ask("block")}>
+                    Block {name}
+                  </Button>
+                )}
               </>
             )}
             {canDelete && (

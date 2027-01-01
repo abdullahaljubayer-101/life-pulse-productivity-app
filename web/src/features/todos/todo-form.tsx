@@ -10,7 +10,7 @@ import { TextArea } from "../../components/text-area.tsx";
 import { TextField } from "../../components/text-field.tsx";
 import { useForm } from "../../components/use-form.ts";
 import { categoriesQuery, groupsQuery, projectsQuery } from "../plans/plans.ts";
-import { useProfile } from "../session/use-session.ts";
+import { useIsGuest, useProfile } from "../session/use-session.ts";
 import { StepsField } from "./steps-field.tsx";
 import { WeekdaysField } from "./weekdays-field.tsx";
 
@@ -29,7 +29,8 @@ export function TodoForm({ first, groupId, button, send, onDone }: TodoFormProps
   const change = (some: Partial<Inputs>) => setInputs((before) => changeTodoForm(before, some));
   const { form, errors, message, isSending } = useForm({ schema: newTodoSchema, read: () => todoInputOf(inputs), send, onDone });
   const { data: { projects = [] } = {} } = useQuery(projectsQuery);
-  const { data: { categories = [] } = {} } = useQuery(categoriesQuery);
+  const isGuest = useIsGuest();
+  const { data: { categories = [] } = {} } = useQuery({ ...categoriesQuery, enabled: !isGuest });
   const { data: { groups = [] } = {} } = useQuery(groupsQuery);
   const { id: myId } = useProfile();
   const project = projects.find(({ id }) => id === inputs.projectId);
@@ -56,7 +57,7 @@ export function TodoForm({ first, groupId, button, send, onDone }: TodoFormProps
         <SelectField
           label="Project"
           name="projectId"
-          choices={projectOptions(projects, groupId)}
+          choices={projectOptions(projects, groupId ?? (isGuest ? project?.group?.id : undefined))}
           value={inputs.projectId}
           error={errors.projectId}
           onChange={(event) => change(withProject(projects, inputs, event.target.value))}

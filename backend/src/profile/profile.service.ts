@@ -44,7 +44,7 @@ export class ProfileService {
       currency,
       theme,
       createdAt: user.createdAt.toISOString(),
-      demo: user.kind === "demo" ? { endsAt: session.expiresAt.toISOString() } : null,
+      demo: user.visitId ? { endsAt: session.expiresAt.toISOString(), isGuest: user.kind === "guest" } : null,
     };
   }
 

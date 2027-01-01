@@ -1,10 +1,8 @@
-import { ChatRoom, type AskApi } from "@life-pulse/shared";
+import { ApiError, ChatRoom, type AskApi } from "@life-pulse/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { getFromApi, sendToApi } from "../../api/client.ts";
 import { plansKey } from "../plans/plans.ts";
 import { openLive } from "./open-live.ts";
-
-const ask: AskApi = (method, path, schema, body) => (method === "GET" ? getFromApi(path, schema) : sendToApi(method, path, schema, body));
 
 const allRooms = new WeakMap<QueryClient, Map<string, ChatRoom>>();
 
@@ -17,6 +15,15 @@ export function roomOf(queryClient: QueryClient, myId: string, groupId: string):
   // Somebody can come back into a group.
   if (known && !known.getState().isOver) return known;
   const readPlansAgain = () => void queryClient.invalidateQueries({ queryKey: plansKey });
+  const ask: AskApi = async (method, path, schema, body) => {
+    try {
+      return await (method === "GET" ? getFromApi(path, schema) : sendToApi(method, path, schema, body));
+    } catch (error) {
+      // For example a guest, when the demo is over. The page asks for itself then, and hears it too.
+      if (error instanceof ApiError && error.code === "not_signed_in") readPlansAgain();
+      throw error;
+    }
+  };
   const room = new ChatRoom({ groupId, myId, ask, openLive, onGroupChanged: readPlansAgain, onOver: readPlansAgain });
   rooms.set(key, room);
   return room;

@@ -17,6 +17,11 @@ export const groupTexts = {
   haveCode: "Somebody has sent you a code? It looks like ABCDE-23456.",
   invited: (memberCount: number) => `You are invited to this group. ${count(memberCount, "person is", "people are")} in it.`,
   seenByMembers: "The members see your name. You see everything that is in the group.",
+  /** For the phone app, where only one person can be logged in. */
+  demoInBrowser: "This group belongs to a demo. Please open its link in a browser.",
+  joinAsGuest: "This group belongs to a demo, so you need no account. You are a guest in it, and everything is deleted when the demo ends.",
+  besideYou: (name: string) => `${name} stays logged in on the other pages.`,
+
   joinNeedsAccount: "To join, log in or make an account. It is free.",
 
   beforeSharing:

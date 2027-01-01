@@ -16,7 +16,7 @@ import {
 } from "@life-pulse/shared";
 import type { z } from "zod";
 import { IdPipe } from "../common/request/id.pipe.ts";
-import { Current } from "../sessions/session.guard.ts";
+import { Current, GuestsToo } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { ProjectsService } from "./projects.service.ts";
 
@@ -26,6 +26,7 @@ export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
 
   @Get()
+  @GuestsToo()
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "All own projects and those of the own groups, with how many of their to-dos are done" })
   @ApiOkResponse({ standardSchema: projectsSchema })
@@ -41,6 +42,7 @@ export class ProjectsController {
   }
 
   @Get(":id")
+  @GuestsToo()
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "One project with all its to-dos" })
   @ApiOkResponse({ standardSchema: projectPageSchema })

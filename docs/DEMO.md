@@ -22,7 +22,7 @@ A private Nadia with her profile, photo, theme, currency, time zone, export, and
 - Sample members answer with ready-made messages after a few seconds. The page says: "Sample members send ready-made replies." This is the same in a demo and in the sample groups of a real account.
 - The app asks for the next answer, so no server has to wait. The API decides what is said. Each message of a person gets one answer at most, and it counts for the limit of messages. With a guest in the group, the real people talk alone.
 - In a real account, a sample group has no invite link.
-- **With a friend, for real:** each demo group has an invite link. Whoever opens it becomes a guest of this visit and can chat and call. The guest sees only this group, and the link stops with the visit. It also works in a second tab of the same browser, because a guest has an own cookie. Nadia stays signed in in the first tab. [ARCHITECTURE.md](ARCHITECTURE.md) shows how.
+- **With a friend, for real:** each demo group has an invite link. Whoever opens it writes a name and becomes a guest of this visit. The guest sees only this group: the chat, the people, the photos and the shared projects. A guest can write, and add, change and tick to-dos there. Only members can invite, block, bring projects or change them. It ends when the guest leaves, when the visitor leaves the demo, or with the visit. The phone app says to open such a link in a browser. It also works in a second tab of the same browser, because a guest has an own cookie. Nadia stays signed in in the first tab. [ARCHITECTURE.md](ARCHITECTURE.md) shows how.
 - In a call with sample members, their tiles show that they are samples. A second tab or a friend makes it a real call.
 
 ## Limits
@@ -38,9 +38,9 @@ Approved on 30 and 31 December 2026. All limits are counted in the database. The
 | Photos | 10, up to 3 MB each | 100 a day | 300 MB together, for the demo and real accounts |
 | Calls | 45 participant minutes | 120 a day | 150 a day, 4,600 a month |
 | Test payments | 5 | 20 a day | 200 a day |
-| Guests with a link | 5 | | |
+| Guests with a link, also the ones who have left | 5 | | |
 
-Ticking something off, counting a habit and adding the samples do not count as new things.
+What guests write and add counts for the visit. Ticking something off, counting a habit and adding the samples do not count as new things.
 
 A real account has: 300 new to-dos, projects, habits, money entries and categories, 500 messages, 4,000 live deliveries, 30 photos and 90 participant minutes a day.
 

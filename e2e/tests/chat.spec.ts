@@ -155,3 +155,38 @@ test("a blocked person is gone from the chat and the numbers, is not told, and c
   for (const text of ["You are all stupid", "And this?", "Hello?"]) await expect(tisha.getByText(text)).toBeVisible();
   await close();
 });
+
+test("a guest opens the link of a demo in the same browser, chats with the visitor, and leaves", async ({ context, page: nadia }) => {
+  test.setTimeout(150_000);
+  await nadia.goto("/");
+  await nadia.getByRole("button", { name: "Try the demo" }).click();
+  await expect(nadia.getByRole("heading", { level: 1, name: /, Nadia$/ })).toBeVisible();
+  const { id, code } = await makeGroup(context.request, "Picnic");
+  await nadia.goto(`/groups/${id}/chat`);
+
+  const sam = await context.newPage();
+  await sam.goto(`/join/${code}`);
+  await expect(sam.getByText("Nadia stays logged in on the other pages.", { exact: false })).toBeVisible();
+  await sam.getByLabel("Your name").fill("Sam");
+  await sam.getByRole("button", { name: "Join as a guest" }).click();
+  await expect(sam).toHaveURL(new RegExp(`/guest/groups/${id}/chat$`));
+  await expect(sam.getByText(/^You are a guest in a demo, until/)).toBeVisible();
+  await write(sam, "Hello Nadia");
+  await expect(nadia.getByText("Hello Nadia")).toBeVisible({ timeout: 20_000 });
+  await write(nadia, "Hello Sam");
+  await expect(sam.getByText("Hello Sam")).toBeVisible({ timeout: 20_000 });
+
+  // Each tab stays the same person, also when it is loaded again.
+  for (const [page, name] of [[nadia, "Hello Nadia"], [sam, "Hello Sam"]] as const) {
+    await page.reload();
+    await expect(page.getByText(name)).toBeVisible();
+  }
+  await expect(nadia.getByText(/^Your private demo, until/)).toBeVisible();
+  await expect(sam.getByText(/^You are a guest in a demo, until/)).toBeVisible();
+
+  await sam.getByRole("button", { name: "Leave" }).click();
+  await expect(sam.getByText(/^You have left the group/)).toBeVisible();
+  await expect(nadia.getByText("Sam has left")).toBeVisible({ timeout: 20_000 });
+  await nadia.getByRole("button", { name: "Leave the demo" }).click();
+  await expect(nadia.getByText("You have left the demo. Its data is deleted.")).toBeVisible();
+});

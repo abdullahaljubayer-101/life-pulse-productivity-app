@@ -1,6 +1,6 @@
 import type { Project } from "@life-pulse/shared";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Platform, Share } from "react-native";
+import { Linking, Platform, Share } from "react-native";
 import { aGroup, aMember, aProject, aTodo, myId } from "../../../shared/tests/fake-plans.ts";
 import { allSent, fakeApi, ok, openApp, refused, tisha } from "./open-app.ts";
 
@@ -123,6 +123,20 @@ describe(`groups on ${Platform.OS}`, () => {
     await press("Join as Tisha");
     await waitFor(() => expect(screen).toHavePathname(`/groups/${page.group.id}/chat`));
     expect(await screen.findByRole("link", { name: /^Weekend Team, .*People and projects$/ })).toBeTruthy();
+  });
+
+  it("send somebody with the code of a demo to the browser, because a phone has room for one person", async () => {
+    const { api } = start({ groups: [] });
+    api.routes["GET /invites/ABCDE23456"] = ok({ name: "Picnic", memberCount: 1, isDemo: true });
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue();
+    await openApp("/groups/join");
+    await heading("Join a group");
+    await type("Code or link", "ABCDE-23456");
+    await press("Go on");
+    expect(await screen.findByText("This group belongs to a demo. Please open its link in a browser.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Join as/ })).toBeNull();
+    await press("Open in the browser");
+    expect(openURL).toHaveBeenCalledWith("https://life-pulse-web.vercel.app/join/ABCDE-23456");
   });
 
   it("say when a code does not work", async () => {

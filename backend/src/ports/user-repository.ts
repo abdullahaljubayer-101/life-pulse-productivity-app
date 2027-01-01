@@ -30,6 +30,8 @@ export interface UserRepository {
   find(id: string): Promise<User | null>;
   /** Only in a transaction. Other requests that ask in the same way wait until its end. */
   findToChange(id: string): Promise<User | null>;
+  /** All guests of a demo visit, also the ones who have left. */
+  countGuests(visitId: string): Promise<number>;
   findBySubject(authSubject: string): Promise<User | null>;
   /** Returns the person as they are now, also with what another request has changed a moment before. */
   update(id: string, change: UserChange): Promise<User | null>;

@@ -240,6 +240,9 @@ export function describeGroups(current: () => Database) {
       await projects.add([aProject(demo)]);
       expect(await groups.listOfVisit(visit.id)).toEqual([demo]);
       expect((await groups.listMembers([demo.id])).map(({ kind }) => kind)).toEqual(["demo", "guest", "sample"]);
+      await users.create(aGuest(visit));
+      await groups.removeMember(demo.id, guest.id);
+      expect([await users.countGuests(visit.id), await users.countGuests(randomUUID())]).toEqual([2, 0]);
 
       await visits.remove(visit.id);
       expect(await groups.find(demo.id)).toBeNull();

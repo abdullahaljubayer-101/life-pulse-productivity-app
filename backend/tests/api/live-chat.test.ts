@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import type { INestApplication } from "@nestjs/common";
-import { channelSchema, liveEvents, projectSchema, seenSchema, todoSchema, type LiveEvent } from "@life-pulse/shared";
+import { channelSchema, inviteSchema, liveEvents, projectSchema, seenSchema, todoSchema, type LiveEvent } from "@life-pulse/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
@@ -9,7 +9,7 @@ import { limits } from "../../src/limits/limits.ts";
 import type { BackgroundTasks } from "../../src/ports/background-tasks.ts";
 import type { RealtimeBroadcaster } from "../../src/ports/realtime-broadcaster.ts";
 import { BACKGROUND_TASKS } from "../../src/ports/tokens.ts";
-import { openPhone, type Device } from "../helpers/devices.ts";
+import { openBrowser, openGuestTab, openPhone, type Device } from "../helpers/devices.ts";
 import { idOf, makeGroup } from "../helpers/groups.ts";
 import { read, say, texts } from "../helpers/messages.ts";
 import { minutesLater, noon } from "../helpers/people.ts";
@@ -164,6 +164,20 @@ describe("live messages", () => {
       await allTold();
       expect(heard).toHaveLength(1);
     }
+  });
+
+  it("end for a guest when the visitor leaves the demo", async () => {
+    const nadia = openBrowser(app);
+    await nadia.send("post", "/demo", {});
+    group = await makeGroup(nadia);
+    const { code } = inviteSchema.parse((await nadia.send("put", `/groups/${group}/invite`)).body);
+    const guest = openGuestTab(app, nadia);
+    await guest.send("post", "/demo/join", { code, name: "Sam" });
+    const heard = await listen(guest);
+    await nadia.send("post", "/auth/sign-out");
+    await allTold();
+    expect(heard).toEqual([{ event: "moved", data: {} }]);
+    expect((await guest.send("post", `/groups/${group}/channel`)).status).toBe(401);
   });
 
   it("stop at the limit, typing first, and no message is lost", async () => {

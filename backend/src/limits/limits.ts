@@ -91,8 +91,10 @@ export const limits = {
   photosOfDemoNetwork: { name: "photos:demo-network", max: 100, seconds: day, reason: "Your network has added many demo photos today." },
 } as const satisfies Record<string, Limit>;
 
-export const newThingsOf = ({ kind }: User): Limit => (kind === "demo" ? limits.newThingsOfVisit : limits.newThingsOfPerson);
-export const lateChangesOf = ({ kind }: User): Limit => (kind === "demo" ? limits.lateChangesOfVisit : limits.lateChangesOfPerson);
+/** A demo visitor and the guests have one room together. */
+export const countedFor = ({ id, visitId }: User): string => visitId ?? id;
+export const newThingsOf = ({ visitId }: User): Limit => (visitId ? limits.newThingsOfVisit : limits.newThingsOfPerson);
+export const lateChangesOf = ({ visitId }: User): Limit => (visitId ? limits.lateChangesOfVisit : limits.lateChangesOfPerson);
 
 /** A code of 6 digits has a million possibilities, and this many tries. */
 export const triesPerCode = 5;

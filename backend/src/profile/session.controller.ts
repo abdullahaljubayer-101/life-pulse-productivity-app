@@ -1,7 +1,7 @@
 import { Controller, Get, Header } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { sessionSchema, type Profile } from "@life-pulse/shared";
-import { CurrentIfAny, SessionIfAny } from "../sessions/session.guard.ts";
+import { CurrentIfAny, GuestsToo, SessionIfAny } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { ProfileService } from "./profile.service.ts";
 
@@ -12,6 +12,7 @@ export class SessionController {
 
   @Get()
   @SessionIfAny()
+  @GuestsToo()
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Who is logged in on this device, or nobody. Both apps ask this first" })
   @ApiOkResponse({ standardSchema: sessionSchema })

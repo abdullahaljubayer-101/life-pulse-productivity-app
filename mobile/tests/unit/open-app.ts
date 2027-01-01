@@ -20,7 +20,7 @@ export const tisha: Profile = {
   createdAt: "2026-12-30T12:00:00.000Z",
   demo: null,
 };
-export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: new Date(Date.now() + 12 * 60 * 60_000).toISOString() } };
+export const nadia: Profile = { ...tisha, name: "Nadia", email: "nadia@example.com", demo: { endsAt: new Date(Date.now() + 12 * 60 * 60_000).toISOString(), isGuest: false } };
 
 type Answer = (body: unknown) => Promise<Response>;
 

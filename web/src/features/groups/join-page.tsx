@@ -1,4 +1,4 @@
-import { groupPageSchema, groupTexts, invitePreviewSchema, joinGroupSchema, type InvitePreview } from "@life-pulse/shared";
+import { groupPageSchema, groupTexts, invitePreviewSchema, joinDemoSchema, joinedDemoSchema, joinGroupSchema, type InvitePreview } from "@life-pulse/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2Off } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
@@ -14,6 +14,7 @@ import { useForm } from "../../components/use-form.ts";
 import { AccountPage } from "../accounts/account-page.tsx";
 import { plansKey } from "../plans/plans.ts";
 import { useSession } from "../session/use-session.ts";
+import { openGuestPage } from "./open-guest-page.ts";
 import { keepInvite } from "./waiting-invite.ts";
 
 /** What an invite link opens, also for somebody without an account. Without a code in the address, it asks for one. */
@@ -77,7 +78,9 @@ function Invitation({ code, invite }: { code: string; invite: InvitePreview }) {
         <h2 className="text-3xl font-semibold wrap-anywhere">{invite.name}</h2>
         <p>{groupTexts.invited(invite.memberCount)}</p>
       </div>
-      {!session ? (
+      {invite.isDemo ? (
+        <GuestForm code={code} otherName={profile?.name} />
+      ) : !session ? (
         <Loading text="One moment" />
       ) : profile ? (
         <>
@@ -105,5 +108,23 @@ function Invitation({ code, invite }: { code: string; invite: InvitePreview }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Somebody else can be logged in here, and stays so: the guest gets a cookie and pages of their own. */
+function GuestForm({ code, otherName }: { code: string; otherName: string | undefined }) {
+  const { form, errors, message, isSending, isDone } = useForm({
+    schema: joinDemoSchema.pick({ name: true }),
+    send: ({ name }) => sendToApi("POST", "/demo/join", joinedDemoSchema, { code, name, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, true),
+    onDone: ({ groupId }) => openGuestPage(groupId),
+  });
+  return (
+    <form {...form} className="flex flex-col gap-5">
+      <p className="text-quiet-text">
+        {groupTexts.joinAsGuest} {otherName && groupTexts.besideYou(otherName)}
+      </p>
+      <TextField label="Your name" name="name" defaultValue="Guest" maxLength={60} autoComplete="given-name" error={errors.name} />
+      <FormEnd button="Join as a guest" message={message} isSending={isSending || isDone} />
+    </form>
   );
 }

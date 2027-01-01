@@ -17,7 +17,7 @@ import {
 import type { z } from "zod";
 import { IdPipe } from "../common/request/id.pipe.ts";
 import type { OwnGroup } from "../ports/group-repository.ts";
-import { Current } from "../sessions/session.guard.ts";
+import { Current, GuestsToo } from "../sessions/session.guard.ts";
 import type { CurrentSession } from "../sessions/sessions.service.ts";
 import { CurrentGroup, GroupRoleGuard, OnlyOwner } from "./group-role.guard.ts";
 import { GroupsService } from "./groups.service.ts";
@@ -32,6 +32,7 @@ export class GroupsController {
   ) {}
 
   @Get()
+  @GuestsToo()
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "All groups of this person, with their members" })
   @ApiOkResponse({ standardSchema: groupsSchema })
@@ -47,6 +48,7 @@ export class GroupsController {
   }
 
   @Get(":id")
+  @GuestsToo()
   @UseGuards(GroupRoleGuard)
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "One group, with its members and its link" })

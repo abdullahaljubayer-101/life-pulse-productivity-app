@@ -1,13 +1,29 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { expect, test as setup, type APIRequestContext } from "@playwright/test";
-import { ask, makeAccount, makeGroup, savedAs, savedGroup } from "../people.ts";
+import { ask, makeAccount, makeGroup, savedAs, savedDemoGroup, savedGroup } from "../people.ts";
 
 setup("a visitor of the demo", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Nadia$/ })).toBeVisible();
   await page.context().storageState({ path: savedAs.visitor });
+});
+
+setup("a guest of a demo", async ({ playwright, baseURL }) => {
+  const nadia = await playwright.request.newContext({ baseURL });
+  await ask(nadia, "POST", "/demo");
+  const group = await makeGroup(nadia, "Picnic by the river");
+  const project = await ask<{ id: string }>(nadia, "POST", "/projects", { name: "What we bring", groupId: group.id });
+  await ask(nadia, "POST", "/todos", { title: "Tea and cups", projectId: project.id });
+  await ask(nadia, "POST", `/groups/${group.id}/messages`, { id: randomUUID(), text: "Who can bring a blanket?" });
+
+  const guest = await playwright.request.newContext({ baseURL });
+  const joined = await guest.post("/api/demo/join", { headers: { "X-Life-Pulse": "1", "X-Session": "guest" }, data: { code: group.code, name: "Sam" } });
+  expect(joined.ok(), await joined.text()).toBe(true);
+  await guest.storageState({ path: savedAs.guest });
+  for (const one of [nadia, guest]) await one.dispose();
+  writeFileSync(savedDemoGroup, JSON.stringify(group));
 });
 
 setup("a person with an account and a group", async ({ context, playwright, baseURL }) => {

@@ -18,6 +18,7 @@ import { useForm } from "../../components/use-form.ts";
 import { groupQuery, projectsQuery, useRefreshPlans } from "../plans/plans.ts";
 import { useBack } from "../plans/use-back.ts";
 import { ProjectBlock } from "../projects/project-block.tsx";
+import { useIsGuest } from "../session/use-session.ts";
 import { InvitePart } from "./invite-part.tsx";
 import { LeavePart } from "./leave-part.tsx";
 import { MembersPart } from "./members-part.tsx";
@@ -32,7 +33,8 @@ export function GroupPage() {
 function OneGroup({ page, projects }: { page: Page; projects: Project[] }) {
   const { group, removed } = page;
   const { id, name, members, isOwner } = group;
-  const back = useBack({ to: "/groups", name: sections.groups.name });
+  const isGuest = useIsGuest();
+  const back = useBack(isGuest ? { to: `/groups/${id}/chat`, name: "Chat" } : { to: "/groups", name: sections.groups.name });
   return (
     <>
       <PageHeader title={name} color="groups" back={back}>
@@ -45,15 +47,18 @@ function OneGroup({ page, projects }: { page: Page; projects: Project[] }) {
       <div className="grid items-start gap-x-10 gap-y-8 px-1 pt-2 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-8">
           <ProjectsPart id={id} projects={projects.filter((project) => project.group?.id === id)} />
-          <InvitePart page={page} />
+          {!isGuest && <InvitePart page={page} />}
         </div>
         <div className="flex min-w-0 flex-col gap-8">
           <MembersPart group={group} removed={removed} />
-          <section className="flex flex-col items-start gap-2.5 border-t border-line pt-5">
-            {isOwner && <RenamePart key={name} id={id} name={name} />}
-            <LeavePart group={group} projects={projects} />
-            {isOwner && members.length > 1 && <DeletePart id={id} />}
-          </section>
+          {/* A guest leaves with the button at the top. */}
+          {!isGuest && (
+            <section className="flex flex-col items-start gap-2.5 border-t border-line pt-5">
+              {isOwner && <RenamePart key={name} id={id} name={name} />}
+              <LeavePart group={group} projects={projects} />
+              {isOwner && members.length > 1 && <DeletePart id={id} />}
+            </section>
+          )}
         </div>
       </div>
     </>
@@ -61,6 +66,7 @@ function OneGroup({ page, projects }: { page: Page; projects: Project[] }) {
 }
 
 function ProjectsPart({ id, projects }: { id: string; projects: Project[] }) {
+  const isGuest = useIsGuest();
   return (
     <Part title="Projects">
       {projects.length > 0 ? (
@@ -74,13 +80,15 @@ function ProjectsPart({ id, projects }: { id: string; projects: Project[] }) {
       ) : (
         <p className="flex items-center gap-3 text-quiet-text">
           <FolderPlus aria-hidden size={22} className="shrink-0" />
-          No shared projects yet. You can also open one of your own and share it.
+          No shared projects yet.{!isGuest && " You can also open one of your own and share it."}
         </p>
       )}
-      <ButtonLink to={`/projects/new?group=${id}`} className="self-start">
-        <Plus aria-hidden size={20} />
-        New project
-      </ButtonLink>
+      {!isGuest && (
+        <ButtonLink to={`/projects/new?group=${id}`} className="self-start">
+          <Plus aria-hidden size={20} />
+          New project
+        </ButtonLink>
+      )}
     </Part>
   );
 }
