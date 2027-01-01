@@ -126,6 +126,8 @@ export function describeMessages(current: () => Database) {
       expect(await current().change(group.id, (now) => now.messages.touchCards(group.id, { projectId: project.id }))).toBe(true);
       expect(await current().change(group.id, (now) => now.messages.touchCards(group.id, { todoId: randomUUID() }))).toBe(false);
       expect((await messages.listSince(group.id, 2, 10)).map(({ id, change }) => [id, change])).toEqual([[card, 4]]);
+      expect(await current().change(group.id, (now) => now.messages.touchCards(group.id, { assigneeId: rafi.id }))).toBe(true);
+      expect(await current().change(group.id, (now) => now.messages.touchCards(group.id, { assigneeId: tisha.id }))).toBe(false);
       await todos.remove(group.id, todo.id);
       expect((await find(card)).todo).toBeNull();
     });
@@ -156,16 +158,28 @@ export function describeMessages(current: () => Database) {
       expect(await own().messages.listOwn(imran.id)).toMatchObject([{ unread: 1, readNumber: 1 }]);
     });
 
-    it("are found by their author in every group, and stay without a name when the account goes", async () => {
-      const mine = [await write(rafi, "a"), await write(rafi, "b")];
-      const inOther = await write(rafi, "c", { groupId: other.id });
-      await write(tisha, "d", { replyToId: mine[0]! });
-      await own().groups.removeMember(other.id, rafi.id);
-      const written = await own().messages.listWrittenBy(rafi.id);
-      expect(written).toHaveLength(2);
-      expect(written).toEqual(expect.arrayContaining([{ groupId: group.id, ids: mine }, { groupId: other.id, ids: [inOther] }]));
-      await own().users.remove(rafi.id);
-      expect(await find(mine[0]!)).toMatchObject({ number: 1, author: null });
+    it("forget a person in one group, and everything that changes with it is new", async () => {
+      const [first, answer, liked, notice, other1] = [await write(rafi, "a"), randomUUID(), await write(tisha, "c"), randomUUID(), await write(tisha, "e")];
+      await write(tisha, "b", { id: answer, replyToId: first });
+      await write(tisha, "", { id: notice, kind: "notice", notice: "removed", personId: rafi.id });
+      const inOther = await write(rafi, "d", { groupId: other.id });
+      await current().change(group.id, (now) => now.messages.react(group.id, liked, rafi.id, "👍", true));
+      await current().change(group.id, (now) => now.messages.react(group.id, liked, tisha.id, "😂", true));
+      const groups = [group.id, other.id].sort();
+      expect((await own().messages.listGroupsWith(rafi.id)).sort()).toEqual(groups);
+      const { change } = await own().messages.stateOf(group.id);
+
+      await current().change(group.id, (now) => now.messages.forgetPerson(group.id, rafi.id, noon));
+      expect(await own().messages.listGroupsWith(rafi.id)).toEqual([other.id]);
+      const changed = await own().messages.listSince(group.id, change, 10);
+      expect(changed.map(({ id }) => id).sort()).toEqual([first, answer, liked, notice].sort());
+      expect(new Set(changed.map((one) => one.change)).size).toBe(4);
+      expect(await find(first)).toMatchObject({ author: null, text: "", deletedAt: noon });
+      expect(await find(answer)).toMatchObject({ author: { id: tisha.id }, replyTo: { author: null, text: "", isDeleted: true } });
+      expect((await find(liked)).reactions).toEqual([{ emoji: "😂", userId: tisha.id }]);
+      expect(await find(notice)).toMatchObject({ author: { id: tisha.id }, person: null });
+      expect(await find(other1)).toMatchObject({ text: "e" });
+      expect(await own().messages.find(other.id, inOther)).toMatchObject({ text: "d", author: { id: rafi.id } });
     });
 
     it("go with their group", async () => {
@@ -173,7 +187,7 @@ export function describeMessages(current: () => Database) {
       await write(tisha, "two", { replyToId: id });
       await own().groups.remove(group.id);
       expect(await own().messages.find(group.id, id)).toBeNull();
-      expect(await own().messages.listWrittenBy(tisha.id)).toEqual([]);
+      expect(await own().messages.listGroupsWith(tisha.id)).toEqual([]);
     });
   });
 }

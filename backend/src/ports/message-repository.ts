@@ -76,14 +76,16 @@ export interface MessageRepository {
   empty(groupId: string, ids: string[], now: Date): Promise<void>;
   /** `false` when it was so already. */
   react(groupId: string, id: string, userId: string, emoji: ReactionEmoji, isOn: boolean): Promise<boolean>;
-  /** The cards of a to-do, or of all to-dos of a project, will look different. `false` when there are none. */
-  touchCards(groupId: string, about: { todoId: string } | { projectId: string }): Promise<boolean>;
+  /** The cards of a to-do, of all to-dos of a project, or of all that a person has to do, will look different. `false` when there are none. */
+  touchCards(groupId: string, about: { todoId: string } | { projectId: string } | { assigneeId: string }): Promise<boolean>;
 
   /** Never goes back. `false` when it was read already. */
   setRead(groupId: string, userId: string, number: number): Promise<boolean>;
   /** How far each member has read. */
   listReads(groupId: string): Promise<{ userId: string; number: number }[]>;
 
-  /** What this person has written anywhere, also in groups that they have left. */
-  listWrittenBy(userId: string): Promise<{ groupId: string; ids: string[] }[]>;
+  /** Empties what this person has written in the group, and takes their reactions and their name out of it. */
+  forgetPerson(groupId: string, userId: string, now: Date): Promise<void>;
+  /** The groups where something of this person is left, also those that they are not in any more. */
+  listGroupsWith(userId: string): Promise<string[]>;
 }

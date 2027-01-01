@@ -48,21 +48,7 @@ export function createMemoryMessageRepository(run: RunStep): MessageRepository {
         Object.assign(store.messages.get(id)!, { text, editedAt: now });
         touch(store, groupId, [id, ...repliesTo(store, [id])]);
       }),
-    empty: (groupId, ids, now) =>
-      run((store) => {
-        const found = ids.filter((id) => store.messages.get(id)?.groupId === groupId && !store.messages.get(id)!.deletedAt);
-        for (const id of found) {
-          const message = store.messages.get(id)!;
-          const file = store.files.get(message.fileId ?? "");
-          if (file) {
-            store.files.delete(file.id);
-            store.filesToRemove.set(file.storageKey, now);
-          }
-          Object.assign(message, { text: "", fileId: null, todoId: null, replyToId: null, deletedAt: now });
-        }
-        store.reactions = store.reactions.filter(({ messageId }) => !found.includes(messageId));
-        touch(store, groupId, [...found, ...repliesTo(store, found)]);
-      }),
+    empty: (groupId, ids, now) => run((store) => empty(store, groupId, ids, now)),
     react: (groupId, id, userId, emoji, isOn) =>
       run((store) => {
         const others = store.reactions.filter((one) => one.messageId !== id || one.userId !== userId || one.emoji !== emoji);
@@ -75,7 +61,8 @@ export function createMemoryMessageRepository(run: RunStep): MessageRepository {
       run((store) => {
         const isMeant = (id: string | null) => {
           const todo = store.todos.get(id ?? "");
-          return todo !== undefined && ("todoId" in about ? todo.id === about.todoId : todo.projectId === about.projectId);
+          if (!todo) return false;
+          return "todoId" in about ? todo.id === about.todoId : "projectId" in about ? todo.projectId === about.projectId : todo.assigneeId === about.assigneeId;
         };
         const ids = [...store.messages.values()].filter((one) => one.groupId === groupId && isMeant(one.todoId)).map(({ id }) => id);
         touch(store, groupId, ids);
@@ -97,11 +84,25 @@ export function createMemoryMessageRepository(run: RunStep): MessageRepository {
           .map(({ userId }) => ({ userId, number: reads.get(keyOf(groupId, userId)) ?? 0 })),
       ),
 
-    listWrittenBy: (userId) =>
-      run(({ messages }) => {
-        const written = [...messages.values()].filter((one) => one.authorId === userId && one.kind !== "notice" && !one.deletedAt).sort((a, b) => a.number - b.number);
-        const groups = [...new Set(written.map(({ groupId }) => groupId))].sort();
-        return groups.map((id) => ({ groupId: id, ids: written.filter(({ groupId }) => groupId === id).map((one) => one.id) }));
+    forgetPerson: (groupId, userId, now) =>
+      run((store) => {
+        const messages = [...store.messages.values()].filter((one) => one.groupId === groupId);
+        empty(store, groupId, messages.filter((one) => one.authorId === userId && one.kind !== "notice").map(({ id }) => id), now);
+        const ids = messages.map(({ id }) => id);
+        const reacted = store.reactions.filter((one) => one.userId === userId && ids.includes(one.messageId));
+        store.reactions = store.reactions.filter((one) => !reacted.includes(one));
+        const named = messages.filter((one) => one.authorId === userId || one.personId === userId);
+        for (const one of named) {
+          if (one.authorId === userId) one.authorId = null;
+          if (one.personId === userId) one.personId = null;
+        }
+        touch(store, groupId, [...reacted.map(({ messageId }) => messageId), ...named.map(({ id }) => id)]);
+      }),
+    listGroupsWith: (userId) =>
+      run(({ messages, reactions }) => {
+        const reacted = reactions.filter((one) => one.userId === userId).map(({ messageId }) => messageId);
+        const found = [...messages.values()].filter((one) => one.authorId === userId || one.personId === userId || reacted.includes(one.id));
+        return [...new Set(found.map(({ groupId }) => groupId))].sort();
       }),
   };
 }
@@ -112,6 +113,21 @@ function stateOf(store: Store, groupId: string) {
   return { number, change, firstNumber: listOf(store, groupId)[0]?.number ?? number + 1 };
 }
 const repliesTo = ({ messages }: Store, ids: string[]) => [...messages.values()].filter(({ replyToId }) => replyToId && ids.includes(replyToId)).map(({ id }) => id);
+
+function empty(store: Store, groupId: string, ids: string[], now: Date): void {
+  const found = ids.filter((id) => store.messages.get(id)?.groupId === groupId && !store.messages.get(id)!.deletedAt);
+  for (const id of found) {
+    const message = store.messages.get(id)!;
+    const file = store.files.get(message.fileId ?? "");
+    if (file) {
+      store.files.delete(file.id);
+      store.filesToRemove.set(file.storageKey, now);
+    }
+    Object.assign(message, { text: "", fileId: null, todoId: null, replyToId: null, deletedAt: now });
+  }
+  store.reactions = store.reactions.filter(({ messageId }) => !found.includes(messageId));
+  touch(store, groupId, [...found, ...repliesTo(store, found)]);
+}
 
 function touch(store: Store, groupId: string, ids: string[]): void {
   const counters = { ...countersOf(store, groupId) };

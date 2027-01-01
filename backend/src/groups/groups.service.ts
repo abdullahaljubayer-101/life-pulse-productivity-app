@@ -89,6 +89,7 @@ export class GroupsService {
   async removeMember(user: User, id: string, memberId: string): Promise<GroupPage> {
     if (memberId === user.id) throw new AppError("not_allowed", "To go yourself, leave the group.");
     const group = await this.changeAsOwner(user, id, async (own) => {
+      await own.messages.touchCards(id, { assigneeId: memberId });
       if (!(await own.groups.removeMember(id, memberId))) throw notHere("person");
       await own.groups.addRemoval(id, memberId, new Date());
       await addNotice(own, id, { kind: "removed", byId: user.id, personId: memberId });
@@ -127,13 +128,13 @@ export class GroupsService {
         if (left) this.live.tellMoved(left.group);
       }
       // Everywhere, also in groups that they have left before.
-      for (const { groupId, ids } of await messages.listWrittenBy(user.id)) {
-        await this.database.change(groupId, (own) => own.messages.empty(groupId, ids, new Date()));
+      for (const groupId of await messages.listGroupsWith(user.id)) {
+        await this.database.change(groupId, (own) => own.messages.forgetPerson(groupId, user.id, new Date()));
         this.live.tellNews({ user }, groupId);
       }
       isGone = await this.database.change(user.id, async (own) => {
         // Another device can have made or joined a group a moment ago.
-        if ((await own.groups.listOwn(user.id)).length > 0 || (await own.messages.listWrittenBy(user.id)).length > 0) return false;
+        if ((await own.groups.listOwn(user.id)).length > 0 || (await own.messages.listGroupsWith(user.id)).length > 0) return false;
         await own.users.remove(user.id);
         return true;
       });
@@ -158,6 +159,8 @@ export class GroupsService {
       await own.groups.setOwner(id, userId);
       await addNotice(own, id, { kind: "owner", byId: user.id, personId: userId });
     }
+    // Their to-dos belong to nobody now, and the cards in the chat show it.
+    await own.messages.touchCards(id, { assigneeId: user.id });
     await own.groups.removeMember(id, user.id);
     await addNotice(own, id, { kind: "left", byId: user.id });
     await own.groups.change(id, { channelKey: newChannelKey() });

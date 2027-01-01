@@ -97,6 +97,24 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
   const repliesTo = async (ids: string[]) =>
     ids.length === 0 ? [] : (await db.selectFrom("messages").select("id").where("reply_to_id", "in", ids).execute()).map(({ id }) => id);
 
+  async function empty(groupId: string, ids: string[], now: Date): Promise<void> {
+    const emptied = await db
+      .selectFrom("messages")
+      .select(["id", "file_id"])
+      .where("group_id", "=", groupId)
+      .where("id", "in", ids)
+      .where("deleted_at", "is", null)
+      .execute();
+    const found = emptied.map(({ id }) => id);
+    if (found.length === 0) return;
+    await db.updateTable("messages").set({ text: "", file_id: null, todo_id: null, reply_to_id: null, deleted_at: now }).where("id", "in", found).execute();
+    await db.deleteFrom("reactions").where("message_id", "in", found).execute();
+    const files = emptied.flatMap(({ file_id }) => (file_id ? [file_id] : []));
+    // The database puts them on the list of files to remove, see the migration "0006-groups".
+    if (files.length > 0) await db.deleteFrom("files").where("id", "in", files).execute();
+    await touch(groupId, [...new Set([...found, ...(await repliesTo(found))])]);
+  }
+
   return {
     async add(message) {
       if (await db.selectFrom("messages").select("id").where("id", "=", message.id).executeTakeFirst()) return false;
@@ -198,23 +216,7 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
       await db.updateTable("messages").set({ text, edited_at: now }).where("group_id", "=", groupId).where("id", "=", id).execute();
       await touch(groupId, [id, ...(await repliesTo([id]))]);
     },
-    async empty(groupId, ids, now) {
-      const emptied = await db
-        .selectFrom("messages")
-        .select(["id", "file_id"])
-        .where("group_id", "=", groupId)
-        .where("id", "in", ids)
-        .where("deleted_at", "is", null)
-        .execute();
-      const found = emptied.map(({ id }) => id);
-      if (found.length === 0) return;
-      await db.updateTable("messages").set({ text: "", file_id: null, todo_id: null, reply_to_id: null, deleted_at: now }).where("id", "in", found).execute();
-      await db.deleteFrom("reactions").where("message_id", "in", found).execute();
-      const files = emptied.flatMap(({ file_id }) => (file_id ? [file_id] : []));
-      // The database puts them on the list of files to remove, see the migration "0006-groups".
-      if (files.length > 0) await db.deleteFrom("files").where("id", "in", files).execute();
-      await touch(groupId, [...new Set([...found, ...(await repliesTo(found))])]);
-    },
+    empty,
     async react(groupId, id, userId, emoji, isOn) {
       const { numInsertedOrUpdatedRows, numDeletedRows } = isOn
         ? { numDeletedRows: 0n, ...(await db.insertInto("reactions").values({ message_id: id, user_id: userId, emoji }).onConflict((conflict) => conflict.doNothing()).executeTakeFirst()) }
@@ -225,7 +227,9 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
     },
     async touchCards(groupId, about) {
       const cards = db.selectFrom("messages").innerJoin("todos", "todos.id", "messages.todo_id").select("messages.id").where("messages.group_id", "=", groupId);
-      const found = await ("todoId" in about ? cards.where("todos.id", "=", about.todoId) : cards.where("todos.project_id", "=", about.projectId)).execute();
+      const meant =
+        "todoId" in about ? cards.where("todos.id", "=", about.todoId) : "projectId" in about ? cards.where("todos.project_id", "=", about.projectId) : cards.where("todos.assignee_id", "=", about.assigneeId);
+      const found = await meant.execute();
       await touch(groupId, found.map(({ id }) => id));
       return found.length > 0;
     },
@@ -245,18 +249,36 @@ export function createMessageRepository(db: Kysely<Tables>): MessageRepository {
       return reads.map(({ user_id, read_number }) => ({ userId: user_id, number: read_number }));
     },
 
-    async listWrittenBy(userId) {
-      const written = await db
-        .selectFrom("messages")
-        .select(["group_id", "id"])
-        .where("author_id", "=", userId)
-        .where("kind", "<>", "notice")
-        .where("deleted_at", "is", null)
-        .orderBy("group_id")
-        .orderBy("number")
+    async forgetPerson(groupId, userId, now) {
+      const written = await db.selectFrom("messages").select("id").where("group_id", "=", groupId).where("author_id", "=", userId).where("kind", "<>", "notice").execute();
+      if (written.length > 0) await empty(groupId, written.map(({ id }) => id), now);
+      const reacted = await db
+        .deleteFrom("reactions")
+        .using("messages")
+        .whereRef("messages.id", "=", "reactions.message_id")
+        .where("messages.group_id", "=", groupId)
+        .where("reactions.user_id", "=", userId)
+        .returning("reactions.message_id")
         .execute();
-      const groups = [...new Set(written.map(({ group_id }) => group_id))];
-      return groups.map((groupId) => ({ groupId, ids: written.flatMap(({ group_id, id }) => (group_id === groupId ? [id] : [])) }));
+      const isThisPerson = (id: "author_id" | "person_id") => sql<string | null>`case when ${sql.ref(id)} = ${userId} then null else ${sql.ref(id)} end`;
+      const named = await db
+        .updateTable("messages")
+        .set({ author_id: isThisPerson("author_id"), person_id: isThisPerson("person_id") })
+        .where("group_id", "=", groupId)
+        .where((one) => one.or([one("author_id", "=", userId), one("person_id", "=", userId)]))
+        .returning("id")
+        .execute();
+      await touch(groupId, [...new Set([...reacted.map(({ message_id }) => message_id), ...named.map(({ id }) => id)])]);
+    },
+    async listGroupsWith(userId) {
+      const found = await db
+        .selectFrom("messages")
+        .select("group_id")
+        .where((one) => one.or([one("author_id", "=", userId), one("person_id", "=", userId)]))
+        .union(db.selectFrom("reactions").innerJoin("messages", "messages.id", "reactions.message_id").select("messages.group_id").where("reactions.user_id", "=", userId))
+        .orderBy("group_id")
+        .execute();
+      return found.map(({ group_id }) => group_id);
     },
   };
 }

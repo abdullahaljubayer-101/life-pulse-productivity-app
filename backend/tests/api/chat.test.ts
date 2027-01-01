@@ -216,6 +216,17 @@ describe("a to-do in the chat", () => {
 });
 
 describe("somebody who is not in the group any more", () => {
+  it.each(["is removed", "leaves"])("has no to-dos there, and an open chat hears of it, when somebody %s", async (how) => {
+    const project = projectSchema.parse((await tisha!.send("post", "/projects", { name: "Trip", groupId: group })).body);
+    const rafisId = await idOf(rafi!);
+    const todo = todoSchema.parse((await tisha!.send("post", "/todos", { title: "Tickets", projectId: project.id, assigneeId: rafisId })).body);
+    const card = await say(tisha!, group, "", { todoId: todo.id });
+    expect(card.todo?.assignee?.name).toBe("Rafi");
+    const { change: before } = await read(tisha!, group);
+    await (how === "leaves" ? rafi!.send("post", `/groups/${group}/leave`, {}) : tisha!.send("delete", `/groups/${group}/members/${rafisId}`));
+    expect((await read(tisha!, group, `?since=${before}`)).messages.find(({ id }) => id === card.id)?.todo?.assignee).toBeNull();
+  });
+
   it("leaves the messages there, with the name", async () => {
     await say(rafi!, group, "Bye");
     await rafi!.send("post", `/groups/${group}/leave`, {});
@@ -228,6 +239,8 @@ describe("somebody who is not in the group any more", () => {
     await say(tisha!, other, "Yes", { replyToId: first.id });
     await rafi!.send("post", `/groups/${other}/leave`, {});
     await say(rafi!, group, "My secret");
+    const liked = await say(tisha!, group, "Who comes?");
+    await rafi!.send("put", `/groups/${group}/messages/${liked.id}/reactions/${encodeURIComponent("👍")}`);
     const { change: before } = await read(tisha!, group);
     expect((await rafi!.send("post", "/me/delete", { password: "right password 1" })).status).toBe(200);
     for (const id of [group, other]) {
@@ -235,6 +248,7 @@ describe("somebody who is not in the group any more", () => {
       expect(JSON.stringify(messages)).not.toMatch(/Rafi|secret|In the other/);
       expect(messages.some(({ isDeleted }) => isDeleted)).toBe(true);
     }
+    expect((await read(tisha!, group, `?since=${before}`)).messages.find(({ id }) => id === liked.id)?.reactions).toEqual([]);
     // An open chat hears of it.
     expect((await read(tisha!, group, `?since=${before}`)).messages.map(({ isDeleted, notice }) => notice?.kind ?? isDeleted)).toEqual(expect.arrayContaining([true, "left"]));
   });

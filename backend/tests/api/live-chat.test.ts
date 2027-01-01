@@ -121,7 +121,9 @@ describe("live messages", () => {
   it("say who else has the chat open, for two minutes", async () => {
     const [tishasId, rafisId] = [await idOf(tisha!), await idOf(rafi!)];
     const message = await say(tisha!, group, "Hello");
-    expect(await look(tisha!)).toEqual({ online: [], reads: [{ personId: tishasId, number: message.number }, { personId: rafisId, number: 1 }], change: message.change, isLive: true, room: { messages: "enough", photos: "enough" } });
+    // Both have joined at the same moment here, so their order is not known.
+    const reads = expect.arrayContaining([{ personId: tishasId, number: message.number }, { personId: rafisId, number: 1 }]) as unknown;
+    expect(await look(tisha!)).toEqual({ online: [], reads, change: message.change, isLive: true, room: { messages: "enough", photos: "enough" } });
     expect((await look(rafi!)).online).toEqual([tishasId]);
     vi.setSystemTime(minutesLater(2));
     expect((await look(rafi!)).online).toEqual([tishasId]);
