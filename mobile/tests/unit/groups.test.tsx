@@ -41,7 +41,10 @@ describe(`groups on ${Platform.OS}`, () => {
   it("are made with a name, and then they have a link to share", async () => {
     const { api } = start({ groups: [] });
     const share = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined });
-    await openApp("/groups");
+    await openApp("/add");
+    await follow("Group");
+    await heading("New group");
+    await press("Back");
     expect(await screen.findByText("No groups yet")).toBeTruthy();
     await follow("Make a group");
     await heading("New group");

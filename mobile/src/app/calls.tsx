@@ -44,7 +44,7 @@ function CallsHere() {
     <StateMessage
       icon={Video}
       title="Sound and video are ready"
-      text="Calls can run on this phone. You can call a group as soon as groups are built."
+      text="Calls can run on this phone. You cannot call a group yet."
     />
   ) : (
     <StateMessage icon={CircleAlert} title="Calls do not work here" text="Sound and video could not start on this phone." />

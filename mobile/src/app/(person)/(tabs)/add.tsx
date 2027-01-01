@@ -9,21 +9,20 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { Page } from "../../../components/page.tsx";
 import { sectionIcons } from "../../../components/section-icons.ts";
 
-/** Without a `form`, this part is not built yet. */
-const kinds: { key: SectionKey; name: string; form?: Href }[] = [
+const kinds: { key: SectionKey; name: string; form: Href }[] = [
   { key: "todos", name: "To-do", form: "/todos/new" },
   { key: "projects", name: "Project", form: "/projects/new" },
   { key: "habits", name: "Habit", form: "/habits/new" },
   { key: "money", name: "Income or spending", form: "/money/new" },
-  { key: "groups", name: "Group" },
+  { key: "groups", name: "Group", form: "/groups/new" },
 ];
 
 export default function AddScreen() {
   const router = useRouter();
   /** The list is opened below the form, so somebody who has added something then sees it there. */
-  const open = (key: SectionKey, form?: Href) => {
+  const open = (key: SectionKey, form: Href) => {
     router.navigate(`/${key}`);
-    if (form) router.push(form);
+    router.push(form);
   };
   return (
     <Page header={<PageHeader title="Add" color="quietSurface" about="What do you want to add?" />}>
@@ -40,11 +39,6 @@ export default function AddScreen() {
             <AppText weight="semibold" color={textOn(color)} className="flex-1 text-lg">
               {name}
             </AppText>
-            {!form && (
-              <AppText color={textOn(color)} className="text-sm">
-                Not built yet
-              </AppText>
-            )}
             <Icon icon={ArrowRight} size={20} color={iconOn(color)} />
           </Pressable>
         );
