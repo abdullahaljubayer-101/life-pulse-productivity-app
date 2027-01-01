@@ -1,12 +1,12 @@
 import { dayIn, daysLeftText, planTexts, projectOrder, sections, type Project } from "@life-pulse/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Folder, Plus } from "lucide-react-native";
+import { Folder } from "lucide-react-native";
 import { Pressable, View } from "react-native";
+import { AddLink } from "../../../components/add-link.tsx";
 import { Answer } from "../../../components/answer.tsx";
 import { AppText } from "../../../components/app-text.tsx";
 import { blockColors, textOn } from "../../../components/block-colors.ts";
-import { Button } from "../../../components/button.tsx";
 import { DayTabs } from "../../../components/day-tabs.tsx";
 import { Dots } from "../../../components/dots.tsx";
 import { HeaderSearch } from "../../../components/header-search.tsx";
@@ -17,7 +17,6 @@ import { projectsQuery } from "../../../features/plans/plans.ts";
 import { useProfile } from "../../../features/session/use-session.ts";
 
 export default function ProjectsScreen() {
-  const router = useRouter();
   const { name, color } = sections.projects;
   const header = (
     <PageHeader title={name} color={color} action={<HeaderSearch />}>
@@ -26,7 +25,7 @@ export default function ProjectsScreen() {
   );
   return (
     <Page header={header}>
-      <Button title="Add a project" icon={Plus} role="link" onPress={() => router.push("/projects/new")} className="mx-1 self-start" />
+      <AddLink title="Add a project" href="/projects/new" />
       <Answer question={useQuery(projectsQuery)}>
         {({ projects }) =>
           projects.length === 0 ? (

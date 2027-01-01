@@ -40,6 +40,7 @@ interface ButtonProps {
 
 export function Button({ title, label, onPress, look = "primary", icon, disabled = false, role = "button", className = "" }: ButtonProps) {
   const { box, text, icon: iconColor } = looks[look];
+  // Without `max-w-full` and `shrink`, a long title in very big letters pushes the button over the edge of the page.
   return (
     <Pressable
       accessibilityRole={role}
@@ -47,7 +48,7 @@ export function Button({ title, label, onPress, look = "primary", icon, disabled
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-touch flex-row items-center justify-center gap-2 rounded-full px-6 py-2.5 active:opacity-80 ${disabled ? "opacity-50" : ""} ${box} ${className}`}
+      className={`min-h-touch max-w-full flex-row items-center justify-center gap-2 rounded-full px-6 py-2.5 active:opacity-80 ${disabled ? "opacity-50" : ""} ${box} ${className}`}
     >
       {icon && <Icon icon={icon} size={20} color={iconColor} />}
       {/* The bar of the demo is on every page, so its button grows less. */}
@@ -55,7 +56,7 @@ export function Button({ title, label, onPress, look = "primary", icon, disabled
         maxFontSizeMultiplier={look === "inverted" ? 1.4 : undefined}
         weight="semibold"
         color={text}
-        className="text-center text-base"
+        className="shrink text-center text-base"
       >
         {title}
       </AppText>
