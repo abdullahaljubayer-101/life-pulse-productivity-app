@@ -199,11 +199,12 @@ const byRafi = {
     const project = await rafi.ask("POST", "/projects", { name: "Kitchen", groupId: group.id });
     flat = { id: group.id, projectId: project.id };
     for (const title of ["Clean the fridge", "Buy a new lamp"]) await rafi.ask("POST", "/todos", { title, projectId: project.id });
+    // So the phone sees at once that somebody is there.
+    await inFlat("POST", "/seen");
     return (await inFlat("PUT", "/invite")).code;
   },
   /** For some seconds, and the answer comes at once, so the phone can look. */
   async type() {
-    await inFlat("POST", "/seen");
     void (async () => {
       for (let time = 0; time < 5; time++) {
         await inFlat("POST", "/typing");

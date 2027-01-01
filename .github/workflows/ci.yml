@@ -89,8 +89,9 @@ jobs:
       # What stood on the page when a test failed.
       - run: head -c 16000 e2e/results/*/error-context.md
         if: failure()
+      # A run with only some tests can have no pictures.
       - run: npm run sheets --workspace e2e
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && hashFiles('e2e/screenshots/**') != '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -100,5 +101,5 @@ jobs:
             e2e/playwright-report
           retention-days: 14
       - name: The pictures as text
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && hashFiles('e2e/screenshots/**') != '' }}
         run: bash mobile/tests/print-pictures.sh e2e/screenshots '*.jpg'
