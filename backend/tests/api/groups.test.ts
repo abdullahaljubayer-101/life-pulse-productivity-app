@@ -4,6 +4,7 @@ import { groupPageSchema, groupRoom, groupsSchema, invitePreviewSchema, inviteSc
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryAuthProvider } from "../../src/adapters/memory/auth-provider.ts";
 import { createMemoryDatabase } from "../../src/adapters/memory/database.ts";
+import { GroupsService } from "../../src/groups/groups.service.ts";
 import type { Database } from "../../src/ports/database.ts";
 import { openBrowser, openPhone, refusalOf, type Device } from "../helpers/devices.ts";
 import { aGuest, aSamplePerson, minutesLater, noon } from "../helpers/people.ts";
@@ -209,6 +210,15 @@ describe("somebody who leaves", () => {
     expect((await tisha.send("post", `/groups/${id}/leave`, { newOwnerId: guest.id })).body).toEqual({ isDeleted: true });
     expect(await database.repositories.groups.find(id)).toBeNull();
     expect(await database.repositories.users.find(imran.id)).not.toBeNull();
+  });
+
+  it("and a guest cannot make a group either", async () => {
+    const visit = { id: newId(Date.now()), createdAt: noon, endsAt: minutesLater(60) };
+    await database.repositories.visits.create(visit);
+    const guest = aGuest(visit);
+    await database.repositories.users.create(guest);
+    await expect(app.get(GroupsService).add(guest, { name: "Mine" })).rejects.toThrow("To make a group of your own, please make an account.");
+    expect(await database.repositories.groups.listOwn(guest.id)).toEqual([]);
   });
 
   it("gives the group to whoever joined first, when the account is deleted", async () => {

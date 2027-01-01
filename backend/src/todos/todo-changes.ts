@@ -78,10 +78,12 @@ export async function changeTodo(moment: Moment, id: string, input: ChangeTodo):
 }
 
 /** A private to-do becomes one of the group. */
-async function goIntoGroup({ own, user }: Moment, { followsId, completedAt }: StoredTodo, groupId: string): Promise<Partial<StoredTodo>> {
+async function goIntoGroup({ own, user }: Moment, { id, followsId, completedAt }: StoredTodo, groupId: string): Promise<Partial<StoredTodo>> {
   requireRoomForSharedTodos((await own.todos.count(groupId)).all);
   // If it repeats, it goes on in the group. Without this, taking back the tick of the one before would start a second row of them.
   if (followsId) await own.todos.change(user.id, followsId, { repeat: null });
+  const next = await own.todos.findFollower(user.id, id);
+  if (next) await own.todos.change(user.id, next.id, { followsId: null });
   return { ownerId: groupId, categoryId: null, addedBy: user.id, followsId: null, ...(completedAt && { repeat: null }) };
 }
 

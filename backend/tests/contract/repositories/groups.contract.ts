@@ -162,6 +162,30 @@ export function describeGroups(current: () => Database) {
       expect(await projects.find(rafi!.id, project.id)).toMatchObject({ sharedBy: null });
     });
 
+    it("part the to-dos of a row that repeats, when only one of them goes to another owner", async () => {
+      const { projects, todos } = own();
+      const repeat = { every: "day", until: null } as const;
+      const inProject = async (from: { id: string }, to: { id: string }, isNextInside: boolean) => {
+        const project = aProject(from);
+        await projects.add([project]);
+        const place = (isInside: boolean) => ({ projectId: isInside ? project.id : null, repeat, dueDay: "2027-01-10" });
+        const first = aTodo(from, { ...place(!isNextInside), completedAt: noon });
+        const next = aTodo(from, { ...place(isNextInside), followsId: first.id });
+        const both = aTodo(from, { ...place(true), completedAt: noon });
+        const after = aTodo(from, { ...place(true), followsId: both.id });
+        await todos.add([first, both]);
+        await todos.add([next, after]);
+        await projects.move(from.id, project.id, to.id, null);
+        const now = async ({ id }: { id: string }) => (await todos.findIn([from.id, to.id], id))!;
+        expect([(await now(first)).repeat, (await now(next)).followsId, (await now(next)).repeat]).toEqual([null, null, repeat]);
+        expect([(await now(both)).repeat, (await now(after)).followsId]).toEqual([repeat, both.id]);
+      };
+      for (const isNextInside of [true, false]) {
+        await inProject(rafi!, group, isNextInside);
+        await inProject(group, rafi!, isNextInside);
+      }
+    });
+
     it("are gone with everything they own, and nothing of their members is", async () => {
       const { groups, projects, todos, sync } = own();
       const [shared, mine] = [aProject(group), aProject(tisha!)];

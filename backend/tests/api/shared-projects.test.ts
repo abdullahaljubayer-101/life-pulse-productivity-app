@@ -213,6 +213,38 @@ describe("the to-dos of a shared project", () => {
   });
 });
 
+describe("a to-do that repeats never comes twice", () => {
+  const everyDay = { every: "day", until: null };
+  const openOf = async (device: Device, id: string) => [
+    ...(await todosOf(device)).filter(({ completedAt }) => !completedAt),
+    ...(await page(device, id)).todos.filter(({ completedAt }) => !completedAt),
+  ].filter(({ repeat }) => repeat !== null);
+
+  it("when its project is shared and the next one is somewhere else", async () => {
+    const project = await addProject(rafi);
+    const first = await add(rafi, { title: "Water", projectId: project.id, dueDay: "2027-01-10", repeat: everyDay });
+    await rafi.send("put", `/todos/${first.id}/done`);
+    const next = (await todosOf(rafi)).find(({ completedAt }) => !completedAt)!;
+    await change(rafi, next.id, { projectId: null });
+    await share(rafi, project.id);
+    await rafi.send("delete", `/todos/${first.id}/done`);
+    expect((await openOf(rafi, project.id)).map(({ id }) => id)).toEqual([next.id]);
+  });
+
+  it.each(["stops being shared", "loses its group"])("when its project %s and the next one is in another project", async (how) => {
+    const [project, other] = [await addProject(rafi, { groupId: group }), await addProject(nadia, { groupId: group })];
+    const first = await add(rafi, { title: "Water", projectId: project.id, dueDay: "2027-01-10", repeat: everyDay });
+    await nadia.send("put", `/todos/${first.id}/done`);
+    const next = (await page(rafi, project.id)).todos.find(({ completedAt }) => !completedAt)!;
+    await change(rafi, next.id, { projectId: other.id });
+    if (how === "loses its group") await tisha.send("delete", `/groups/${group}`);
+    else await stop(tisha, project.id);
+    await rafi.send("delete", `/todos/${first.id}/done`);
+    expect((await page(rafi, project.id)).todos).toMatchObject([{ id: first.id, completedAt: null, repeat: null }]);
+    expect((await page(nadia, other.id)).todos).toMatchObject([{ id: next.id, completedAt: null, repeat: { every: "day" } }]);
+  });
+});
+
 describe("nobody loses a project that they have brought", () => {
   it("so only this person can delete it, with its to-dos", async () => {
     const { id, tent } = await rafisTrip();

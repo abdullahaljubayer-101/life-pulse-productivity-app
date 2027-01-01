@@ -44,6 +44,8 @@ export class GroupsService {
   }
 
   async add(user: User, { id = randomUUID(), name }: NewGroup): Promise<GroupPage> {
+    // A guest is only here for one group, and can never be an owner.
+    if (user.kind === "guest") throw new AppError("not_allowed", "To make a group of your own, please make an account.");
     await this.limiter.take(limits.changes, user.id);
     await this.database.change(user.id, async (own) => {
       // The id is there when the answer to the first try got lost, so the app sends it again.

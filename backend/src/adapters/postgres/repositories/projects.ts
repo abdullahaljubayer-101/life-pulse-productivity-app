@@ -125,6 +125,17 @@ export function createProjectRepository(db: Kysely<Tables>): ProjectRepository {
         .set({ owner_id: newOwnerId, added_by: sharedBy, assignee_id: null, completed_by: null, category_id: null })
         .where("project_id", "=", id)
         .execute();
+      const parted = await db
+        .selectFrom("todos as next")
+        .innerJoin("todos as before", "before.id", "next.follows_id")
+        .select(["next.id as next_id", "before.id as before_id"])
+        .whereRef("next.owner_id", "<>", "before.owner_id")
+        .where((pair) => pair.or([pair("next.project_id", "=", id), pair("before.project_id", "=", id)]))
+        .execute();
+      if (parted.length > 0) {
+        await db.updateTable("todos").set({ repeat_rule: null }).where("id", "in", parted.map((pair) => pair.before_id)).execute();
+        await db.updateTable("todos").set({ follows_id: null }).where("id", "in", parted.map((pair) => pair.next_id)).execute();
+      }
       return true;
     },
 

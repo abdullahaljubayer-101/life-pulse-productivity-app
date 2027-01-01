@@ -39,6 +39,12 @@ export function createMemoryProjectRepository(run: RunStep): ProjectRepository {
         projects.set(id, { ...project, ownerId: newOwnerId, sharedBy });
         const inNewPlace = { ownerId: newOwnerId, addedBy: sharedBy, assigneeId: null, completedBy: null, categoryId: null };
         for (const todo of todos.values()) if (todo.projectId === id) Object.assign(todo, inNewPlace);
+        for (const next of todos.values()) {
+          const before = todos.get(next.followsId ?? "");
+          if (!before || before.ownerId === next.ownerId) continue;
+          before.repeat = null;
+          next.followsId = null;
+        }
         return true;
       }),
     remove: (ownerId, id) =>

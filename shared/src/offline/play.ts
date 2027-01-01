@@ -127,6 +127,8 @@ const players: Players = {
     // If it repeats, it goes on in the group.
     const before = isNewInGroup && data.todos.get(todo.followsId ?? "");
     if (before) putRow(data, "todos", { ...before, repeat: null });
+    const next = isNewInGroup && [...data.todos.values()].find(({ followsId }) => followsId === id);
+    if (next) putRow(data, "todos", { ...next, followsId: null });
     putRow(data, "todos", {
       ...todo,
       ...named({ title, notes, priority }),

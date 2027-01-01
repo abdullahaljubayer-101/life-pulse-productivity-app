@@ -40,7 +40,11 @@ export interface ProjectRepository {
   /** The ones with this text in their name, the newest first. */
   search(ownerIds: string[], text: string, limit: number): Promise<ProjectWithCounts[]>;
   change(ownerId: string, id: string, change: ProjectChange): Promise<boolean>;
-  /** Gives the project with all its to-dos to another owner. The to-dos lose their category, and nobody has to do them. */
+  /**
+   * Gives the project with all its to-dos to another owner. The to-dos lose their category, and nobody has to do
+   * them. If one repeats and the next one of it is not in this project, only the next one goes on. They could not find each
+   * other any more, and taking back a tick would start a second row.
+   */
   move(ownerId: string, id: string, newOwnerId: string, sharedBy: string | null): Promise<boolean>;
   /** The to-dos stay, without a project. */
   remove(ownerId: string, id: string): Promise<boolean>;

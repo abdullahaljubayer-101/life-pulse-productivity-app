@@ -160,6 +160,34 @@ describe("a group on phones without internet", () => {
     await expectSame();
   });
 
+  it("has a repeating to-do only once, when it is shared or goes back while a tick is taken back without internet", async () => {
+    const open = ({ phone }: Person) => [...phone.shown.todos.values()].filter(({ title, repeat, completedAt }) => title === "Water" && repeat && !completedAt).map(({ id }) => id);
+    const garden = rafi.phone.do("project.add", { name: "Garden" });
+    const first = rafi.phone.do("todo.add", { title: "Water", projectId: garden, dueDay: "2027-01-27", repeat: { every: "day", until: null } });
+    rafi.phone.do("todo.done", { isDone: true }, first);
+    const [next] = open(rafi);
+    rafi.phone.do("todo.change", { projectId: null }, next);
+    await syncAll();
+    await rafi.web.send("put", `/projects/${garden}/group`, { groupId: group });
+    // This phone does not know yet that it is shared.
+    rafi.phone.do("todo.done", { isDone: false }, first);
+    await syncAll();
+    expect(open(rafi)).toEqual([next]);
+    await expectSame();
+
+    rafi.phone.do("todo.change", { projectId: garden }, next);
+    rafi.phone.do("todo.done", { isDone: true }, next);
+    await syncAll();
+    const [third] = open(nadia);
+    nadia.phone.do("todo.change", { projectId: trip }, third);
+    await syncAll();
+    await tisha.web.send("delete", `/projects/${garden}/group`);
+    rafi.phone.do("todo.done", { isDone: false }, next);
+    await syncAll();
+    expect([open(rafi), open(nadia)]).toEqual([[third], [third]]);
+    await expectSame();
+  });
+
   it("disappears with its projects when somebody is removed or the group is deleted", async () => {
     await tisha.web.send("delete", `/groups/${group}/members/${nadia.id}`);
     await nadia.phone.loop.now();
