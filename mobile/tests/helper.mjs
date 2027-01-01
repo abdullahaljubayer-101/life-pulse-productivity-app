@@ -125,7 +125,7 @@ async function makeAccount() {
   const { profile } = await ask("GET", "/session");
   await ask("DELETE", "/me/sample-data");
   const day = new Date().toLocaleDateString("en-CA", { timeZone: profile.timeZone });
-  for (const title of ["Buy rice", "Old plan"]) await ask("POST", "/todos", { title, dueDay: day });
+  for (const title of ["Buy rice", "Old plan"]) await ask("POST", "/todos", { title, dueDay: day, dueTime: "18:00" });
   await ask("POST", "/habits", { name: "Drink water", goal: 8, unit: "glasses" });
   return email;
 }

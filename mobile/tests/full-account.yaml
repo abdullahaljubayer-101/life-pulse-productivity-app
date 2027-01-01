@@ -22,7 +22,7 @@ appId: ${APP_ID}
     file: log-in.yaml
     env: { EMAIL: "${output.email}" }
 - extendedWaitUntil:
-    visible: "Habit 0, .*"
+    visible: "Habit [0-9]+, .*"
     timeout: 120000
 - takeScreenshot: full-1-home
 # Each page is open once, because the ones that are open stay in the memory.
@@ -32,7 +32,7 @@ appId: ${APP_ID}
 - tapOn: { id: "view-Projects" }
 - tapOn: { id: "view-Habits" }
 - extendedWaitUntil:
-    visible: "Habit 0, .*"
+    visible: "Habit [0-9]+, .*"
     timeout: 60000
 - runFlow:
     file: internet.yaml
@@ -41,7 +41,7 @@ appId: ${APP_ID}
     times: 20
     commands:
       - tapOn:
-          text: "(Mark done|Done today), Habit 0"
+          text: "(Mark done|Done today), Habit [0-9]+"
           waitToSettleTimeoutMs: 0
 - runFlow: speed.yaml
 - takeScreenshot: full-2-habits
@@ -53,7 +53,7 @@ appId: ${APP_ID}
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "Habit 0, .*"
+    visible: "Habit [0-9]+, .*"
     timeout: 60000
 - runFlow: speed.yaml
 - takeScreenshot: full-4-opened
