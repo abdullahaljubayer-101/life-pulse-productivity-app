@@ -37,6 +37,30 @@
     },
     "@expo/fingerprint": {
       "minimatch": "11.0.31"
+    },
+    "@jest/reporters": {
+      "glob": "15.0.21"
+    },
+    "jest-config": {
+      "glob": "15.0.21"
+    },
+    "jest-runtime": {
+      "glob": "15.0.21"
+    },
+    "test-exclude@7": {
+      "glob": "15.0.21",
+      "minimatch": "11.0.33"
+    },
+    "jest-environment-jsdom": {
+      "jsdom": "31.3.0",
+      "@types/jsdom": "28.0.3"
+    },
+    "react-native-svg": {
+      "css-select": "7.0.0"
+    },
+    "css-select@7": {
+      "domutils": "4.1.2",
+      "css-what": "8.1.0"
     }
   }
 }

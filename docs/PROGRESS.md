@@ -75,7 +75,6 @@ The code of the first version is removed.
 
 - An iPhone opens the app in Expo Go only when the computer and Expo Go are signed in to the same free Expo account. This is a rule of Expo.
 - The "Run workflow" button for the phone tests shows up on GitHub only when the files are on `main`. Until then they are started with a command, see [HANDOVER.md](HANDOVER.md).
-- `npm audit` finds nothing in the API and the web app, and 27 entries below two packages of the phone app. [DECISIONS.md](DECISIONS.md) says why they stay for now.
 
 ## Next
 
