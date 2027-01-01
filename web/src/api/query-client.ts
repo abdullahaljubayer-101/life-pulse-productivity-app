@@ -10,7 +10,11 @@ export function createQueryClient(): QueryClient {
   const queryClient = new QueryClient({
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
-    defaultOptions: { queries: { retry: isWorthAnotherTry, staleTime: 30_000 } },
+    // Without "always", a request without internet would wait in silence, and a page would look busy for ever.
+    defaultOptions: {
+      queries: { retry: isWorthAnotherTry, staleTime: 30_000, networkMode: "always", refetchOnReconnect: true },
+      mutations: { networkMode: "always" },
+    },
   });
   return queryClient;
 }

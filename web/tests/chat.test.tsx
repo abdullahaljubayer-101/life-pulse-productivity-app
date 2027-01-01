@@ -91,6 +91,8 @@ describe("the chat of a group", () => {
     await screen.findByText(/Say hello/);
     api.routes[`POST /groups/${id}/messages`] = () => Promise.reject(new TypeError("offline"));
     api.routes[`GET /groups/${id}/messages?since=0`] = () => Promise.reject(new TypeError("offline"));
+    // The browser itself knows it too, and the field is free for the next message all the same.
+    fireEvent(window, new Event("offline"));
     write("Later");
     expect(await screen.findByText("Waits for the internet")).toBeTruthy();
     expect(screen.getByText(/^No connection to the server/)).toBeTruthy();

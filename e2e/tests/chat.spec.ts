@@ -114,7 +114,8 @@ test("a long chat stays where somebody reads, and shows that something new has c
   await rafi.waitForTimeout(300);
   const before = (await old.boundingBox())!.y;
   await write(tisha, "Something new");
-  await expect(rafi.getByRole("button", { name: "New messages" })).toBeVisible(inTime);
+  await expect(rafi.getByText("Something new")).toBeAttached(inTime);
+  await expect(rafi.getByRole("button", { name: "New messages" })).toBeVisible();
   expect(Math.abs((await old.boundingBox())!.y - before)).toBeLessThan(3);
   await rafi.getByRole("button", { name: "New messages" }).click();
   await expect(rafi.getByText("Something new")).toBeInViewport();
@@ -144,8 +145,8 @@ test("a blocked person is gone from the chat and the numbers, is not told, and c
   await tisha.goto("/groups");
   await write(rafi, "Hello?");
   await tisha.reload();
+  // The sample groups have new messages, but this one has none.
   await expect(tisha.getByRole("link", { name: /^Trip.*You: Nice weather$/ })).toBeVisible();
-  await expect(tisha.getByText(/new message/)).toBeHidden();
 
   await tisha.goto("/settings/blocked");
   await tisha.getByRole("button", { name: "Unblock Rafi" }).click();
