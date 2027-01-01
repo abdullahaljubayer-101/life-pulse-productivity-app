@@ -22,6 +22,7 @@ import { SamplesModule } from "./samples/samples.module.ts";
 import { OwnSiteGuard } from "./sessions/own-site.guard.ts";
 import { SessionGuard } from "./sessions/session.guard.ts";
 import { SessionsModule } from "./sessions/sessions.module.ts";
+import { SyncModule } from "./sync/sync.module.ts";
 import { TasksModule } from "./tasks/tasks.module.ts";
 import { TodosModule } from "./todos/todos.module.ts";
 
@@ -43,6 +44,7 @@ import { TodosModule } from "./todos/todos.module.ts";
     CategoriesModule,
     OverviewModule,
     SamplesModule,
+    SyncModule,
     TasksModule,
   ],
   // With these names, NestJS uses them for every route of every module. Guards run in this order.

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { join } from "node:path";
 import { Logger, type INestApplication } from "@nestjs/common";
+import type { Change, SyncAnswer } from "@life-pulse/shared";
 import { sql, type Kysely } from "kysely";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,7 @@ import type { Database } from "../../src/ports/database.ts";
 import { BACKGROUND_TASKS } from "../../src/ports/tokens.ts";
 import { createPgliteKysely } from "../helpers/databases.ts";
 import { openBrowser, openPhone, WhoController, type Device } from "../helpers/devices.ts";
+import { OfflinePhone } from "../helpers/offline-phone.ts";
 import { minutesLater, noon } from "../helpers/people.ts";
 import { aPhoto } from "../helpers/photos.ts";
 import { startApp } from "../helpers/start-app.ts";
@@ -81,6 +83,12 @@ async function useEverything(device: Device) {
   const lunch = { kind: "spending", amount: 500, currency: "EUR", day: "2027-01-10", categoryId: food.id };
   await device.send("post", "/money/entries", lunch);
   await device.send("put", "/money/budgets/2027-01", { amount: 5000, currency: "EUR" });
+
+  const phone = new OfflinePhone(device);
+  phone.do("category.add", { name: "From the phone" });
+  const gone = phone.do("todo.add", { title: "Goes again" });
+  await phone.sync();
+  await device.send("delete", `/todos/${gone}`);
 }
 
 async function realPerson(name: string, device: Device) {
@@ -120,10 +128,11 @@ describe("the nightly cleanup", () => {
     const before = await everything();
     expect([before.visits!.length, before.users!.length, before.photos!.length]).toEqual([3, 5, 5]);
     // Each of the five has the samples, an own to-do and the one that comes after it.
-    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 12]);
+    expect([before.todos!.length, before.projects!.length, before.categories!.length]).toEqual([5 * 27, 5 * 3, 5 * 13]);
     // The samples are in taka, and everybody has changed the currency.
     expect([before.habits!.length, before.money_entries!.length, before.budgets!.length]).toEqual([5 * 4, 5 * 40, 5 * 2]);
     expect(before.habit_days!.length).toBe(5 * (33 + 12 + 13 + 1));
+    expect([before.sync_changes!.length, before.sync_deletions!.length, before.sync_counters!.length]).toEqual([5 * 2, 5, 5]);
     // Limits that are over may go too.
     const now = new Date();
     const isOver = (row: string) => {
@@ -159,6 +168,39 @@ describe("the nightly cleanup", () => {
     expect([left.visits, left.users, left.sessions, left.files, left.file_removals, left.photos]).toEqual([[], [], [], [], [], []]);
     expect([left.categories, left.projects, left.todos, left.todo_steps]).toEqual([[], [], [], []]);
     expect([left.habits, left.habit_days, left.money_entries, left.budgets]).toEqual([[], [], [], []]);
+    expect([left.sync_changes, left.sync_deletions, left.sync_counters]).toEqual([[], [], []]);
+  });
+
+  it("forgets the changes of a phone only when they are too old to come again", async () => {
+    const device = openPhone(app);
+    await realPerson("tisha", device);
+    const phone = new OfflinePhone(device);
+    await phone.sync();
+    const water = phone.do("habit.add", { name: "Water", goal: 8 });
+    phone.do("habit.tap", { day: "2027-01-10", add: 1 }, water);
+    const [add, tap] = phone.waiting as [Change, Change];
+    await phone.sync();
+    const before = await everything();
+
+    const sendAgain = async () => (await phone.ask([add, tap])).body as SyncAnswer;
+    for (const [days, remembered, results] of [
+      [59, before.sync_changes!.length, ["saved", "saved"]],
+      [61, before.sync_changes!.length, ["refused"]],
+      [69, before.sync_changes!.length, ["refused"]],
+      [71, 0, ["refused"]],
+    ] as const) {
+      vi.setSystemTime(minutesLater(days * day));
+      await device.send("post", "/auth/sign-in", { email: "tisha@example.com", password });
+      expect((await runNightly().expect(200)).body).toEqual({ ran: true });
+      expect((await everything()).sync_changes).toHaveLength(remembered);
+      expect((await sendAgain()).results.map(({ result }) => result)).toEqual(results);
+    }
+    await phone.sync();
+    expect(phone.saved.habitDays.get(water)!.get("2027-01-10")!.count).toBe(1);
+
+    // The mark of the deleted to-do is gone too, so a phone that knows less than this starts again.
+    expect((await everything()).sync_deletions).toEqual([]);
+    expect(((await phone.ask([], "1")).body as SyncAnswer).isWhole).toBe(true);
   });
 
   it("runs again when a part of it has failed, and does the rest anyway", async () => {

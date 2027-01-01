@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { timeZoneSchema } from "../account.ts";
 import { countHabitSchema, changeHabitSchema, newHabitSchema, tickHabitSchema } from "../habit.ts";
+import { nextIdOf } from "../due.ts";
 import { daySchema } from "../inputs.ts";
 import { changeEntrySchema, isMonth, newEntrySchema, setBudgetSchema } from "../money.ts";
 import { changeProjectSchema, changeTodoSchema, deleteProjectSchema, newCategorySchema, newProjectSchema, newTodoSchema, renameCategorySchema } from "../todo.ts";
@@ -61,6 +62,17 @@ export type NewChange = { [Kind in ChangeKind]: Pick<ChangeOf<Kind>, "kind" | "r
 
 /** Adds something new, so later changes with the same `rowId` need it. */
 export const addsSomething = ({ kind }: Pick<Change, "kind">): boolean => kind.endsWith(".add");
+
+/** The things that are not there when this change was refused. Later changes of them have to wait together with it. */
+export const missingWithout = ({ kind, rowId }: Pick<Change, "kind" | "rowId">): string[] =>
+  addsSomething({ kind }) ? [rowId] : kind === "todo.done" ? [nextIdOf(rowId)] : [];
+
+/** If this change needs one of the `missing` things. What it would have made itself is then missing too. */
+export function hasToWait(missing: Set<string>, change: Pick<Change, "kind" | "rowId">): boolean {
+  if (!missing.has(change.rowId)) return false;
+  for (const id of missingWithout(change)) missing.add(id);
+  return true;
+}
 
 /** A change can wait this long on a phone. An older one is not sent any more, and the person decides about it. */
 export const longestWaitInDays = 60;

@@ -9,7 +9,7 @@ export interface Changed {
   limit: number;
 }
 
-/** What is gone. */
+/** What is gone. Days go with their habit. */
 export interface Deletion {
   kind: RowKind;
   key: string;

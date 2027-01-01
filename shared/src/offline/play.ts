@@ -55,7 +55,9 @@ const players: Players = {
     putRow(data, "categories", { ...category, name });
   },
   "category.remove": ({ data, id }) => {
-    data.categories.delete(id);
+    if (!data.categories.delete(id)) return;
+    for (const todo of data.todos.values()) if (todo.categoryId === id) putRow(data, "todos", { ...todo, categoryId: null });
+    for (const entry of data.entries.values()) if (entry.categoryId === id) putRow(data, "entries", { ...entry, categoryId: null });
   },
 
   "project.add": ({ data, id, at }, { name, deadline }) => {
@@ -70,9 +72,9 @@ const players: Players = {
   },
   "project.remove": ({ data, id, at }, { todos }) => {
     if (!data.projects.delete(id)) return;
-    for (const todo of [...data.todos.values()]) {
+    for (const todo of data.todos.values()) {
       if (todo.projectId !== id) continue;
-      if (todos === "delete" && todo.createdAt <= at) data.todos.delete(todo.id);
+      if (todos === "delete" && todo.createdAt <= at) removeTodo(data, todo.id);
       else putRow(data, "todos", { ...todo, projectId: null });
     }
   },
@@ -133,9 +135,7 @@ const players: Players = {
     if (next && !isUntouched) putRow(data, "todos", { ...next, followsId: null });
     putRow(data, "todos", { ...todo, completedAt: null, changedAt: at, ...(next && !isUntouched && { repeat: null }) });
   },
-  "todo.remove": ({ data, id }) => {
-    data.todos.delete(id);
-  },
+  "todo.remove": ({ data, id }) => removeTodo(data, id),
 
   "habit.add": ({ data, id, at }, input) => {
     if (data.habits.has(id)) return;
@@ -189,6 +189,12 @@ const players: Players = {
     putRow(data, "budgets", { month, amount, currency, isSample: false });
   },
 };
+
+/** The one that came after it goes on alone. */
+function removeTodo(data: PlanData, id: string): void {
+  data.todos.delete(id);
+  for (const todo of data.todos.values()) if (todo.followsId === id) putRow(data, "todos", { ...todo, followsId: null });
+}
 
 function tap({ data, id, at, today }: Moment, change: HabitTap): void {
   const habit = data.habits.get(id);

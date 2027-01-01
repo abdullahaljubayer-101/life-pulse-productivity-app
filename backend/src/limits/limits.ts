@@ -57,6 +57,14 @@ export const limits = {
   newThingsOfPerson: { name: "new-things:person", max: 300, seconds: day, reason: "You have added very much today." },
   newThingsOfVisit: { name: "new-things:visit", max: 60, seconds: day, reason: "A demo visit has room for 60 new things." },
 
+  /** What a phone without internet has collected, 100 changes in each. It also asks once a minute what is new. */
+  syncs: { name: "syncs:person", max: 20, seconds: minutes(1) },
+  /** A phone that is new, or was away for long, gets everything in several parts. */
+  syncParts: { name: "sync-parts:person", max: 120, seconds: minutes(1) },
+  /** The database remembers each of these changes for 70 days, so nobody can fill it with them. */
+  lateChangesOfPerson: { name: "late-changes:person", max: 3000, seconds: day, reason: "You have changed very much today." },
+  lateChangesOfVisit: { name: "late-changes:visit", max: 1000, seconds: day, reason: "You have changed very much today." },
+
   /** The samples do not count as new things. */
   samples: { name: "samples:person", max: 10, seconds: hours(1), reason: "You have added the samples many times." },
 
@@ -68,6 +76,7 @@ export const limits = {
 } as const satisfies Record<string, Limit>;
 
 export const newThingsOf = ({ kind }: User): Limit => (kind === "demo" ? limits.newThingsOfVisit : limits.newThingsOfPerson);
+export const lateChangesOf = ({ kind }: User): Limit => (kind === "demo" ? limits.lateChangesOfVisit : limits.lateChangesOfPerson);
 
 /** A code of 6 digits has a million possibilities, and this many tries. */
 export const triesPerCode = 5;
