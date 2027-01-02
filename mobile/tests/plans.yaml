@@ -176,9 +176,9 @@ appId: ${APP_ID}
     centerElement: true
     timeout: 60000
 - tapOn: "Remove the sample data"
+# Not to the middle: the question is long, and on an iPhone its buttons would then be behind the top of the page.
 - scrollUntilVisible:
     element: "Go back"
-    centerElement: true
     timeout: 60000
 # That is the to-do that was ticked off in the project.
 - assertVisible: "You have changed or ticked off 1 of them. It is deleted too.*"
