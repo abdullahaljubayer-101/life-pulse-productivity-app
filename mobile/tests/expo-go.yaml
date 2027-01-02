@@ -54,7 +54,10 @@ appId: ${APP_ID}
     visible: ".*: You are welcome!"
     timeout: 60000
 - takeScreenshot: expo-go-3-chat
-- tapOn: "Back"
+# The keyboard of Android has a button with this name too, and that one only closes the keyboard.
+- tapOn:
+    text: "Back"
+    above: { id: "message-field" }
 - scrollUntilVisible:
     element: "Calls on this phone"
     centerElement: true
